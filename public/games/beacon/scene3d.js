@@ -215,7 +215,7 @@ export function createScene(canvas, opts = {}) {
     for (let i = 0; i < N * N; i++) {
       const ix = i % N, iz = (i / N) | 0, t = vis[i] ? 0 : 1; fogA[i] += (t - fogA[i]) * k;
       const p = i * 4; img.data[p] = night ? 6 : 18; img.data[p + 1] = night ? 10 : 30; img.data[p + 2] = night ? 28 : 58;
-      img.data[p + 3] = inIsle(M, ix - o + .5, iz - o + .5) || inIsle(M, ix - o + .5 + (ix < N / 2 ? 1.5 : -1.5), iz - o + .5 + (iz < N / 2 ? 1.5 : -1.5)) ? fogA[i] * (night ? 140 : 110) : 0;
+      img.data[p + 3] = inIsle(M, ix - o + .5, iz - o + .5) || inIsle(M, ix - o + .5 + (ix < N / 2 ? 1.5 : -1.5), iz - o + .5 + (iz < N / 2 ? 1.5 : -1.5)) ? fogA[i] * (night ? 215 : 195) : 0;
     }
     x.putImageData(img, 0, 0); fogTex.needsUpdate = true;
   }
@@ -583,7 +583,7 @@ export function createScene(canvas, opts = {}) {
     if (heroKey === previewKey && team === previewTeam) return; previewKey = heroKey || ''; previewTeam = team || 'b';
     if (preview) { scene.remove(preview); preview = null; }
     if (!heroKey || !M) return;
-    preview = heroOf(heroKey); preview.scale.setScalar(1.6); const b = M.base[previewTeam]; preview.position.set(b.x, .1, b.z); preview.userData.t0 = T; scene.add(preview);
+    preview = heroOf(heroKey); preview.scale.setScalar(1.25); const b = M.spawn(previewTeam); preview.position.set(b.x, .1, b.z); preview.userData.t0 = T; scene.add(preview);
     fx.burst(P(b.x, 1.2, b.z), { n: 18, colors: [EL_COL[HEROES[heroKey].el], '#ffffff', '#ffd34d'], shape: STAR, speed: 3, up: 4, size: .3, life: .8 }); wave(b.x, b.z, 2.6, EL_COL[HEROES[heroKey].el], .5);
   }
 
@@ -682,17 +682,17 @@ export function createScene(canvas, opts = {}) {
     // water shimmer, folk at home, the pick-screen pet
     if (waterM) waterM.color.set(night ? '#2f6c9a' : WATER);
     for (const f of folk) { f.hop = Math.max(0, f.hop - dt); const h = f.hop > 0 ? Math.abs(Math.sin(T * 10 + f.ph)) * .5 : 0; f.wrap.position.y = .1 + h; animateAvatar(f.av, T, { seed: f.i, hop: h, active: f.hop > 0 }); }
-    if (preview) { preview.rotation.y = Math.sin(T * .7) * .6 + .4 * (previewTeam === 'b' ? 1 : -1); const u = T - preview.userData.t0; preview.position.y = .1 + Math.abs(Math.sin(T * 3)) * .12; preview.scale.setScalar(1.6 * Math.min(1, ease(Math.min(1, u * 4)) * 1.08)); if (preview.children[0]) wiggle(preview.children[0], T, 3, .8); }
+    if (preview) { preview.rotation.y = Math.sin(T * .7) * .6 + .4 * (previewTeam === 'b' ? 1 : -1); const u = T - preview.userData.t0; preview.position.y = .1 + Math.abs(Math.sin(T * 3)) * .12; preview.scale.setScalar(1.25 * Math.min(1, ease(Math.min(1, u * 4)) * 1.08)); if (preview.children[0]) wiggle(preview.children[0], T, 3, .8); }
     if ((fogT -= dt) <= 0) { fogT = .1; paintFog(.1); }
     if (fogMesh) fogMesh.visible = !preview;
     // camera: over your pet (or the home pad on the pick screen), eased
     let tx = 0, tz = 0;
-    if (preview) { const b = M.base[previewTeam], sg = previewTeam === 'b' ? 1 : -1; tx = b.x + 1.5 * sg; tz = b.z - 1.5 * sg; }
+    if (preview) { const b = M.spawn(previewTeam); tx = b.x; tz = b.z; }
     else if (look) { tx = look.x; tz = look.z; }
     else if (me) { tx = me.x; tz = me.z; } else { const b = M.base[myTeam]; tx = b.x; tz = b.z; }
     const ease2 = lastCam ? Math.min(1, dt * (preview ? 3 : 7)) : 1; lastCam = 1;
     camX += (tx - camX) * ease2; camZ += (tz - camZ) * ease2;
-    const d = preview ? 9 : camD;
+    const d = camD; // the pick screen keeps the match view: the pet waits on its home pad, the big picture is on the pet card
     camera.position.set(camX, Math.sin(TILT) * d, camZ + Math.cos(TILT) * d);
     camera.lookAt(camX, 0, camZ + (preview ? -.4 : 0));
     shake.apply(camera, dt);
@@ -711,7 +711,9 @@ export function createScene(canvas, opts = {}) {
     for (const e of ents.values()) {
       if (!e.g.visible || e.gone || e.k === 'd' || (e.fl & 1) || ((e.k === 't' || e.k === 'B') && e.hp <= 0)) continue; if (pred && !pred(e)) continue;
       const a = toScreen(e.x, (e.fly || 0) + e.H * .5, e.z), t = toScreen(e.x, (e.fly || 0) + e.H, e.z), f = toScreen(e.x, e.fly || 0, e.z);
-      const hr = Math.max(Math.abs(t.y - f.y) * .6, 18) + pad, d = Math.hypot(sx - a.x, (sy - a.y) * .85);
+      // generous: small pets (parade babies, camps) get a fat target so a quick click still lands on them
+      const side = toScreen(e.x + e.R, e.fly || 0, e.z), w = Math.abs(side.x - f.x), small = e.k === 'm' || e.k === 'c' || e.k === 'h';
+      const hr = Math.max(Math.abs(t.y - f.y) * (small ? .95 : .6), w * (small ? 1.7 : 1), small ? 34 : 18) + pad, d = Math.hypot(sx - a.x, (sy - a.y) * .85);
       if (d < hr && d / hr < bd) { bd = d / hr; best = e.id; }
     }
     return best;
@@ -721,7 +723,7 @@ export function createScene(canvas, opts = {}) {
   return {
     build, setEnts, setMine, setMeId, setSeats, onEv, aim, mark, hover, target, setPreview, lookAt, setZoom, toScreen, ground, pick, entInfo, cheer,
     shake: a => shake.kick(a),
-    heroes: () => [...ents.values()].filter(e => e.k === 'h' && !e.gone && e.g.visible && !(e.fl & 1)).map(e => ({ id: e.id, seat: e.seat, x: e.x, z: e.z, top: e.sy || 2, team: e.team })),
+    fogCanvas: () => fogCv, heroes: () => [...ents.values()].filter(e => e.k === 'h' && !e.gone && e.g.visible && !(e.fl & 1)).map(e => ({ id: e.id, seat: e.seat, x: e.x, z: e.z, top: e.sy || 2, team: e.team })),
     built: () => M?.size,
     stats: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, fps: loop.fps(), ents: ents.size, fx: fx.count() }),
     dispose() {
