@@ -11,6 +11,7 @@ import { EMOJI, FOODS, floatAt } from './react.js';
 import { COS, WORN, decorOf, DECOR_SLOTS, PIECES, PIECE_SLOTS, piecesOf, cosItem, cosPrice, cosOnSale, cosSeason, cosHas, earnProgress, flairOf, stickersOf, STICKERS, nameHtml, titleHtml, frameCls, cardBg, cardBgCls, pbSync, cosPackIds, emotesOf, EMOTE_BAR, EMOTE_ICO } from './cosmetics.js';
 import { playWinFx, setSeatFx, setMyFx, winPic } from './winfx.js';
 import { petImg, petPics } from './petpic.js';
+import { tierIcon } from './arenaicons.js';
 import { seasonLabel, daysLeft, tierName, tierCol, tierPart, TIERS, START, BADGE_MIN } from './arena.js';
 import { skinPic, skinPicNow } from './skinpic.js';
 import { progress, rankOf, nextRankOf, RANKS, STAR_EVERY } from './ranks.js';
@@ -2435,7 +2436,7 @@ const partyBanHtml = () => !GAMES[PARTY_GAME] || hid(PARTY_GAME) ? '' : `<sectio
 const ARENA_MODES = { b: { game: 'beacon', size: '3v3' }, p: { size: '1v1' } };
 const PB_NAME = L('Pet Battles', 'Bitwy zwierzaków');
 const arenaName = m => m === 'b' ? GAMES.beacon?.name || 'Beacon Brawl' : PB_NAME;
-const tierGem = (t, cls = '') => `<i class="tgem ${cls}" style="--c:${tierCol(t)}" aria-hidden="true"></i>`;
+const tierGem = (t, cls = '') => `<i class="tgem ${cls}" aria-hidden="true">${tierIcon(t, cls === 'off')}</i>`; // the rank's badge (public/arenaicons.js)
 function arenaBadgeHtml(m) {
   const a = st.me?.ar, x = a?.[m], season = a ? seasonLabel(a.s, PL) : '';
   if (!st.me?.user) return `<button type="button" class="ab-badge none" data-act="aranks" data-mode="${m}" title="${L('See all ranks', 'Zobacz wszystkie rangi')}"><span class="ab-bt"><b>${L('Ranked needs an account', 'Rankingowe wymagają konta')}</b><span>${season}</span></span><i class="ab-more" aria-hidden="true">›</i></button>`;
