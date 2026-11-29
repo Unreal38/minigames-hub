@@ -8,10 +8,17 @@ export const TICK = 50;                 // fast() runs every 50 ms
 export const SIZES = [3, 5];            // 3v3 on two lanes, 5v5 on three
 export const PICK_MS = 30000, TEAM_MS = 45000, LOAD_MS = 2200;
 export const MATCH = { storm: 15 * 60, cap: 25 * 60 };   // storm tide at 15:00 (structures take double), hard end at 25:00
-export const ECON = { start: 60, every: 6, last: 3, rainbow: 1, buffCamp: 14, camp: 10, tower: 30, bop: 20, whale: 30, assist: 6 };
+export const ECON = { start: 60, glade: 4, last: 3, rainbow: 1, buffCamp: 14, camp: 10, tower: 30, bop: 20, whale: 30, assist: 6 };
 export const WAVE = { first: 3, every: 22 };
 export const RESPAWN = lv => 5 + lv;    // seconds a knocked-out pet floats home in its balloon
 export const MAX_LV = 8;
+// Light the isle
+export const GLADE_FR = [.2, .36, .5, .64, .8];   // lane glades, as a share of the lane from Blue's home
+export const GLADE_R = 5;                         // stand this close to a lantern post to light it
+export const LIGHT = { rate: .25, dim: 1 / 25, pay: .02, heal: 10, snuff: 10, snuffR: 6.5, guardR: 9, vis: 7 };
+// rate: share of a glade lit per second by one pet (more pets light faster); dim: share lost per second by a glade cut off
+// from home; pay: acorns per lit glade per second to every pet of the team; heal: hearts per second in your own light when
+// not hit for 3 s; snuff: seconds to snuff a Beacon (one pet); snuffR: how close to stand; guardR: a defender this close stops it
 export const XP_NEED = lv => 100 + 35 * (lv - 1);   // xp from level lv to the next
 export const VR = { hero: 11, minion: 7, tower: 9, beacon: 13, ward: 9 };   // how far each thing lights the fog
 export const HOME_R = 9;                // home pad radius: heals and lets you shop
@@ -155,6 +162,19 @@ export function mapOf(size) {
     const s = tm === 'b' ? l.len * fr : l.len * (1 - fr), p = laneAt(l, s), d = laneDir(l, s);
     M.towers.push({ team: tm, lane: li, tier: j, s, x: p.x - d.z * 3.3, z: p.z + d.x * 3.3 });
   })));
+  // Light the isle: glades with a lantern post each. Homes are always lit; a team lights a glade that touches its light.
+  // Lane glades sit at the Lookouts (a standing Lookout keeps its glade lit) and between them, plus one per camp and on the bay.
+  const GL = []; M.glades = GL;
+  ['b', 'r'].forEach(t => GL.push({ x: base[t].x, z: base[t].z, k: 'home', t, r: HOME_R }));
+  lanes.forEach((l, li) => GLADE_FR.forEach(fr => { const p = laneAt(l, l.len * fr); GL.push({ x: +p.x.toFixed(2), z: +p.z.toFixed(2), k: 'lane', li, fr, r: GLADE_R }); }));
+  camps.forEach(c => GL.push({ x: c.x, z: c.z, k: 'camp', r: GLADE_R }));
+  (size === 3 ? [[-13, -13], [0, 0], [13, 13]] : [[-13, -13], [13, 13]]).forEach(([x, z]) => GL.push({ x: x * f, z: z * f, k: 'bay', r: GLADE_R }));
+  const adj = GL.map(() => new Set()), link = (i, j) => { if (i !== j) { adj[i].add(j); adj[j].add(i); } };
+  GL.forEach((g, i) => GL.forEach((h, j) => { if (j > i && g.k !== 'home' && h.k !== 'home' && Math.hypot(g.x - h.x, g.z - h.z) < 18 * f) link(i, j); }));
+  lanes.forEach((l, li) => { const on = GL.map((g, i) => [g, i]).filter(([g]) => g.k === 'lane' && g.li === li).sort((a, b) => a[0].fr - b[0].fr).map(([, i]) => i);
+    for (let i = 0; i + 1 < on.length; i++) link(on[i], on[i + 1]); link(0, on[0]); link(1, on[on.length - 1]); });
+  M.adj = adj.map(a => [...a].sort((x, y) => x - y)); M.links = []; M.adj.forEach((a, i) => a.forEach(j => { if (j > i) M.links.push([i, j]); }));
+  M.towers.forEach(t => { const fr = t.team === 'b' ? [.2, .36][t.tier] : 1 - [.2, .36][t.tier]; t.g = GL.findIndex(g => g.k === 'lane' && g.li === t.lane && Math.abs(g.fr - fr) < .01); });
   const segs = (size === 3 ? WALLS3 : WALLS).flatMap(w => [w, [-w[0], -w[1], -w[2], -w[3]]]);
   for (const [x1, z1, x2, z2] of segs) {
     const len = Math.hypot(x2 - x1, z2 - z1) * f, n = Math.max(1, Math.round(len / 1.5));

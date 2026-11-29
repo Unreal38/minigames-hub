@@ -731,15 +731,17 @@ export const GAMES_PL = {
   },
   beacon: {
     name: 'Bitwa o Latarnię', start: 'Zapal latarnie', openSeat: 'Jeśli nikt nie usiądzie, do drużyny dołączy tu bot',
-    pitch: 'Dwie drużyny zwierzaków z Farmy walczą na mglistej wyspie w zatoce. Pchaj ścieżki z pomocnikami, burz Wieże i rozbij Latarnię rywali.',
-    howto: `Dwie drużyny zwierzaków z Farmy walczą na mglistej wyspie w zatoce. Wybierz bohatera, idź ścieżkami razem z małymi pomocnikami, zburz Wieże rywali i pierwszy rozbij ich Latarnię. 6 miejsc to 3 na 3, a 10 miejsc to 5 na 5.`,
+    pitch: 'Dwie drużyny zwierzaków z Farmy walczą o światło na mglistej wyspie w zatoce. Zapalaj latarnie na polanach, odpędzaj mgłę i zgaś Latarnię rywali.',
+    howto: `Dwie drużyny zwierzaków z Farmy walczą o światło na mglistej wyspie w zatoce. Stań przy latarni, żeby rozświetlić polanę w barwach drużyny, rozciągnij swoje światło aż pod dom rywali i zgaś ich Latarnię. 6 miejsc to 3 na 3, a 10 miejsc to 5 na 5.`,
     rules: `<ol>
       <li>Gracze dzielą się na <b>Niebieskich</b> i <b>Czerwonych</b>: 3 na 3 na dwóch ścieżkach (6 miejsc) albo 5 na 5 na trzech (10 miejsc). Puste miejsca zajmują boty. Potem każdy po cichu wybiera <b>bohatera</b>; w drużynie każdy zwierzak może być tylko raz.</li>
       <li><b>Kliknij ziemię</b> (albo prawy przycisk), żeby iść, i kliknij rywala, żeby go zaatakować. Twój zwierzak ma trzy moce: <b>Q</b> i <b>E</b> zależą od gatunku, a <b>R</b> od żywiołu. Naciśnij klawisz, wyceluj i kliknij. Na telefonie przeciągnij od przycisku mocy, żeby wycelować.</li>
       <li>Żywioły biją się w kółko: <b>Fala</b> bije Żar, <b>Żar</b> bije Liść, <b>Liść</b> bije Kamień, <b>Kamień</b> bije Iskrę, a <b>Iskra</b> bije Falę. Moc przeciw żywiołowi, który bije, trafia mocniej.</li>
       <li>Ścieżkami idą falami małe <b>pomocniki</b>. Pokonuj je i <b>obozy</b> dzikich zwierzaków, żeby zdobywać żołędzie, a wydawaj je w sklepie w swoim domu (<b>B</b>). Małe przedmioty składają się w duże; gwiazdka pokazuje dobry następny zakup dla twojej roli.</li>
       <li>Wyspę spowija mgła: widzisz tylko to, co widzi twoja drużyna. Wysoka trawa ukrywa zwierzaki. <b>F</b> sadzi Nasiono latarenki, które rozjaśnia mgłę, a <b>1–3</b> wysyłają drużynie sygnał (Naprzód, Uwaga, Pomocy). Pokonany zwierzak odlatuje do domu w balonie i po chwili wraca.</li>
-      <li>Na każdej ścieżce stoją <b>Wieże</b>, które strzelają do rywali w pobliżu. Zburz je, żeby dojść do <b>Latarni</b> rywali. Rozbij ją, a twoja drużyna wygrywa. O <b>15:00</b> przychodzi sztormowy przypływ i budowle dostają podwójne obrażenia. O <b>25:00</b> wygrywa drużyna, której Wieże i Latarnia mają więcej serc.</li>
+      <li>Wyspa dzieli się na <b>polany</b> z latarnią na każdej. Stań przy latarni, żeby rozświetlić polanę w barwach drużyny (więcej zwierzaków świeci szybciej, a rywal obok wstrzymuje świecenie). Zapalić można tylko polanę, która styka się z waszym światłem, więc światło rośnie od domu jak linia frontu.</li>
+      <li>Rozświetlone polany dają całej drużynie <b>żołędzie</b>, odpędzają mgłę, leczą odpoczywające zwierzaki i pokazują rywali, nawet w trawie. Polana odcięta od domu powoli gaśnie, więc przecinajcie łańcuch światła rywali.</li>
+      <li>Na ścieżkach stoją <b>Wieże</b>: strzelają do rywali i trzymają swoją polanę zapaloną, dopóki stoją. Gdy rozświetlicie polanę obok domu rywali, stańcie przy ich <b>Latarni</b>, żeby ją zgasić. Obrońca w pobliżu to wstrzymuje, a Latarnia strzela do gaszących. Zgaszona Latarnia wygrywa mecz. O <b>15:00</b> przychodzi sztorm: Wieże dostają podwójne obrażenia, a Latarnie gasną szybciej. O <b>25:00</b> wygrywa drużyna z większą liczbą rozświetlonych polan.</li>
       <li>Zwycięzcy dostają monety za <b>1. miejsce</b>, a druga drużyna za 2. Mecze z botami nie liczą się do rankingów.</li>
     </ol>`,
   },

@@ -432,3 +432,13 @@ body.night .bc .bc-ab.bc-sm { color: var(--on-paper); }
   .bc .bc-slay { grid-template-columns: 1fr 240px; }
   .bc .bc-glos { display: none; }
 }
+/* Light the isle: territory bar and the snuff warning */
+.bc .bc-terr { display: inline-flex; width: 64px; height: 8px; border-radius: 4px; background: rgba(120,120,140,.25); overflow: hidden; margin: 0 6px; justify-content: space-between; }
+.bc .bc-terr i { display: block; height: 100%; transition: width .4s; }
+.bc .bc-snuff { position: absolute; top: 64px; left: 50%; transform: translateX(-50%); z-index: 5; text-align: center; width: max-content; padding: 6px 10px; border-radius: 12px; background: var(--card, #fffaf0); color: var(--tx, #2a2336); box-shadow: 0 3px 0 #160a1233; font-size: 13px; max-width: 280px; }
+.bc .bc-snuff[hidden] { display: none; }
+.bc .bc-snuff.bad { animation: bc-snb .8s ease-in-out infinite alternate; }
+.bc .bc-snuff span { display: block; height: 8px; border-radius: 4px; background: rgba(120,120,140,.25); overflow: hidden; margin-top: 4px; }
+.bc .bc-snuff span i { display: block; height: 100%; }
+@keyframes bc-snb { from { box-shadow: 0 0 0 0 #ff5a4a66; } to { box-shadow: 0 0 0 5px #ff5a4a33; } }
+@media (max-width: 600px) { .bc .bc-snuff { top: 112px; max-width: 92vw; } }
