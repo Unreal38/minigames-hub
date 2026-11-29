@@ -14,7 +14,7 @@
 import {
   Q, SIZES, PICK_MS, TEAM_MS, LOAD_MS, MATCH, ECON, WAVE, RESPAWN, MAX_LV, XP_NEED, VR, HOME_R, BEATS, HEROES, HERO_KEYS, AB, CDS, MOVES, abOf, ITEMS,
   STARTER, BAG, SEEDS_MAX, WARDS_MAX, SELL, BELL, BUFF_S, stat, costFor, bagAfter, mapOf, grassAt, blocked, los, sight,
-  findPath, stepTo, nearestFree, moveEnd, DASH_SPD, LIGHT, LIGHT_ROLE, CAMP, JAR, WEB, STARTERS, freeOn,
+  findPath, stepTo, nearestFree, moveEnd, DASH_SPD, LIGHT, LIGHT_ROLE, CAMP, JAR, WEB, STARTERS, freeOn, AB_LV,
 } from '../../public/games/beacon/rules.js';
 import { randomAv } from '../../public/avatar.js';
 import { cleanSeats } from '../seats.js';
@@ -397,7 +397,7 @@ function firstOnLine(G, a, dx, dz, len, w) {
 }
 function push(G, e, dx, dz, d) { if (e.k === 't' || e.k === 'B' || e.k === 'w') return; const p = { x: e.x, z: e.z }; for (let k = 0; k < 12; k++) if (!stepTo(G.map, p, dx, dz, d / 12)) break; e.x = p.x; e.z = p.z; if (e.k === 'h') e.snap++; }
 export function cast(G, a, k, tx, tz, now = Date.now()) {
-  if (!alive(a) || a['cd' + k] > 0) return false;
+  if (!alive(a) || a['cd' + k] > 0 || (a.lv || 1) < (AB_LV[k] || 1)) return false; // powers open with match levels
   const kind = abOf(a.hero, k), spec = AB[kind], T = HEROES[a.hero], M = G.map;
   if (a.rooted > 0 && MOVES.has(kind)) return false;
   let dx = tx - a.x, dz = tz - a.z; const dl = Math.hypot(dx, dz);

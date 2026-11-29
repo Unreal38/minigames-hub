@@ -12,6 +12,7 @@ export const ECON = { start: 60, glade: 4, last: 3, rainbow: 1, buffCamp: 14, ca
 export const WAVE = { first: 3, every: 22 };
 export const RESPAWN = lv => 5 + lv;    // seconds a knocked-out pet floats home in its balloon
 export const MAX_LV = 8;
+export const AB_LV = { q: 1, e: 2, r: 4 };   // the match level each power opens at (Kuba, 2026-11-29)
 // Light the isle
 export const GLADE_R = 5;
 export const LIGHT = { hold: 20, sup: .3, supLo: .5, supHi: 1.9, rate: .125, dim: 1 / 25, pay: .02, heal: 10, snuff: 10, snuffR: 6.5, guardR: 9, vis: 7 };

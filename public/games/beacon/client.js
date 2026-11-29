@@ -16,7 +16,7 @@ import { icon, rIcon } from './icons.js';
 import {
   Q, MATCH, HEROES, HERO_KEYS, ROLES, RN, STARTER, AB, CDS, MOVES, abOf, ITEMS, ITEM_KEYS, BAG, SEEDS_MAX, BELL, ELS, BEATS, EL_COL, TEAM_COL, HOME_R,
   stat, costFor, bagAfter, mapOf, findPath, stepTo, blocked, los, moveEnd, DASH_SPD, inIsle,
-  MAX_LV, XP_NEED, LIGHT_ROLE,
+  MAX_LV, XP_NEED, LIGHT_ROLE, AB_LV,
 } from './rules.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -252,6 +252,7 @@ export function mount(app, ctx) {
   const KI = { q: 0, e: 1, r: 2 };
   function arm(k) {
     if (!canAct()) return; const hero = myHero(); if (!hero) return;
+    if (shut(k)) { notReady(k); ctx.toast(L(`Opens at level ${AB_LV[k]}`, `Otwiera się na poziomie ${AB_LV[k]}`)); return; }
     if (cdLeft(KI[k]) > 0) { notReady(k); return; }
     const kind = abOf(hero, k), sp = AB[kind];
     if (sp.t === 'self' || castStyle === 'quick') { const p = aimPoint(); cast(k, p.x, p.z); return; }
@@ -264,9 +265,11 @@ export function mount(app, ctx) {
     const g = pointer.in && scene ? scene.ground(pointer.x, pointer.y) : null;
     return g || { x: me.x + Math.sin(me.f) * 4, z: me.z + Math.cos(me.f) * 4 };
   }
+  const shut = k => !!my && (my.lv || 1) < (AB_LV[k] || 1); // a power not opened yet this match
   function notReady(k) { const b = root.querySelector(`.bc-ab[data-k="${k}"]`); if (b) { b.classList.remove('nope'); void b.offsetWidth; b.classList.add('nope'); } sfx.bad(); }
   function cast(k, x, z) {
     disarm(); if (!canAct()) return; const hero = myHero(); if (!hero) return;
+    if (shut(k)) { notReady(k); return; }
     if (cdLeft(KI[k]) > 0) { notReady(k); return; }
     const kind = abOf(hero, k);
     if (MOVES.has(kind) && my?.rooted) { ctx.toast(L('You are held in place', 'Coś cię trzyma')); sfx.bad(); return; }
@@ -378,8 +381,8 @@ export function mount(app, ctx) {
   }
   function renderAbs() {
     const hero = myHero(); if (!hero || !my) return;
-    const ab = ['q', 'e', 'r'].map(k => `<button type="button" class="bc-ab${armed === k ? ' armed' : ''}" data-k="${k}" style="--el:${EL_COL[HEROES[hero].el]}" aria-label="${esc(pName(hero, k))}: ${esc(powerText(hero, k))}">
-        <span class="bc-abi">${k === 'r' ? icon(rIcon(HEROES[hero].el)) : icon(abOf(hero, k))}</span><b>${esc(pName(hero, k))}</b>${touch ? '' : `<kbd>${k.toUpperCase()}</kbd>`}<i class="bc-cd"></i><em class="bc-cdn"></em>
+    const ab = ['q', 'e', 'r'].map(k => `<button type="button" class="bc-ab${armed === k ? ' armed' : ''}${shut(k) ? ' shut' : ''}" data-k="${k}" style="--el:${EL_COL[HEROES[hero].el]}" aria-label="${esc(pName(hero, k))}: ${esc(powerText(hero, k))}">
+        <span class="bc-abi">${k === 'r' ? icon(rIcon(HEROES[hero].el)) : icon(abOf(hero, k))}</span><b>${esc(pName(hero, k))}</b>${touch ? '' : `<kbd>${k.toUpperCase()}</kbd>`}<i class="bc-cd"></i><em class="bc-cdn"></em>${shut(k) ? `<em class="bc-lvl">${L('Lv', 'Poz.')} ${AB_LV[k]}</em>` : ''}
         <span class="bc-tip"><b>${esc(pName(hero, k))}</b>${esc(powerText(hero, k))}<small>${L(`Ready again after ${CDS[k]} s`, `Gotowe znów po ${CDS[k]} s`)}</small></span></button>`).join('');
     const bellB = my.items.includes('basket') ? `<button type="button" class="bc-ab bc-sm" data-k="d" aria-label="${L('Snack Bell', 'Dzwonek')}"><span class="bc-abi">${icon('bell')}</span>${touch ? '' : '<kbd>D</kbd>'}<i class="bc-cd"></i><em class="bc-cdn"></em><span class="bc-tip"><b>${L('Snack Bell', 'Dzwonek')}</b>${L(`${BELL.dmg} damage to a wild or parade pet within ${BELL.r} m.`, `${BELL.dmg} obrażeń dzikiemu lub paradnemu zwierzakowi w promieniu ${BELL.r} m.`)}</span></button>` : '';
     const seedB = my.seeds > 0 ? `<button type="button" class="bc-ab bc-sm" data-k="f" aria-label="${L('Plant a Lantern Seed', 'Posadź nasiono latarenki')}"><span class="bc-abi">${icon('seed')}</span><em class="bc-n">${my.seeds}</em>${touch ? '' : '<kbd>F</kbd>'}<span class="bc-tip"><b>${L('Lantern Seed', 'Nasiono latarenki')}</b>${L('Plants where you point: lights 9 m of fog for 90 s.', 'Sadzi tam, gdzie wskazujesz: rozjaśnia 9 m mgły na 90 s.')}</span></button>` : '';
