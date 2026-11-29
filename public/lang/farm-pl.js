@@ -390,6 +390,7 @@ export const SRV_TEXT = {
   'One of them is out exploring. Welcome it home first.': 'Jeden z nich jest na wyprawie. Najpierw przywitaj go w domu.',
   'One of them is busy in the Nest.': 'Jeden z nich jest zajęty w Gnieździe.',
   'Keep at least one pet out on the island.': 'Zostaw na wyspie przynajmniej jednego zwierzaka.',
+  'Favourites are never let go in a group. Take the heart off first, or let it go from its own card.': 'Ulubieńców nie wypuszcza się grupowo. Najpierw zdejmij serduszko albo wypuść go z jego karty.',
   'That collection is gone.': 'Tej kolekcji już nie ma.',
   'Only pets stored in the Lodge go into its collections.': 'Do kolekcji trafiają tylko zwierzaki ze Schroniska.',
   'Give it a name first.': 'Najpierw nadaj nazwę.',

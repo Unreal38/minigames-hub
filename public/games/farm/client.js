@@ -198,6 +198,34 @@ export function mount(app, ctx) {
   // One job at a time: why a pet cannot be picked for something right now ('' when it can).
   const inNest = id => F.nests.some(n => n.stage === 'cuddle' && (n.a === id || n.b === id));
   const busyFor = (p, job) => p.lodge ? L('stored in the Pet Lodge', 'w Schronisku') : job === 'defend' ? '' : outAll().includes(p.id) ? 'exploring' : inNest(p.id) ? L('cuddling in the Nest', 'przytula się w Gnieździe') : job === 'send' && p.held ? L('promised in a trade', 'obiecany w wymianie') : '';
+  // sorting and name search shared by My pets and the Pet Lodge; flip reverses whichever order is picked
+  const starSum = p => STAR_NAME.reduce((t, _, i) => t + (p.stars?.[i] || 3), 0);
+  const fold = t => String(t).toLocaleLowerCase(PL ? 'pl' : 'en').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l');
+  const petHit = (p, q) => !q || fold(p.name).includes(q) || fold(SPECIES[p.sp].name).includes(q);
+  const sortPets = (list, sort, flip, q) => { const lang = PL ? 'pl' : 'en', els = Object.keys(ELEMENTS), many = {}; for (const p of list) many[p.sp] = (many[p.sp] || 0) + 1;
+    const order = { lv: (a, b) => b.lv - a.lv || b.xp - a.xp, name: (a, b) => a.name.localeCompare(b.name, lang), el: (a, b) => els.indexOf(elOf(a)) - els.indexOf(elOf(b)) || b.lv - a.lv,
+      sp: (a, b) => SPECIES[a.sp].name.localeCompare(SPECIES[b.sp].name, lang) || b.lv - a.lv, stars: (a, b) => starSum(b) - starSum(a) || b.lv - a.lv,
+      dupe: (a, b) => many[b.sp] - many[a.sp] || SPECIES[a.sp].name.localeCompare(SPECIES[b.sp].name, lang) || a.lv - b.lv || starSum(a) - starSum(b) }; // most copies first, the weakest copy of each kind on top
+    const qq = fold(q || '').trim(), out = list.map((p, i) => ({ p, i })).filter(x => petHit(x.p, qq)).sort((a, b) => order[sort] ? order[sort](a.p, b.p) || b.i - a.i : b.i - a.i).map(x => x.p);
+    return flip ? out.reverse() : out; };
+  const sortPills = (a, cur, flip) => { const pill = (v, label) => `<button type="button" data-a="${a}" data-v="${v}" aria-pressed="${cur === v}">${label}</button>`;
+    return `<div class="pfsort"><span class="hint">${L('Sort', 'Kolejność')}</span><div class="pills">${pill('new', L('Newest', 'Najnowsze'))}${pill('sp', L('Species', 'Gatunek'))}${pill('dupe', L('Most copies', 'Najwięcej kopii'))}${pill('lv', L('Level', 'Poziom'))}${pill('stars', L('Stars', 'Gwiazdki'))}${pill('name', L('Name', 'Imię'))}${pill('el', L('Element', 'Żywioł'))}`
+      + `<button type="button" class="pfflip" data-a="${a}flip" aria-pressed="${!!flip}" title="${L('Reverse the order', 'Odwróć kolejność')}" aria-label="${L('Reverse the order', 'Odwróć kolejność')}">${flip ? '↑' : '↓'} ${flip ? L('Reversed', 'Odwrócona') : L('Reverse', 'Odwróć')}</button></div></div>`; };
+  const searchBox = (id, q) => `<div class="pfsearch"><input class="field" type="search" id="${id}" value="${esc(q || '')}" placeholder="${L('Search by name or species', 'Szukaj po imieniu albo gatunku')}" aria-label="${L('Search pets by name', 'Szukaj zwierzaków po imieniu')}" autocomplete="off" enterkeyhint="search">${q ? `<button type="button" class="btn sm w" data-a="pqclear">${L('Clear', 'Wyczyść')}</button>` : ''}</div>`;
+  const freeGift = p => 3 + Math.min(p.lv, 12); // berries a pet leaves when it goes (FREE_GIFT in server/farm.js)
+  const freeSplit = ids => { const pets = ids.map(id => F.pets.find(x => x.id === id)).filter(Boolean), busy = p => p.held || outAll().includes(p.id) || inNest(p.id);
+    const fav = pets.filter(p => p.fav), held = pets.filter(p => !p.fav && busy(p)), go = pets.filter(p => !p.fav && !busy(p));
+    const last = go.length && !F.pets.some(p => !p.lodge && !go.includes(p)); // the island must keep one pet
+    return { go, fav, held, last, got: go.reduce((t, p) => t + freeGift(p), 0) }; };
+  const ldFreeAsk = () => { const { go, fav, held, last, got } = freeSplit(panel.sel), k = go.length;
+    const faces = go.slice(0, 8).map(p => face(p, SPECIES[p.sp].name)).join('') + (k > 8 ? `<span class="ldmore">+${k - 8}</span>` : '');
+    const notes = [fav.length ? L(`${cnt(fav.length, 'favourite stays', 'favourites stay')}: pets with a heart are never let go in a group.`, `Ulubieńcy z serduszkiem zostają (${fav.length}): nie wypuszcza się ich grupowo.`) : '',
+      held.length ? L(`${held.length} busy (exploring, in the Nest or in a trade) ${held.length === 1 ? 'stays' : 'stay'}.`, `Zajęte (wyprawa, Gniazdo albo wymiana) zostają: ${held.length}.`) : '',
+      last ? L('Your island must keep at least one pet, so leave one out there.', 'Na wyspie musi zostać przynajmniej jeden zwierzak, więc zostaw tam jednego.') : ''].filter(Boolean).map(t => `<p class="hint">${t}</p>`).join('');
+    if (!k || last) return `<div class="freeask ldask">${!k ? `<p><b>${L('None of the picked pets can be let go right now.', 'Żadnego z wybranych zwierzaków nie można teraz wypuścić.')}</b></p>` : ''}${notes}<div class="row end"><button type="button" class="btn m" data-a="ldfreeno">${L('Back', 'Wróć')}</button></div></div>`;
+    return `<div class="freeask ldask"><p>${L(`<b>Let ${cnt(k, 'pet', 'pets')} go free?</b> They leave your farm for good and cannot come back. Their pages in your Pet Album stay, and they leave you ${got} berries as a thank-you.`, `<b>Wypuścić na wolność: ${k}?</b> Opuszczą farmę na dobre i nie będą mogły wrócić. Ich strony w Albumie zostają, a w podziękowaniu zostawią ci jagody: ${got}.`)}</p>
+      <div class="ldfaces">${faces}</div>${notes}
+      <div class="row end"><button type="button" class="btn m" data-a="ldfreeno">${L('Keep them', 'Zostają')}</button><button type="button" class="btn r" data-a="ldfreeyes">${L(`Yes, let ${k} go free`, `Tak, wypuść (${k})`)}</button></div></div>`; };
   const freeWhy = p => F.pets.length < 2 ? L('Your farm keeps at least one pet.', 'Na farmie musi zostać przynajmniej jeden zwierzak.') : p.held ? L(`${p.name} is promised in a trade. Take the offer back first.`, `${p.name} jest w ofercie wymiany. Najpierw wycofaj ofertę.`) : outAll().includes(p.id) ? L(`${p.name} is out exploring. Welcome it home first.`, `${p.name} jest na wyprawie. Najpierw przywitaj drużynę w domu.`) : inNest(p.id) ? L(`${p.name} is cuddling in the Nest.`, `${p.name} przytula się w Gnieździe.`) : '';
   const freeFor = job => id => { const p = F.pets.find(x => x.id === id); return p && !busyFor(p, job); };
   const outNow = () => F.trips.filter(t => t.left > 0).flatMap(t => t.pets), outAll = () => F.trips.flatMap(t => t.pets); // away right now; away or waiting to be welcomed
@@ -484,7 +512,10 @@ export function mount(app, ctx) {
       <div class="ordi"><b>${o.big ? L('Big order: ', 'Duże zamówienie: ') : ''}${s?.name || ''}${z ? L(` from ${z.name}`, ` (${z.name})`) : ''}</b><small>${L(`needs these ${why}`, `potrzebuje tego ${why}`)}</small>
       <div class="ordws">${rows}</div><div class="ordb"><span class="mat ordpay">${L('Pays', 'Płaci')} ${matIcon('stamps', 20)}${o.stamps}</span>${btn}</div></div></div>`;
   }
-  function paintPanel() { paintPanelNow(); addInfo(); }
+  function paintPanel() { // a repaint keeps typing going in a pet search box, even when farm news repaints the panel
+    const f = document.activeElement, id = f && (f.id === 'pf-pq' || f.id === 'pf-ldq') ? f.id : null, at = id ? f.selectionStart : 0;
+    paintPanelNow(); addInfo();
+    const el = id && $(id); if (el) { el.focus(); try { el.setSelectionRange(at, at); } catch { /* not every field takes a caret */ } } }
   function paintPanelNow() {
     // where the send panel was scrolled, so a tap on a place or a pet does not jump it back
     const box = $('pf-panel'), was = box.querySelector('.tripp .dests') && panel?.kind === 'send' ? { t: box.querySelector('.tripp').scrollTop, d: box.querySelector('.dests').scrollLeft, p: box.querySelector('.party')?.scrollLeft || 0 } : null;
@@ -775,6 +806,15 @@ export function mount(app, ctx) {
         : `<div class="row end"><button type="button" class="btn w${freeWhy(p) ? ' off' : ''}" data-a="freeask" data-why="${esc(freeWhy(p))}">${L(`Let go free`, `Wypuść na wolność`)}</button>${wheelOnly(p.sp) ? '' : `<button type="button" class="btn w" data-a="petopen" data-id="${p.id}">${p.open ? L('Stop playdates', 'Wyłącz wspólne zabawy') : L('Allow playdates', 'Pozwól na wspólne zabawy')}</button>`}<button type="button" class="btn m" data-a="shut">${L(`Close`, `Zamknij`)}</button></div>`}</div>`;
       return;
     }
+    if (panel.kind === 'bye' && panel.many) { // a group was just let go from the Lodge
+      const k = panel.n, faces = panel.many.map(g => face(g, SPECIES[g.sp].name)).join('') + (k > panel.many.length ? `<span class="ldmore">+${k - panel.many.length}</span>` : '');
+      box.innerHTML = `<div class="panel tripp byepet"><h2>${L('Goodbye, friends!', 'Do widzenia, przyjaciele!')}</h2>
+        <div class="ldfaces byemany">${faces}</div>
+        <p>${L(`${cnt(k, 'pet', 'pets')} gave you one last nuzzle and set off to explore the islands on their own.`, `Zwierzaki (${k}) przytulają się jeszcze raz na pożegnanie i ruszają zwiedzać wyspy na własną łapę.`)}</p>
+        <p class="hint">${L(`They left you ${panel.got} berries as a thank-you. Their pages stay in your Pet Album.`, `W podziękowaniu zostawiają ci jagody: ${panel.got}. Ich strony zostają w Albumie zwierzaków.`)}</p>
+        <div class="row end">${panel.back ? `<button type="button" class="btn w" data-a="byeback">◀ ${L('Back to the Lodge', 'Wróć do Schroniska')}</button>` : ''}<button type="button" class="btn m" data-a="shut">${L(`Close`, `Zamknij`)}</button></div></div>`;
+      return;
+    }
     if (panel.kind === 'bye') { // a pet was just let go
       const g = panel.gone;
       box.innerHTML = `<div class="panel tripp byepet"><h2>${L(`Goodbye, ${esc(g.name)}!`, `Do widzenia, ${esc(g.name)}!`)}</h2>
@@ -789,10 +829,8 @@ export function mount(app, ctx) {
       if (panel.tab !== 'isle' && panel.tab !== 'all' && panel.tab !== 'none' && !shelves.some(x => x.id === panel.tab)) panel.tab = 'all';
       const tab = panel.tab, sh = shelves.find(x => x.id === tab);
       const pool = tab === 'isle' ? isle : tab === 'all' ? inside : tab === 'none' ? inside.filter(p => !shelfName(p.shelf)) : inside.filter(p => p.shelf === tab);
-      const order = { lv: (a, b) => b.lv - a.lv || b.xp - a.xp, name: (a, b) => a.name.localeCompare(b.name, PL ? 'pl' : 'en'), el: (a, b) => Object.keys(ELEMENTS).indexOf(elOf(a)) - Object.keys(ELEMENTS).indexOf(elOf(b)) || b.lv - a.lv,
-        sp: (a, b) => SPECIES[a.sp].name.localeCompare(SPECIES[b.sp].name, PL ? 'pl' : 'en') || b.lv - a.lv };
-      const vis = pool.map((p, i) => ({ p, i })).sort((a, b) => order[panel.sort] ? order[panel.sort](a.p, b.p) : b.i - a.i).map(x => x.p);
-      panel.sel = panel.sel.filter(id => vis.some(p => p.id === id));
+      const vis = sortPets(pool, panel.sort, panel.flip, panel.q);
+      panel.sel = panel.sel.filter(id => pool.some(p => p.id === id)); // picks stay while searching, so pets found by different names can go together
       const pages = Math.max(1, Math.ceil(vis.length / LODGE_PAGE)); panel.page = Math.min(panel.page || 0, pages - 1); // a page at a time, so hundreds of pets stay quick
       const pill = (a, k, v, label) => `<button type="button" data-a="${a}" data-v="${v}" aria-pressed="${k === v}">${label}</button>`;
       const count = (n, label) => `${label} <small>${n}</small>`;
@@ -800,31 +838,32 @@ export function mount(app, ctx) {
         ...(shelves.length ? [pill('ldtab', tab, 'none', count(inside.filter(p => !shelfName(p.shelf)).length, L('Not sorted', 'Bez kolekcji')))] : []),
         ...shelves.map(x => pill('ldtab', tab, x.id, count(inside.filter(p => p.shelf === x.id).length, esc(x.name)))),
         shelves.length < SHELF_MAX ? `<button type="button" data-a="ldnew">+ ${L('New collection', 'Nowa kolekcja')}</button>` : ''].join('');
-      const cells = vis.slice(panel.page * LODGE_PAGE, (panel.page + 1) * LODGE_PAGE).map(p => { const s = SPECIES[p.sp], on = panel.sel.includes(p.id);
-        return `<div class="ldwrap"><button type="button" class="ldcell${on ? ' on' : ''}" data-a="ldpick" data-id="${p.id}" aria-pressed="${on}">${newTag(p.nu)}${face(p, s.name)}<b>${esc(p.name)}${p.sparkle ? ' ✨' : ''}</b><small>${p.name === s.name ? '' : s.name + ' · '}${L('lv', 'poz.')} ${p.lv}</small><span class="prtags">${elTags(p)}</span></button>`
+      const shown = vis.slice(panel.page * LODGE_PAGE, (panel.page + 1) * LODGE_PAGE), pageAll = shown.length && shown.every(p => panel.sel.includes(p.id));
+      const cells = shown.map(p => { const s = SPECIES[p.sp], on = panel.sel.includes(p.id);
+        return `<div class="ldwrap"><button type="button" class="ldcell${on ? ' on' : ''}" data-a="ldpick" data-id="${p.id}" aria-pressed="${on}">${newTag(p.nu)}${favMark(p)}${face(p, s.name)}<b>${esc(p.name)}${p.sparkle ? ' ✨' : ''}</b><small>${p.name === s.name ? '' : s.name + ' · '}${L('lv', 'poz.')} ${p.lv}</small><span class="prtags">${elTags(p)}</span></button>`
           + `${infoBtn(p.id, p.name, 'ldinfo')}</div>`; }).join('');
       const n = panel.sel.length, lodgeFree = Math.max(0, F.lodgeRoom - inside.length), isleFree = Math.max(0, F.room - isle.length);
-      const acts = !n ? `<p class="hint">${tab === 'isle' ? L('Tap pets to pick them, then store them in the Lodge.', 'Dotknij zwierzaków, żeby je wybrać, i przenieś je do Schroniska.') : L('Tap pets to pick them, then sort them into a collection or move them back to the island.', 'Dotknij zwierzaków, żeby je wybrać, a potem dodaj je do kolekcji albo przenieś z powrotem na wyspę.')}</p>`
-        : tab === 'isle' ? `<div class="ldacts"><span class="hint">${L(`Picked: ${n}`, `Wybrane: ${n}`)}</span><button type="button" class="btn sm m" data-a="ldin" data-v="" ${n > lodgeFree ? 'disabled' : ''}>${L('Store in the Lodge', 'Do Schroniska')}</button>${shelves.map(x => `<button type="button" class="btn sm w" data-a="ldin" data-v="${x.id}" ${n > lodgeFree ? 'disabled' : ''}>${L(`Store in ${esc(x.name)}`, `Do kolekcji ${esc(x.name)}`)}</button>`).join('')}</div>${n > lodgeFree ? `<p class="hint">${L(`The Lodge has room for ${lodgeFree} more.`, `W Schronisku zmieści się jeszcze ${lodgeFree}.`)}</p>` : ''}`
-        : `<div class="ldacts"><span class="hint">${L(`Picked: ${n}. Move to`, `Wybrane: ${n}. Przenieś do`)}</span>${shelves.filter(x => x.id !== tab).map(x => `<button type="button" class="btn sm w" data-a="ldput" data-v="${x.id}">${esc(x.name)}</button>`).join('')}${shelves.length && tab !== 'none' && tab !== 'all' ? `<button type="button" class="btn sm w" data-a="ldput" data-v="">${L('Not sorted', 'Bez kolekcji')}</button>` : ''}<button type="button" class="btn sm m" data-a="ldout" ${n > isleFree ? 'disabled' : ''}>${L('Back to the island', 'Na wyspę')}</button></div>${n > isleFree ? `<p class="hint">${L(`The island has ${isleFree} free beds. Build or improve a Pet Hut for more.`, `Wolne łóżka na wyspie: ${isleFree}. Zbuduj albo ulepsz Chatkę zwierzaków, żeby było ich więcej.`)}</p>` : ''}`;
+      const freeBtn = `<button type="button" class="btn sm w ldfree" data-a="ldfree">${L('Set free', 'Wypuść na wolność')}</button>`;
+      const acts = panel.freeAsk && n ? ldFreeAsk() : !n ? `<p class="hint">${tab === 'isle' ? L('Tap pets to pick them, then store them in the Lodge.', 'Dotknij zwierzaków, żeby je wybrać, i przenieś je do Schroniska.') : L('Tap pets to pick them, then sort them into a collection or move them back to the island.', 'Dotknij zwierzaków, żeby je wybrać, a potem dodaj je do kolekcji albo przenieś z powrotem na wyspę.')}</p>`
+        : tab === 'isle' ? `<div class="ldacts"><span class="hint">${L(`Picked: ${n}`, `Wybrane: ${n}`)}</span><button type="button" class="btn sm m" data-a="ldin" data-v="" ${n > lodgeFree ? 'disabled' : ''}>${L('Store in the Lodge', 'Do Schroniska')}</button>${shelves.map(x => `<button type="button" class="btn sm w" data-a="ldin" data-v="${x.id}" ${n > lodgeFree ? 'disabled' : ''}>${L(`Store in ${esc(x.name)}`, `Do kolekcji ${esc(x.name)}`)}</button>`).join('')}${freeBtn}</div>${n > lodgeFree ? `<p class="hint">${L(`The Lodge has room for ${lodgeFree} more.`, `W Schronisku zmieści się jeszcze ${lodgeFree}.`)}</p>` : ''}`
+        : `<div class="ldacts"><span class="hint">${L(`Picked: ${n}. Move to`, `Wybrane: ${n}. Przenieś do`)}</span>${shelves.filter(x => x.id !== tab).map(x => `<button type="button" class="btn sm w" data-a="ldput" data-v="${x.id}">${esc(x.name)}</button>`).join('')}${shelves.length && tab !== 'none' && tab !== 'all' ? `<button type="button" class="btn sm w" data-a="ldput" data-v="">${L('Not sorted', 'Bez kolekcji')}</button>` : ''}<button type="button" class="btn sm m" data-a="ldout" ${n > isleFree ? 'disabled' : ''}>${L('Back to the island', 'Na wyspę')}</button>${freeBtn}</div>${n > isleFree ? `<p class="hint">${L(`The island has ${isleFree} free beds. Build or improve a Pet Hut for more.`, `Wolne łóżka na wyspie: ${isleFree}. Zbuduj albo ulepsz Chatkę zwierzaków, żeby było ich więcej.`)}</p>` : ''}`;
       const shelfRow = sh ? `<form class="ldname" data-shelf="${sh.id}"><input class="field" id="pf-shelf" maxlength="${SHELF_NAME}" value="${esc(sh.name)}" aria-label="${L('Collection name', 'Nazwa kolekcji')}" autocomplete="off"><button class="btn sm w">${L('Rename', 'Zmień nazwę')}</button>
           <button type="button" class="btn sm w" data-a="ldmove" data-v="left" aria-label="${L('Move this collection left', 'Przesuń kolekcję w lewo')}" ${shelves[0] === sh ? 'disabled' : ''}>◀</button><button type="button" class="btn sm w" data-a="ldmove" data-v="right" aria-label="${L('Move this collection right', 'Przesuń kolekcję w prawo')}" ${shelves.at(-1) === sh ? 'disabled' : ''}>▶</button>
           <button type="button" class="btn sm w" data-a="lddel">${L('Delete collection', 'Usuń kolekcję')}</button></form>` : '';
       box.innerHTML = `<div class="panel tripp pets lodgep"><h2>${L('Pet Lodge', 'Schronisko zwierzaków')}</h2>
         <p>${L(`${inside.length} of ${F.lodgeRoom} stored inside, ${isle.length} of ${F.room} beds taken on the island. Stored pets rest indoors: move them back out to the island to send them anywhere.`, `W środku: ${inside.length} z ${F.lodgeRoom}. Na wyspie zajęte łóżka: ${isle.length} z ${F.room}. Zwierzaki w Schronisku odpoczywają pod dachem: przenieś je na wyspę, żeby gdzieś je wysłać.`)}</p>
         <div class="pfsort ldtabs"><div class="pills">${tabs}</div></div>${shelfRow}
-        <div class="pfsort"><span class="hint">${L('Sort', 'Kolejność')}</span><div class="pills">${pill('ldsort', panel.sort || 'new', 'new', L('Newest', 'Najnowsze'))}${pill('ldsort', panel.sort || 'new', 'sp', L('Species', 'Gatunek'))}${pill('ldsort', panel.sort || 'new', 'lv', L('Level', 'Poziom'))}${pill('ldsort', panel.sort || 'new', 'name', L('Name', 'Imię'))}${pill('ldsort', panel.sort || 'new', 'el', L('Element', 'Żywioł'))}</div>
-          ${vis.length ? `<button type="button" class="btn sm w" data-a="ldall">${n === Math.min(vis.length, LODGE_PAGE) && n ? L('Pick none', 'Odznacz') : L('Pick this page', 'Wybierz stronę')}</button>` : ''}</div>
+        ${searchBox('pf-ldq', panel.q)}${sortPills('ldsort', panel.sort || 'new', panel.flip)}
+        ${vis.length ? `<div class="pfsort ldpick">${pageAll ? `<button type="button" class="btn sm w" data-a="ldall">${L('Unpick this page', 'Odznacz stronę')}</button>` : `<button type="button" class="btn sm w" data-a="ldall">${L('Pick this page', 'Wybierz stronę')}</button>`}${n ? `<button type="button" class="btn sm w" data-a="ldnone">${L(`Unpick all (${n})`, `Odznacz wszystkie (${n})`)}</button>` : ''}${panel.q ? `<span class="hint">${L(`Found: ${vis.length}`, `Znalezione: ${vis.length}`)}</span>` : ''}</div>` : ''}
         ${acts}
-        ${cells ? `<div class="ldgrid">${cells}</div>` : `<p class="hint">${tab === 'isle' ? L('No pets on the island.', 'Na wyspie nie ma zwierzaków.') : L('Nobody here yet.', 'Nikogo tu jeszcze nie ma.')}</p>`}
+        ${cells ? `<div class="ldgrid">${cells}</div>` : panel.q ? `<p class="hint">${L('No pets with that name here.', 'Nie ma tu zwierzaków o takim imieniu.')}</p>` : `<p class="hint">${tab === 'isle' ? L('No pets on the island.', 'Na wyspie nie ma zwierzaków.') : L('Nobody here yet.', 'Nikogo tu jeszcze nie ma.')}</p>`}
         ${pages > 1 ? `<div class="row ldpages"><button type="button" class="btn sm w" data-a="ldpage" data-v="-1" ${panel.page ? '' : 'disabled'}>◀</button><span class="hint">${L(`Page ${panel.page + 1} of ${pages}`, `Strona ${panel.page + 1} z ${pages}`)}</span><button type="button" class="btn sm w" data-a="ldpage" data-v="1" ${panel.page < pages - 1 ? '' : 'disabled'}>▶</button></div>` : ''}
         <div class="row end"><button type="button" class="btn m" data-a="shut">${L(`Close`, `Zamknij`)}</button></div></div>`;
       return;
     }
     if (panel.kind === 'pets') { // every pet on the farm: tap one to find it on the island
       const els = [...new Set(F.pets.map(elOf))], favs = F.pets.some(p => p.fav), on = els.includes(panel.el) || (panel.el === 'fav' && favs) ? panel.el : '';
-      const order = { lv: (a, b) => b.lv - a.lv || b.xp - a.xp, name: (a, b) => a.name.localeCompare(b.name, PL ? 'pl' : 'en'), el: (a, b) => Object.keys(ELEMENTS).indexOf(elOf(a)) - Object.keys(ELEMENTS).indexOf(elOf(b)) || b.lv - a.lv };
-      const vis = favFirst(F.pets.map((p, i) => ({ p, i })).filter(x => !x.p.lodge).filter(x => !on || (on === 'fav' ? x.p.fav : elOf(x.p) === on)).sort((a, b) => order[panel.sort] ? order[panel.sort](a.p, b.p) : b.i - a.i).map(x => x.p));
+      const vis = favFirst(sortPets(F.pets.filter(p => !p.lodge && (!on || (on === 'fav' ? p.fav : elOf(p) === on))), panel.sort, panel.flip, panel.q));
       const pill = (a, k, v, label) => `<button type="button" data-a="${a}" data-v="${v}" aria-pressed="${k === v}">${label}</button>`;
       const rows = vis.map(p => { const s = SPECIES[p.sp], st = petStatus(p);
         // one fixed shape per card: picture with its level badge, then name, species and stage on one line, element chips in a row, and the status on at most two lines
@@ -832,9 +871,9 @@ export function mount(app, ctx) {
           <small>${p.name === s.name ? '' : s.name + ' · '}${FORMS[formOf(p.lv)]}</small><span class="prtags">${elTags(p)}</span><em class="${st.cls}" title="${esc(st.text)}">${st.short || st.text}</em></span></button>${favBtn(p)}</div>`; }).join('');
       box.innerHTML = `<div class="panel tripp pets"><h2>${L(`My pets`, `Moje zwierzaki`)}</h2>
         <p>${L(`${F.pets.filter(p => !p.lodge).length} of ${F.room} beds on the island taken${F.lodgeRoom ? `, and ${F.pets.filter(p => p.lodge).length} of ${F.lodgeRoom} places in the Pet Lodge` : ''}. Tap a pet to find it on the farm. Tap the heart to make it a favourite: favourites come first wherever you pick pets.`, `Zajęte łóżka na wyspie: ${F.pets.filter(p => !p.lodge).length} z ${F.room}${F.lodgeRoom ? `, a miejsca w Schronisku: ${F.pets.filter(p => p.lodge).length} z ${F.lodgeRoom}` : ''}. Dotknij zwierzaka, żeby znaleźć go na farmie. Dotknij serca, żeby dodać go do ulubionych: ulubione są pierwsze wszędzie, gdzie wybierasz zwierzaki.`)}</p>
-        <div class="pfsort"><span class="hint">${L('Sort', 'Kolejność')}</span><div class="pills">${pill('petsort', panel.sort || 'new', 'new', L('Newest', 'Najnowsze'))}${pill('petsort', panel.sort || 'new', 'lv', L('Level', 'Poziom'))}${pill('petsort', panel.sort || 'new', 'name', L('Name', 'Imię'))}${pill('petsort', panel.sort || 'new', 'el', L('Element', 'Żywioł'))}</div></div>
+        ${searchBox('pf-pq', panel.q)}${sortPills('petsort', panel.sort || 'new', panel.flip)}
         ${els.length > 1 || favs ? `<div class="pfsort"><span class="hint">${L('Show', 'Pokaż')}</span><div class="pills">${pill('petel', on, '', L('All', 'Wszystkie'))}${favs ? pill('petel', on, 'fav', `<i class="pfheartdot">${HEART(12)}</i>${L('Favourites', 'Ulubione')}`) : ''}${(els.length > 1 ? els : []).map(e => pill('petel', on, e, `<i class="dot" style="--c:${ELEMENTS[e]}"></i>${elName(e)}`)).join('')}</div></div>` : ''}
-        <div class="petlist">${rows}</div>
+        ${rows ? `<div class="petlist">${rows}</div>` : panel.q ? `<p class="hint">${L('No pets with that name on the island.', 'Na wyspie nie ma zwierzaków o takim imieniu.')}</p>` : ''}
         <div class="row end">${F.lodgeRoom ? `<button type="button" class="btn w" data-a="lodgeopen">${L(`Pet Lodge (${F.pets.filter(p => p.lodge).length} inside)`, `Schronisko (w środku: ${F.pets.filter(p => p.lodge).length})`)}</button>` : ''}<button type="button" class="btn m" data-a="shut">${L(`Close`, `Zamknij`)}</button></div></div>`;
       return;
     }
@@ -1347,6 +1386,9 @@ export function mount(app, ctx) {
     const s = root.querySelector('.tsum'), o = root.querySelector('[data-a=offer]'); if (s) s.innerHTML = tradeSum(); if (o) o.disabled = tradeEmpty();
   }
   root.addEventListener('input', e => { if (e.target.id === 'pf-bq') { query = e.target.value; paintBuild(); } });
+  root.addEventListener('input', e => { // pet name search in My pets and the Pet Lodge
+    const id = e.target.id; if ((id !== 'pf-pq' && id !== 'pf-ldq') || !panel) return;
+    panel.q = e.target.value.slice(0, 30); panel.page = 0; panel.freeAsk = false; paintPanel(); });
   root.addEventListener('input', e => { // amounts in a trade offer: remembered without repainting, so typing is not interrupted
     const i = e.target.closest('[data-tm]'); if (!i || panel?.kind !== 'trade') return;
     const n = Math.max(0, Math.min(+i.max || 9999, Math.floor(+i.value || 0))), m = panel[i.dataset.tm].mats;
@@ -1491,12 +1533,15 @@ export function mount(app, ctx) {
     else if (a === 'lodge') { sfx.click(); ctx.send({ t: 'lodge', ids: [b.dataset.id], on: !!b.dataset.on }); }
     else if (a === 'lodgeopen') { panel = { kind: 'lodge', tab: 'all', sel: [], sort: ldSort(), page: 0 }; cardBack = null; card = null; sfx.click(); sync(); }
     else if (a === 'cardback') { if (!cardBack) return; panel = cardBack; cardBack = null; card = null; sfx.click(); sync(); }
-    else if (a === 'ldtab') { panel.tab = b.dataset.v; panel.sel = []; panel.page = 0; sfx.click(); paintPanel(); }
+    else if (a === 'ldtab') { panel.tab = b.dataset.v; panel.sel = []; panel.freeAsk = false; panel.page = 0; sfx.click(); paintPanel(); }
     else if (a === 'ldsort') { panel.sort = b.dataset.v; panel.page = 0; try { localStorage.setItem('pf_lsort', b.dataset.v); } catch { /* no storage */ } sfx.click(); paintPanel(); }
-    else if (a === 'ldpage') { panel.page = Math.max(0, (panel.page || 0) + +b.dataset.v); panel.sel = []; sfx.click(); paintPanel(); }
+    else if (a === 'ldpage') { panel.page = Math.max(0, (panel.page || 0) + +b.dataset.v); panel.freeAsk = false; sfx.click(); paintPanel(); }
     else if (a === 'pcard') { cardBack = panel; panel = null; card = { pet: b.dataset.id }; sfx.click(); sync(); }
-    else if (a === 'ldpick') { const i = panel.sel.indexOf(b.dataset.id); if (i >= 0) panel.sel.splice(i, 1); else panel.sel.push(b.dataset.id); sfx.click(); paintPanel(); }
-    else if (a === 'ldall') { const ids = [...$('pf-panel').querySelectorAll('.ldcell')].map(x => x.dataset.id); panel.sel = panel.sel.length === ids.length ? [] : ids; sfx.click(); paintPanel(); }
+    else if (a === 'ldpick') { panel.freeAsk = false; const i = panel.sel.indexOf(b.dataset.id); if (i >= 0) panel.sel.splice(i, 1); else panel.sel.push(b.dataset.id); sfx.click(); paintPanel(); }
+    else if (a === 'ldall') { panel.freeAsk = false; const ids = [...$('pf-panel').querySelectorAll('.ldcell')].map(x => x.dataset.id); panel.sel = ids.every(id => panel.sel.includes(id)) ? panel.sel.filter(id => !ids.includes(id)) : [...new Set([...panel.sel, ...ids])]; sfx.click(); paintPanel(); }
+    else if (a === 'ldnone') { panel.freeAsk = false; panel.sel = []; sfx.click(); paintPanel(); }
+    else if (a === 'ldsortflip' || a === 'petsortflip') { panel.flip = !panel.flip; panel.page = 0; sfx.click(); paintPanel(); }
+    else if (a === 'pqclear') { panel.q = ''; panel.page = 0; sfx.click(); paintPanel(); $(panel.kind === 'lodge' ? 'pf-ldq' : 'pf-pq')?.focus(); }
     else if (a === 'ldin') { sfx.click(); ctx.send({ t: 'lodge', ids: panel.sel, on: true, shelf: b.dataset.v || null }); panel.sel = []; }
     else if (a === 'ldout') { sfx.click(); ctx.send({ t: 'lodge', ids: panel.sel, on: false }); panel.sel = []; }
     else if (a === 'ldput') { sfx.click(); ctx.send({ t: 'shelf', op: 'put', id: b.dataset.v, ids: panel.sel }); panel.sel = []; }
@@ -1504,6 +1549,10 @@ export function mount(app, ctx) {
     else if (a === 'ldmove') { sfx.click(); ctx.send({ t: 'shelf', op: b.dataset.v, id: panel.tab }); }
     else if (a === 'lddel') { sfx.click(); ctx.send({ t: 'shelf', op: 'del', id: panel.tab }); }
     else if (a === 'fav') { const p = F?.pets.find(x => x.id === b.dataset.id); if (!p) return; p.fav = !p.fav; sfx.click(); ctx.send({ t: 'fav', id: p.id, on: p.fav }); if (panel) paintPanel(); if (card?.pet) paintCard(); }
+    else if (a === 'byeback') { if (panel?.back) { panel = panel.back; sfx.click(); sync(); } }
+    else if (a === 'ldfree') { panel.freeAsk = true; sfx.click(); paintPanel(); }
+    else if (a === 'ldfreeno') { panel.freeAsk = false; sfx.click(); paintPanel(); }
+    else if (a === 'ldfreeyes') { const ids = freeSplit(panel.sel).go.map(p => p.id); panel.freeAsk = false; if (ids.length) ctx.send({ t: 'free', ids }); }
     else if (a === 'freeask') { if (b.dataset.why) return ctx.toast(esc(b.dataset.why), true); panel.free = true; paintPanel(); }
     else if (a === 'freeno') { panel.free = false; paintPanel(); }
     else if (a === 'freeyes') ctx.send({ t: 'free', id: b.dataset.id });
@@ -1714,6 +1763,7 @@ export function mount(app, ctx) {
         : (p ? L(`${esc(p.name)} is back on the island.`, `${esc(p.name)} wraca na wyspę.`) : L(`${n} pets are back on the island.`, `Zwierzaki z powrotem na wyspie: ${n}.`))); }
     else if (m.did === 'shelf' && m.op === 'new' && panel?.kind === 'lodge') { panel.tab = m.id; panel.sel = []; panel.page = 0; }
     else if (m.did === 'shelf' && m.op === 'del' && panel?.kind === 'lodge') { panel.tab = 'all'; ctx.toast(L('Collection deleted. Its pets stay in the Lodge.', 'Kolekcja usunięta. Jej zwierzaki zostają w Schronisku.')); }
+    else if (m.did === 'free' && m.many) { sfx.turn(); card = null; const back = panel?.kind === 'lodge' ? { ...panel, sel: [], freeAsk: false } : null; panel = { kind: 'bye', gone: m.gone, many: m.many, n: m.n, got: m.got, back }; }
     else if (m.did === 'free') { sfx.turn(); card = null; panel = { kind: 'bye', gone: m.gone, got: m.got }; }
     else if (m.did === 'offer') { sfx.join(); panel = null; ctx.toast(L(`Your offer is on its way to ${esc(V?.name || 'them')}.`, `Twoja oferta jest w drodze${V?.name ? ` do gracza ${esc(V.name)}` : ''}.`)); }
     else if (m.did === 'tradeyes') { sfx.win(); ctx.toast(L('Trade done! Your new things are on the farm.', 'Wymiana gotowa! Nowe rzeczy są już na farmie.')); }

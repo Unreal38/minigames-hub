@@ -1006,3 +1006,18 @@ body.night .pf .mood.happy { background: #4a2240; color: #ffd0e0; }
 .pf .pfar { display: flex; align-items: center; gap: 10px; background: var(--pf-chip, var(--card)); color: var(--pf-tx, var(--ink)); border: 3px solid var(--ink); border-radius: 14px; padding: 6px 10px; margin: 8px 0; }
 .pf .pfar > i { width: 44px; height: 44px; flex: none; } .pf .pfar > i svg { width: 100%; height: 100%; display: block; }
 .pf .pfar b { font-family: var(--fd); display: block; } .pf .pfar small { opacity: .85; }
+/* Pet Lodge: set many picked pets free at once */
+.pf .lodgep .ldcell .pffav { top: 5px; left: 5px; }
+.pf .lodgep .ldcell .pfnew ~ .pffav { top: 26px; }
+.pf .lodgep .ldask { margin: 0 0 4px; }
+.pf .ldfaces { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px; margin: 4px 0 6px; }
+.pf .ldfaces img, .pf .ldfaces .thumb { width: 44px; height: 44px; }
+.pf .byemany img, .pf .byemany .thumb { width: 64px; height: 64px; }
+.pf .ldmore { font-weight: 800; padding: 0 6px; }
+.pf .lodgep .ldacts .ldfree { margin-left: auto; }
+body.night .pf .freeask { background: rgba(255, 140, 120, .14); border-color: rgba(255, 150, 130, .45); }
+/* pet name search + reverse sort (My pets, Pet Lodge) */
+.pf .pfsearch { display: flex; gap: 6px; align-items: center; margin: 6px 0; }
+.pf .pfsearch .field { flex: 1; min-width: 0; min-height: 40px; font-size: 16px; }
+.pf .pfsort .pills .pfflip { font-weight: 700; }
+.pf .lodgep .ldpick { margin: 2px 0; }
