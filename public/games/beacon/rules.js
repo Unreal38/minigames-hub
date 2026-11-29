@@ -303,7 +303,7 @@ export function mapOf(size) {
     M.roads.push({ a: { x: A.x, z: A.z }, b: { x: B.x, z: B.z }, i, j }); M.paths.push([[A.x + ux * A.r * .5, A.z + uz * A.r * .5], [B.x - ux * B.r * .5, B.z - uz * B.r * .5]]); }
   // one Lighthouse per Lighthouse lamp, beside the post on the home side
   GL.forEach((q, gi) => { if (q.k !== 'lh') return; const b = base[q.t], d = Math.hypot(b.x - q.x, b.z - q.z);
-    M.towers.push({ team: q.t, lane: q.n === 'L1' ? 0 : 1, tier: 0, s: 0, g: gi, x: +(q.x + (b.x - q.x) / d * 2.6).toFixed(2), z: +(q.z + (b.z - q.z) / d * 2.6).toFixed(2) }); });
+    M.towers.push({ team: q.t, lane: q.n === 'L1' ? 0 : 1, tier: 0, s: 0, g: gi, x: q.x, z: q.z }); }); // the Lookout stands in the middle of its lamp circle (Kuba) and carries the lamp
   const segs = WALLW.flatMap(w => [w, [-w[0], -w[1], -w[2], -w[3]]]);
   for (const [x1, z1, x2, z2] of segs) {
     const len = Math.hypot(x2 - x1, z2 - z1) * f, n = Math.max(1, Math.round(len / 1.5));
@@ -331,7 +331,7 @@ function web(M, half, mid, roads, cross) {
   for (const [i, j] of M.links) { const A = GL[i], B = GL[j], d = Math.hypot(B.x - A.x, B.z - A.z), ux = (B.x - A.x) / d, uz = (B.z - A.z) / d;
     M.roads.push({ a: { x: A.x, z: A.z }, b: { x: B.x, z: B.z }, i, j }); M.paths.push([[A.x + ux * A.r * .5, A.z + uz * A.r * .5], [B.x - ux * B.r * .5, B.z - uz * B.r * .5]]); }
   GL.forEach((q, gi) => { if (q.k !== 'lh') return; const b = base[q.t], d = Math.hypot(b.x - q.x, b.z - q.z);
-    M.towers.push({ team: q.t, lane: q.n === 'L1' ? 0 : 1, tier: 0, s: 0, g: gi, x: +(q.x + (b.x - q.x) / d * 2.6).toFixed(2), z: +(q.z + (b.z - q.z) / d * 2.6).toFixed(2) }); });
+    M.towers.push({ team: q.t, lane: q.n === 'L1' ? 0 : 1, tier: 0, s: 0, g: gi, x: q.x, z: q.z }); }); // the Lookout stands in the middle of its lamp circle (Kuba) and carries the lamp
   return { id, red };
 }
 const segDist = (x, z, a, b) => { const ax = b.x - a.x, az = b.z - a.z, t = Math.max(0, Math.min(1, ((x - a.x) * ax + (z - a.z) * az) / (ax * ax + az * az))); return Math.hypot(x - a.x - ax * t, z - a.z - az * t); };
@@ -394,6 +394,10 @@ function finish(M) {
   (M.builds || []).forEach(b => stamp(G, b.x, b.z, 1.3)); // you walk round a structure, not through it
   ['b', 'r'].forEach(tm => stamp(G, base[tm].x, base[tm].z, 3.8));
   M.grid = G; M.wallg = V;
+  // cells off the main roads (trails, groves, camp clearings): parades are told to keep to the roads (Kuba), so their paths pay dearly for these
+  const OFF = new Uint8Array(N * N); if (M.roads.length) for (let iz = 0; iz < N; iz++) for (let ix = 0; ix < N; ix++) { const x = ix - S + .5, z = iz - S + .5;
+    if (nearLane(M, x, z) > 3.5 && !(M.glades || []).some(q => Math.hypot(q.x - x, q.z - z) < q.r + 1.5) && Math.hypot(x - base.b.x, z - base.b.z) > 9 && Math.hypot(x - base.r.x, z - base.r.z) > 9) OFF[iz * N + ix] = 1; }
+  M.offroad = OFF;
   // where each team's home stall and spawn spots are
   M.spawn = tm => { const b = base[tm], sg = tm === 'b' ? 1 : -1; return { x: b.x + 5.5 * sg, z: b.z - 1.5 * sg }; };
   M.stall = tm => { const b = base[tm], sg = tm === 'b' ? 1 : -1; return { x: b.x + 6 * sg, z: b.z - 6.5 * sg }; };
@@ -428,9 +432,10 @@ export function nearestFree(M, x, z) {
   return [x, z];
 }
 // A walk from (ax, az) to (bx, bz): grid A* (8 ways, no corner cutting), then pulled tight with line of sight.
-export function findPath(M, ax, az, bx, bz) {
+export function findPath(M, ax, az, bx, bz, roads = false) { // roads: keep to the main roads (parades)
   [bx, bz] = nearestFree(M, bx, bz);
-  if (los(M, ax, az, bx, bz)) return [[bx, bz]];
+  const OFF = roads && M.offroad, sl = OFF ? (x0, z0, x1, z1) => { const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0)); for (let k = 1; k < n; k++) { const x = x0 + (x1 - x0) * k / n, z = z0 + (z1 - z0) * k / n; if (OFF[Math.floor(z + M.off) * M.NG + Math.floor(x + M.off)]) return false; } return true; } : () => true;
+  if (los(M, ax, az, bx, bz) && sl(ax, az, bx, bz)) return [[bx, bz]];
   const N = M.NG, o = M.off, GR = M.grid;
   let [sx, sz] = blocked(M, ax, az) ? nearestFree(M, ax, az) : [ax, az];
   const sI = Math.floor(sz + o) * N + Math.floor(sx + o), gI = Math.floor(bz + o) * N + Math.floor(bx + o);
@@ -446,14 +451,14 @@ export function findPath(M, ax, az, bx, bz) {
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
       if (!dx && !dz) continue; const nx = x + dx, nz = z + dz; if (nx < 0 || nz < 0 || nx >= N || nz >= N) continue; const j = nz * N + nx;
       if (GR[j] || closed[j]) continue; if (dx && dz && (GR[z * N + nx] || GR[nz * N + x])) continue;
-      const ng = g[i] + (dx && dz ? 1.414 : 1); if (ng < g[j]) { g[j] = ng; from[j] = i; push(ng + hf(j), j); }
+      const ng = g[i] + (dx && dz ? 1.414 : 1) * (OFF && OFF[j] ? 9 : 1); if (ng < g[j]) { g[j] = ng; from[j] = i; push(ng + hf(j), j); }
     }
   }
   if (!found) return [[bx, bz]];
   const cells = []; for (let i = gI; i !== -1 && i !== sI; i = from[i]) cells.push(i); cells.reverse();
   const pts = cells.map(i => [i % N - o + .5, ((i / N) | 0) - o + .5]); if (pts.length) pts[pts.length - 1] = [bx, bz]; else pts.push([bx, bz]);
   const out = []; let cx = ax, cz = az, k = 0;
-  while (k < pts.length) { let far = k; for (let m = pts.length - 1; m > k; m--) if (los(M, cx, cz, pts[m][0], pts[m][1])) { far = m; break; } out.push(pts[far]); cx = pts[far][0]; cz = pts[far][1]; k = far + 1; }
+  while (k < pts.length) { let far = k; for (let m = pts.length - 1; m > k; m--) if (los(M, cx, cz, pts[m][0], pts[m][1]) && sl(cx, cz, pts[m][0], pts[m][1])) { far = m; break; } out.push(pts[far]); cx = pts[far][0]; cz = pts[far][1]; k = far + 1; }
   return out;
 }
 // one step with wall sliding; returns false when stuck

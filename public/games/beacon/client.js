@@ -4,6 +4,7 @@
 // controls, and the results. Your own pet walks here (click or tap the ground; the same map and pathing as the server,
 // rules.js) and its spot goes to the server about ten times a second; everything else comes from the server.
 import { sfx, audioCtx } from '../../sfx.js';
+import { wxIcon, WEATHER } from '../../weather.js';
 import { L, cnt } from '../../i18n.js';
 import { avatarHtml } from '../../avatar.js';
 import { againHtml, paidHtml, paintPaid } from '../../again.js';
@@ -139,7 +140,7 @@ export function mount(app, ctx) {
     <div class="bc-pops" aria-hidden="true"></div>
     <div class="bc-hurt" aria-hidden="true"></div>
     <div class="hud">
-      <div class="tl"><span class="chip bc-score" id="bc-score"></span><span class="chip" id="bc-clock"></span></div><div class="bc-snuff" id="bc-snuff" hidden></div>
+      <div class="tl"><span class="chip bc-score" id="bc-score"></span><span class="chip" id="bc-clock"></span><span class="chip bc-wx" id="bc-wx"></span><span class="chip bc-whale" id="bc-whale"></span></div><div class="bc-snuff" id="bc-snuff" hidden></div>
       <div class="tr"><span class="tcode" id="bc-code"></span>
         <button type="button" class="round" data-a="mute" aria-label="${L('Toggle sound', 'Włącz lub wyłącz dźwięk')}">${sfx.muted ? I.mute : I.sound}</button>
         <button type="button" class="round" data-a="rules" aria-label="${L('How to play', 'Jak grać')}">?</button>
@@ -152,7 +153,8 @@ export function mount(app, ctx) {
       <div class="bc-down" id="bc-down" hidden></div>
       <div class="bc-fly" id="bc-fly" hidden></div>
       <div class="bc-lamp" id="bc-lamp" hidden></div>
-      <canvas class="bc-mini" id="bc-mini" width="180" height="180" aria-label="${L('Map. Click to walk there.', 'Mapa. Kliknij, by tam iść.')}"></canvas>
+      <div class="bc-pings" id="bc-pings" hidden>${[['go', L('Go!', 'Naprzód!')], ['care', L('Careful', 'Uwaga')], ['help', L('Help', 'Pomocy')]].map(([k, n], i) => `<button type="button" class="bc-pg ${k}" data-a="ping" data-k="${k}" title="${L('Signal your team on the map', 'Sygnał dla drużyny na mapie')} (${i + 1})">${n}</button>`).join('')}</div>
+      <canvas class="bc-mini" id="bc-mini" width="232" height="232" aria-label="${L('Map. Click to walk there.', 'Mapa. Kliknij, by tam iść.')}"></canvas>
       <div class="bc-dock" id="bc-dock" hidden>
         <div class="bc-fxrow" id="bc-fx"></div>
         <div class="bc-me"><div class="bc-face" id="bc-face"></div><div class="bc-bars"><div class="bc-hp"><i id="bc-hpf"></i><span id="bc-hpt"></span></div><div class="bc-xp"><i id="bc-xpf"></i></div></div><b class="bc-lv" id="bc-lv"></b></div>
@@ -307,7 +309,7 @@ export function mount(app, ctx) {
     if (my?.fly > 0) return; stop(); ctx.act({ t: 'home' }); sfx.set();
   }
   function seed() { if (!canAct()) return; if (!(my?.seeds > 0)) { ctx.toast(L('No Lantern Seeds. Buy them in the shop.', 'Brak nasion latarenek. Kup je w sklepie.')); sfx.bad(); return; } const p = aimPoint(); ctx.act({ t: 'ward', x: Math.round(p.x * Q), z: Math.round(p.z * Q) }); sfx.place(); }
-  function ping(k) { if (!playing() || !inPlay()) return; const p = aimPoint(); ctx.act({ t: 'ping', k, x: Math.round(p.x), z: Math.round(p.z) }); }
+  function ping(k, here = false) { if (!playing() || !inPlay()) return; const r = here && byId.get(myId), p = r ? { x: r[3] / Q, z: r[4] / Q } : aimPoint(); ctx.act({ t: 'ping', k, x: Math.round(p.x), z: Math.round(p.z) }); }
 
   // ---------- each frame: tags, damage numbers, clock, cooldowns ----------
   function onFrame(cw, ch) {
@@ -361,6 +363,11 @@ export function mount(app, ctx) {
     if (inPlay()) { const t = S.t + sinceRecv(), storm = t >= MATCH.storm * 1000; setHtml(el, `${storm ? `<i>${L('Storm tide', 'Sztorm')} </i>` : ''}<b>${clock(t)}</b>`); el.classList.toggle('hurry', storm); }
     else if (S.stage === 'teams' || S.stage === 'pick') setHtml(el, `<i>${S.stage === 'teams' ? L('Teams', 'Drużyny') : L('Pick a pet', 'Wybierz zwierzaka')} </i><b>${Math.ceil(Math.max(0, S.left - sinceRecv()) / 1000)}</b>`);
     else setHtml(el, '');
+    // the Pet Farm weather over the bay (and what it does here), and when the Nimbowhale next comes to the Heart
+    const wx = inPlay() && S.wx && WEATHER[S.wx] ? S.wx : '', perk = wx === 'rain' || wx === 'storm' ? L('Tide powers +10%', 'Moce Fali +10%') : wx === 'rainbow' ? L('+1 acorn per last hit', '+1 żołądź za dobicie') : '';
+    setHtml($('bc-wx'), wx ? `${wxIcon(wx, 20)}${perk ? `<b>${perk}</b>` : `<i>${WEATHER[wx].name}</i>`}` : ''); if (wx) $('bc-wx').title = WEATHER[wx].name + (perk ? ': ' + perk : '');
+    const wh = inPlay() && S.wh >= 0 ? Math.max(0, S.wh - sinceRecv() / 1000) : -1;
+    setHtml($('bc-whale'), wh < 0 ? '' : `<span aria-hidden="true">🐋</span>${wh > 0 ? `<b>${clock(wh * 1000)}</b>` : `<b>${L('At the Heart!', 'Jest przy Sercu!')}</b>`}`); $('bc-whale').classList.toggle('here', wh === 0); $('bc-whale').title = L('Nimbowhale: calm it at the Heart for a firefly jar for the whole team', 'Chmurowal: uspokój go przy Sercu, a cała drużyna dostanie słoik świetlików');
     if (S.stage === 'pick') { const t = $('bc-pickt'); if (t) { const ms = Math.max(0, S.left - sinceRecv()), s = Math.ceil(ms / 1000); if (t.firstChild.textContent !== String(s)) t.firstChild.textContent = s; t.style.setProperty('--f', Math.min(1, ms / PICK_TURN).toFixed(3)); t.classList.toggle('low', s <= 10); } }
     if (S.stage === 'teams') { const t = $('bc-teamt'); if (t) t.textContent = clock(Math.max(0, S.left - sinceRecv())); }
   }
@@ -483,7 +490,7 @@ export function mount(app, ctx) {
     if (!S || !info) return;
     renderTop(); buildTags(); renderMates(); renderDock(); renderPre(); renderBanner();
     if (!$('bc-shop').hidden) renderShop();
-    const mini = $('bc-mini'); mini.hidden = !inPlay();
+    const mini = $('bc-mini'); mini.hidden = !inPlay(); $('bc-pings').hidden = !inPlay() || S.me < 0;
     root.classList.toggle('watching', S.me < 0);
     drawCoach();
   }
@@ -505,11 +512,20 @@ export function mount(app, ctx) {
     if (document.querySelector('.shut .pc-l')) { setTimeout(() => mine() && splashSoon(450), 250); return; }
     if (wait) setTimeout(() => mine() && turnSplash(), wait); else turnSplash();
   }
+  // Event shouts wait their turn (Kuba: they came too fast to read): each stays long enough for its words, the next one
+  // follows it instead of wiping it, and when too many pile up the oldest waiting ones are dropped.
+  let bigQ = [], bigBusy = false;
   function big(text, sub = '', ms = 1600, color = '') {
-    const el = $('bc-big');
-    el.innerHTML = `<b${color ? ` style="color:${color}"` : ''}>${text}</b>${sub ? `<span>${sub}</span>` : ''}`;
-    el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
-    clearTimeout(bigTimer); bigTimer = setTimeout(() => el.classList.remove('show'), ms);
+    const plain = (text + ' ' + sub).replace(/<[^>]+>/g, ''); bigQ.push({ text, sub, color, ms: Math.max(ms + 500, 1500 + plain.length * 38) });
+    while (bigQ.length > 3) bigQ.shift();
+    if (!bigBusy) bigNext();
+  }
+  function bigNext() {
+    const it = bigQ.shift(), el = $('bc-big'); if (!it || destroyed) { bigBusy = false; return; }
+    bigBusy = true; const ms = bigQ.length ? Math.max(1500, it.ms * .75) : it.ms; // a little quicker while others wait
+    el.innerHTML = `<b${it.color ? ` style="color:${it.color}"` : ''}>${it.text}</b>${it.sub ? `<span>${it.sub}</span>` : ''}`;
+    el.style.animationDuration = ms + 'ms'; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+    clearTimeout(bigTimer); bigTimer = setTimeout(() => { el.classList.remove('show'); bigNext(); }, ms);
   }
   function feed(html, cls = '') {
     const el = $('bc-feed'), li = document.createElement('li'); li.className = cls; li.innerHTML = html; el.prepend(li);
@@ -609,8 +625,9 @@ export function mount(app, ctx) {
       <button type="button" class="round bc-x" data-a="shop" aria-label="${L('Close shop', 'Zamknij sklep')}">×</button></div>
       <div class="bc-stabs" role="tablist">${tabs.map(([k, n]) => `<button type="button" role="tab" class="bc-stab${k === shopTab ? ' on' : ''}" data-a="stab" data-k="${k}" aria-selected="${k === shopTab}">${esc(n)}</button>`).join('')}</div>
       <div class="bc-slay"><div class="bc-sbody">${groups}
-        <p class="bc-glos">${L('<b>Bite</b> basic hits · <b>Glow</b> powers · <b>Shell</b> less damage taken · <b>Zip</b> walking · <b>Pep</b> attack speed · <b>Haste</b> shorter cooldowns · <b>Sap</b> heal from your hits. Bag: 5 items. Each big item has one trick; the same trick never stacks. Sell from your bag for 70%.',
-        '<b>Gryz</b> zwykłe ciosy · <b>Blask</b> moce · <b>Pancerz</b> mniej obrażeń · <b>Zwinność</b> chodzenie · <b>Werwa</b> szybkość ataku · <b>Pośpiech</b> krótsze odnowienie · <b>Sok</b> leczenie z ciosów. Torba: 5 przedmiotów. Każdy duży przedmiot ma jedną sztuczkę; ta sama się nie sumuje. Z torby sprzedasz za 70%.')}</p></div>${det}</div>
+        <p class="bc-bagn${(my?.items?.length || 0) >= BAG ? ' full' : ''}">🎒 ${L(`Bag ${my?.items?.length || 0}/${BAG}`, `Torba ${my?.items?.length || 0}/${BAG}`)} · ${(my?.items?.length || 0) >= BAG ? L('Full: sell something to buy more.', 'Pełna: sprzedaj coś, żeby kupić kolejne.') : L('Any pet can use any item. The role names only say who it suits best.', 'Każdy zwierzak może użyć każdego przedmiotu. Nazwy ról mówią tylko, komu pasuje najlepiej.')}</p>
+        <p class="bc-glos">${L('<b>Bite</b> basic hits · <b>Glow</b> powers · <b>Shell</b> less damage taken · <b>Zip</b> walking · <b>Pep</b> attack speed · <b>Haste</b> shorter cooldowns · <b>Sap</b> heal from your hits. Each big item has one trick; the same trick never stacks. Sell from your bag for 70%.',
+        '<b>Gryz</b> zwykłe ciosy · <b>Blask</b> moce · <b>Pancerz</b> mniej obrażeń · <b>Zwinność</b> chodzenie · <b>Werwa</b> szybkość ataku · <b>Pośpiech</b> krótsze odnowienie · <b>Sok</b> leczenie z ciosów. Każdy duży przedmiot ma jedną sztuczkę; ta sama się nie sumuje. Z torby sprzedasz za 70%.')}</p></div>${det}</div>
       <div class="bc-pickel" id="bc-pickel"${pickElOpen ? '' : ' hidden'}><b>${L('Pick the element to resist', 'Wybierz żywioł, na który chcesz odporność')}</b>${ELS.map(e => `<button type="button" class="btn small" data-a="charm" data-el="${e}" style="--el:${EL_COL[e]}">${esc(ln(ELN[e]))}</button>`).join('')}</div>`);
   }
   function buy(k) {
@@ -767,8 +784,10 @@ export function mount(app, ctx) {
     const R = id => byId.get(id), at = id => { const r = R(id); return r ? { x: r[3] / Q, z: r[4] / Q } : null; }, top = id => scene?.entInfo(id)?.top || 1.6;
     if (t === 'hit') {
       const p = at(e.b) || { x: e.x, z: e.z }, big2 = e.c === 2;
-      if (mineA) { pop(p.x, p.z, top(e.b), String(e.d), big2 ? 'crit' : e.c === 1 ? 'pw' : 'mine'); big2 ? snd.crit() : snd.hit(1); }
-      else if (mineB) { pop(p.x, p.z, top(e.b), '-' + e.d, 'ouch'); snd.hurt(); hurtFlash(); }
+      // element matchup on the number (Kuba): a strong hit is bigger with an up arrow and "Strong!", a resisted one is small and grey with "Weak"
+      const efTag = e.ef === 1 ? `<i class="bc-ef up">▲</i><small>${L('Strong!', 'Mocne!')}</small>` : e.ef === 2 ? `<i class="bc-ef dn">▼</i><small>${L('Weak', 'Słabe')}</small>` : '', efCls = e.ef === 1 ? ' eff' : e.ef === 2 ? ' res' : '';
+      if (mineA) { pop(p.x, p.z, top(e.b), e.d + efTag, (big2 ? 'crit' : e.c === 1 ? 'pw' : 'mine') + efCls, e.ef ? 1150 : 900); big2 ? snd.crit() : snd.hit(1); }
+      else if (mineB) { pop(p.x, p.z, top(e.b), '-' + e.d + efTag, 'ouch' + efCls, e.ef ? 1150 : 900); snd.hurt(); hurtFlash(); }
       else if (R(e.a) && R(e.a)[2] === myTeam && R(e.b) && KINDS[R(e.b)[1]] === 'h') { pop(p.x, p.z, top(e.b), String(e.d), 'ally'); }
       else if (R(e.b) && KINDS[R(e.b)[1]] === 't' || near(p, 12)) { if (near(p, 14)) snd.hit(.35); }
       return; }
@@ -965,6 +984,7 @@ export function mount(app, ctx) {
     else if (a === 'role') { sfx.click(); roleFilter = b.dataset.v; renderPre(); }
     else if (a === 'fxi') { const f = FX[b.dataset.k]; if (f) ctx.toast(`${ln(f.n)}: ${ln(f.d)}`); }
     else if (a === 'hov') { sfx.pop(); pickHover = b.dataset.k; if (!S.may || S.may.includes(pickHover)) ctx.act({ t: 'hov', v: pickHover }); renderPre(); } // a locked pet only shows its card
+    else if (a === 'ping') ping(b.dataset.k, true);
     else if (a === 'lock') { const k = pickHover || S.pk?.[S.me]?.[0]; if (k && (!S.may || S.may.includes(k))) { ctx.act({ t: 'lock', v: k }); sfx.set(); } }
   });
   root.addEventListener('pointerover', e => { const b = e.target.closest('.btn, .round, .bc-pc, .bc-card'); if (b && !b.disabled && !b.contains(e.relatedTarget)) sfx.hover(); });

@@ -80,6 +80,9 @@ const ART = {
   fx_slow: `<path d="M6 36h30q6 0 6-6v-2" fill="none" ${o(3)}/><path d="M6 36q0-4 6-4h24v4z" fill="#d9c9b0" ${o(2.4)}/><circle cx="22" cy="24" r="10" fill="#e9a65a" ${o()}/><path d="M22 24a4 4 0 1 1 4 4 7 7 0 1 1-8-8" fill="none" stroke="${INK}" stroke-width="2"/><path d="M38 28l-2-10M42 28l2-10" ${o(2)}/><circle cx="36" cy="17" r="2" fill="${INK}"/><circle cx="44" cy="17" r="2" fill="${INK}"/>`,
   fx_burn: `<path d="M24 44c-10 0-16-8-12-18 2-6 6-8 6-16 6 4 8 10 8 14 2-2 3-5 3-8 6 6 9 14 5 21-2 4-6 7-10 7z" fill="#ff7a3c" ${o()}/><path d="M24 42c-5 0-7-4-5-9 1-3 4-4 4-8 3 3 6 6 6 10s-2 7-5 7z" fill="#ffd34d" ${o(1.8)}/>`,
   fx_cut: `<path d="M24 40S8 30 8 19a8 8 0 0 1 16-3 8 8 0 0 1 16 3c0 11-16 21-16 21z" fill="#ffb0b0" ${o()}/><path d="M10 38L38 10" stroke="${INK}" stroke-width="7" stroke-linecap="round"/><path d="M10 38L38 10" stroke="#b16cf0" stroke-width="3.4" stroke-linecap="round"/><path d="M16 28l-4-4M22 22l-4-4M28 16l-4-4M20 32l4 4M26 26l4 4M32 20l4 4" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>`,
+  // the firefly jar a beaten camp (or the Nimbowhale) gives: a corked jar with three glowing fireflies
+  fx_jar: `<path d="M17 6h14v6H17z" fill="#b9743a" ${o(2.4)}/><path d="M15 13h18q5 4 5 11v14q0 4-4 4H14q-4 0-4-4V24q0-7 5-11z" fill="#d9f2ff" ${o()}/><circle cx="19" cy="27" r="3.4" fill="#fff27a" ${o(1.8)}/><circle cx="29" cy="23" r="3" fill="#fff27a" ${o(1.8)}/><circle cx="26" cy="34" r="3.6" fill="#ffd34d" ${o(1.8)}/>${shine(14, 22)}`,
+  fx_zoom: `<path d="M28 2L10 26h10l-4 20 20-26H26z" fill="#ffd34d" ${o()}/>`,
 };
 ART.ultS = ART.r_Stone;
 

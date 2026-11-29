@@ -300,7 +300,7 @@ function nearestFoe(G, a, range, pref) {
 function hit(G, src, dst, dmg, c = 0, now = Date.now()) {
   if (!alive(dst)) return 0;
   if (dst.homeAt && dmg > 0) stopHome(G, dst);
-  let mult = 1; const sh = src && src.k === 'h';
+  let mult = 1, ef = 0; const sh = src && src.k === 'h'; // ef: 1 = the element is strong against this pet, 2 = this pet resists it (shown on the damage number)
   if (src && src.k === 'c' && dst.k === 'h') mult *= LIGHT_ROLE[HEROES[dst.hero].role].campHit || 1;
   if (src && src.k === 'm' && src.drum > 0) mult *= BUILDS.drum.dmg;
   if (sh) {
@@ -309,8 +309,8 @@ function hit(G, src, dst, dmg, c = 0, now = Date.now()) {
     if (dst.k === 'c' || dst.k === 'w') mult *= LIGHT_ROLE[HEROES[src.hero].role].camp || 1;
     if (src.buffs.nimbus > 0) mult *= 1.15;
     if (!src.pw && src.ambushReady && heroSt(src, 'ambush')) { mult *= 1 + heroSt(src, 'ambush'); src.ambushReady = false; c = 2; }
-    if (dst.k === 'h' && BEATS[els(src)] === els(dst)) mult *= 1.15;
-    if (dst.charm && els(src) === dst.charm) mult *= .7;
+    if (dst.k === 'h' && BEATS[els(src)] === els(dst)) { mult *= 1.15; ef = 1; }
+    if (dst.charm && els(src) === dst.charm) { mult *= .7; ef = 2; }
     if (src.pw && G.rain && els(src) === 'Tide') mult *= 1.1;
   }
   if (dst.k === 'h') mult *= 1 - Math.min(.5, heroSt(dst, 'shell'));
@@ -328,7 +328,7 @@ function hit(G, src, dst, dmg, c = 0, now = Date.now()) {
     if (!src.pw && dst.k === 'h' && heroSt(dst, 'prickly')) { src.hp -= Math.round(dmg * .15); src.cutT = 3; if (src.hp <= 0) kill(G, dst, src, now); }
   }
   if (dst.k === 'c' && sh) wake(G, dst, src.id);
-  pushEv(G, { t: 'hit', a: src ? src.id : 0, b: dst.id, d: dmg, c, x: dst.x, z: dst.z });
+  pushEv(G, { t: 'hit', a: src ? src.id : 0, b: dst.id, d: dmg, c, ef, x: dst.x, z: dst.z });
   if (dst.hp <= 0) kill(G, src, dst, now);
   return dmg;
 }
@@ -653,8 +653,8 @@ function minionMove(G, e, dt, now) {
   const tx = Q.x + Math.cos(e.id) * Math.min(2.5, Q.r * .5), tz = Q.z + Math.sin(e.id) * Math.min(2.5, Q.r * .5), d = Math.hypot(tx - e.x, tz - e.z);
   if (d < .4) return;
   const sp = e.spd * (e.slow > 0 ? .5 : 1);
-  if (los(M, e.x, e.z, tx, tz)) { e.path = null; stepTo(M, e, (tx - e.x) / d, (tz - e.z) / d, Math.min(d, sp * dt)); e.face = Math.atan2(tx - e.x, tz - e.z); return; }
-  e.repath -= dt; if (e.repath <= 0 || !e.path || !e.path.length) { e.repath = 1.5; e.path = findPath(M, e.x, e.z, tx, tz); }
+  if (d < 7 && los(M, e.x, e.z, tx, tz)) { e.path = null; stepTo(M, e, (tx - e.x) / d, (tz - e.z) / d, Math.min(d, sp * dt)); e.face = Math.atan2(tx - e.x, tz - e.z); return; }
+  e.repath -= dt; if (e.repath <= 0 || !e.path || !e.path.length) { e.repath = 1.5; e.path = findPath(M, e.x, e.z, tx, tz, true); } // parades keep to the main roads, never through the camps (Kuba)
   const w = e.path && e.path[0]; if (!w) return;
   const wx = w[0] - e.x, wz = w[1] - e.z, wd = Math.hypot(wx, wz); if (wd < .3) { e.path.shift(); return; }
   stepTo(M, e, wx / wd, wz / wd, Math.min(wd, sp * dt)); e.face = Math.atan2(wx, wz);
@@ -869,7 +869,7 @@ export function view(G, s) {
   const now = Date.now(), team = s >= 0 ? G.tm[s] : '', me = s >= 0 ? H(G, s) : null;
   const out = {
     game: 'beacon', ph: G.ph, stage: G.stage, gid: G.gid, me: s, ...(G.ranked ? { ranked: 1 } : {}), size: G.size, tm: G.tm, left: Math.max(0, G.endsAt - now),
-    t: G.playAt && G.stage !== 'pick' ? now - G.playAt : 0, ko: G.ko, storm: G.stormed ? 1 : 0, wx: G.wx || '', wave: G.wave, res: G.res,
+    t: G.playAt && G.stage !== 'pick' ? now - G.playAt : 0, ko: G.ko, storm: G.stormed ? 1 : 0, wx: G.wx || '', wh: (w => w ? Math.ceil(Math.max(0, w.dead || 0)) : -1)(G.E?.find(e => e.k === 'w')), wave: G.wave, res: G.res, // wh: seconds until the Nimbowhale comes to the Heart (0 = it is there)
   };
   if (G.stage === 'teams' || G.stage === 'pick' || G.stage === 'load') {
     out.ready = G.ready; out.free = G.free;

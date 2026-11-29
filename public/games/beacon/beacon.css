@@ -48,8 +48,8 @@ body.night .bc { background: linear-gradient(#0c1236, #2d2b63); }
 .bc .shout { position: absolute; left: 0; right: 0; top: 20%; margin: 0 auto; opacity: 0; pointer-events: none !important; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; width: max-content; max-width: calc(92vw / var(--vz, 1)); }
 .bc .shout b { font-family: var(--fd); font-weight: 700; font-size: clamp(34px, calc(6.5vw / var(--vz, 1)), 68px); line-height: 1; color: var(--cream); -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; text-shadow: 0 6px 0 var(--ink); }
 .bc .shout span { font-family: var(--fd); font-weight: 600; font-size: clamp(14px, calc(2.6vw / var(--vz, 1)), 19px); background: var(--ink); color: var(--cream); border-radius: 999px; padding: 3px 16px; text-wrap: balance; }
-.bc .shout.show { animation: bcbig 1.6s cubic-bezier(.3, 1.6, .5, 1) both; }
-@keyframes bcbig { 0% { opacity: 0; transform: scale(.4) rotate(-6deg); } 14%, 74% { opacity: 1; transform: scale(1) rotate(-2deg); } 100% { opacity: 0; transform: translateY(-10%) scale(1.08); } }
+.bc .shout.show { animation: bcbig 2.2s cubic-bezier(.3, 1.2, .5, 1) both; }
+@keyframes bcbig { 0% { opacity: 0; transform: scale(.4) rotate(-6deg); } 9%, 88% { opacity: 1; transform: scale(1) rotate(-2deg); } 100% { opacity: 0; transform: translateY(-10%) scale(1.08); } }
 
 /* your team down the left */
 .bc .bc-mates { position: absolute; left: 14px; top: 70px; margin: 0; padding: 5px; list-style: none; display: flex; flex-direction: column; gap: 3px; background: var(--paper); color: var(--on-paper); border: 3px solid var(--ink); box-shadow: 0 3px 0 #23401c55; border-radius: 16px; width: 220px; pointer-events: none !important; }
@@ -435,7 +435,7 @@ body.night .bc .bc-ab.bc-sm { color: var(--on-paper); }
 /* Light the isle: territory bar and the snuff warning */
 .bc .bc-terr { display: inline-flex; width: 64px; height: 8px; border-radius: 4px; background: rgba(120,120,140,.25); overflow: hidden; margin: 0 6px; justify-content: space-between; }
 .bc .bc-terr i { display: block; height: 100%; transition: width .4s; }
-.bc .bc-snuff { position: absolute; top: 64px; left: 50%; transform: translateX(-50%); z-index: 5; text-align: center; width: max-content; padding: 6px 10px; border-radius: 12px; background: var(--card, #fffaf0); color: var(--tx, #2a2336); box-shadow: 0 3px 0 #160a1233; font-size: 13px; max-width: 280px; }
+.bc .bc-snuff { position: absolute; top: 64px; left: 50%; transform: translateX(-50%); z-index: 5; text-align: center; width: max-content; padding: 6px 10px; border-radius: 12px; background: var(--paper); color: var(--on-paper); border: 3px solid var(--ink); box-shadow: 0 3px 0 #23401c55; font-family: var(--fd); font-weight: 600; font-size: 13px; max-width: 280px; }
 .bc .bc-snuff[hidden] { display: none; }
 .bc .bc-snuff.bad { animation: bc-snb .8s ease-in-out infinite alternate; }
 .bc .bc-snuff span { display: block; height: 8px; border-radius: 4px; background: rgba(120,120,140,.25); overflow: hidden; margin-top: 4px; }
@@ -611,3 +611,36 @@ body.night .bc .bc-ab.bc-sm { color: var(--on-paper); }
 .bc .bc-splash span { font-family: var(--fd); font-weight: 600; font-size: clamp(17px, calc(3vw / var(--vz, 1)), 28px); background: #3b2219; color: #fffaf0; border-radius: 999px; padding: 4px 22px; }
 @keyframes bcSplash { 0% { opacity: 0; transform: translateY(-50%) scaleY(.2); } 12%, 72% { opacity: 1; transform: translateY(-50%) scaleY(1); } 100% { opacity: 0; transform: translateY(-50%) scaleY(1); } }
 @media (prefers-reduced-motion: reduce) { .bc .bc-splash { animation-timing-function: linear; } }
+
+/* element matchup on damage numbers */
+.bc .bc-pop .bc-ef { font-style: normal; font-size: .6em; } .bc .bc-pop small { font-size: .5em; letter-spacing: .02em; -webkit-text-stroke: 2.5px #2a1a22; paint-order: stroke fill; }
+.bc .bc-pop.eff { font-size: 30px; color: #ffb02e; } .bc .bc-pop.eff .bc-ef, .bc .bc-pop.eff small { color: #ffe27a; }
+.bc .bc-pop.crit.eff { font-size: 36px; }
+.bc .bc-pop.res { font-size: 17px; color: #b9c0cc; } .bc .bc-pop.res small { font-size: .62em; }
+.bc .bc-pop.ouch.eff { color: #ff4a3a; font-size: 28px; } .bc .bc-pop.ouch.res { color: #d9a39c; }
+/* HUD: weather and Nimbowhale chips beside the clock */
+.bc .chip.bc-wx svg { flex: none; } .bc .chip.bc-wx b, .bc .chip.bc-wx i { font-size: 13px; }
+.bc .chip.bc-whale.here b { color: var(--good-tx); } .bc .chip.bc-whale.here { animation: bcpulse 1s ease-in-out infinite; }
+/* the minimap is as wide as the players panel above it (Kuba), with the three team signals between them */
+.bc .bc-mini { width: 232px; height: 232px; box-sizing: border-box; }
+.bc .bc-mates { width: 232px; box-sizing: border-box; bottom: 296px; }
+.bc .bc-pings { position: absolute; left: 14px; bottom: 254px; width: 232px; display: flex; gap: 5px; }
+.bc .bc-pings[hidden] { display: none; }
+.bc .bc-pg { flex: 1; min-height: 32px; font-family: var(--fd); font-weight: 700; font-size: 13px; color: #2a2336; border: 3px solid var(--ink); border-radius: 999px; box-shadow: 0 2px 0 #23401c55; cursor: pointer; padding: 0 4px; white-space: nowrap; }
+.bc .bc-pg.go { background: #9aeb8c; } .bc .bc-pg.care { background: #ffe27a; } .bc .bc-pg.help { background: #ff9d8f; }
+.bc .bc-pg:active { transform: translateY(2px); box-shadow: none; }
+.bc.pre .bc-pings { display: none; }
+@media (max-width: 760px), (max-height: 560px) {
+  .bc .bc-mini { width: 108px; height: 108px; } .bc .bc-mates { width: auto; bottom: auto; }
+  .bc .bc-pings { left: auto; right: 8px; top: 236px; bottom: auto; width: 108px; flex-direction: column; gap: 3px; }
+  .bc .bc-pg { min-height: 26px; font-size: 11.5px; border-width: 2px; }
+  .bc .chip.bc-wx b, .bc .chip.bc-wx i { display: none; }
+}
+@media (max-height: 560px) and (min-width: 761px) { .bc .bc-pings { top: 62px; right: 280px; width: 74px; } }
+.bc .bc-bagn { margin: 6px 0 0; font-size: 13.5px; font-weight: 700; color: var(--on-paper); } .bc .bc-bagn.full { color: var(--bad-tx); }
+/* PC: the lit-glades score sits right above the minimap (Kuba), then the signals, then the players */
+@media (min-width: 761px) and (min-height: 561px) {
+  .bc .chip.bc-score { position: fixed; left: 14px; bottom: 252px; width: 232px; box-sizing: border-box; justify-content: center; margin: 0; z-index: 1; }
+  .bc.pre .chip.bc-score { display: none; }
+  .bc .bc-pings { bottom: 300px; } .bc .bc-mates { bottom: 342px; }
+}
