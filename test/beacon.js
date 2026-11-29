@@ -81,6 +81,12 @@ const toPlay = G => { for (let t = 0; t < PICK_MS + 60000 && G.stage !== 'play';
   // a cast that works sets the cooldown and refuses the second one
   if (!bc.act(G, a, { t: 'c', k: 'q', x: (me.x + 3) * Q, z: me.z * Q })) fail('Q refused');
   if (bc.act(G, a, { t: 'c', k: 'q', x: (me.x + 3) * Q, z: me.z * Q })) fail('Q cast twice without cooldown');
+  // E opens at level 2 and R at level 4 (Kuba: powers open with match levels)
+  if (bc.act(G, a, { t: 'c', k: 'e', x: (me.x + 3) * Q, z: me.z * Q })) fail('E cast at level 1');
+  if (bc.act(G, a, { t: 'c', k: 'r', x: (me.x + 3) * Q, z: me.z * Q })) fail('R cast at level 1');
+  me.lv = 2; if (!bc.act(G, a, { t: 'c', k: 'e', x: (me.x + 3) * Q, z: me.z * Q })) fail('E refused at level 2');
+  if (bc.act(G, a, { t: 'c', k: 'r', x: (me.x + 3) * Q, z: me.z * Q })) fail('R cast at level 2');
+  me.lv = 4; if (!bc.act(G, a, { t: 'c', k: 'r', x: (me.x + 3) * Q, z: me.z * Q })) fail('R refused at level 4');
 }
 
 // ----- Light the isle: light a glade that touches ours, not one that doesn't; a cut-off glade dims; no snuffing at the start -----

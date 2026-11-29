@@ -451,3 +451,7 @@ body.night .bc .bc-ab.bc-sm { color: var(--on-paper); }
 .bc .bc-unlock { margin: 6px 0; padding: 6px 10px; border-radius: 12px; font-weight: 700; font-size: 13px; background: color-mix(in srgb, var(--card-edge) 30%, var(--card)); }
 .bc .bc-unlock.free { background: #fff1c2; color: #5a3d00; }
 .bc .bc-unlock.mine { background: #e2f5d6; color: #23501a; }
+
+/* powers open with match levels (Kuba): a shut power is greyed with the level it opens at */
+.bc .bc-ab.shut .bc-abi, .bc .bc-ab.shut b { filter: grayscale(1); opacity: .45; }
+.bc .bc-ab .bc-lvl { position: absolute; inset: 12px 0 auto; margin: auto; width: max-content; font-style: normal; font-weight: 800; font-size: 11px; padding: 1px 7px; border-radius: 99px; background: var(--ink, #2a2336); color: #fff; }
