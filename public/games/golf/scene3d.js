@@ -6,7 +6,9 @@ import { frameLoop, autoResolution, AA } from '../../frames.js';
 import { youArrow, animateArrow, disposeArrow } from '../../marker3d.js';
 import { ballLook } from '../../skins.js';
 import { toonify, toonMat, skyDome, clouds as cloudSea, island, birds, petals, createFx, shaker, disposeToon, STAR, DOT, CONF, HEART, nightScene } from '../../scenery3d.js';
-import { buildHole, ground, pathAt, spinAngle, simulate, BALL_R, CUP_R } from './course.js';
+import { buildHole, ground, pathAt, spinAngle, simulate, moverX, moverV, BALL_R, CUP_R, GATE_T, TUNNEL_R } from './course.js';
+import { petModel, wiggle } from '../farm/pets3d.js';
+import { litePet } from '../plaza/scene3d.js';
 
 const INK = '#3b2219', SKY_TOP = '#6fbdf2', SKY_LOW = '#d6f1ff', BASE = -.14, AV = .46, WALL_H = .24;
 const ease = t => t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
@@ -76,7 +78,7 @@ export function createScene(canvas, { onFrame, onCue, canAim, onShot, onAim } = 
   const courseMat = flat(), waterMat = new THREE.MeshStandardMaterial({ color: '#4fb8ef', roughness: .25, flatShading: true, transparent: true, opacity: .88 });
   const putterMats = [toonMat(new THREE.MeshStandardMaterial({ color: '#d9dde3' })), toonMat(new THREE.MeshStandardMaterial({ color: '#5b4636' }))];
   const ballGeo = new THREE.IcosahedronGeometry(BALL_R, 2), inkMat = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
-  let H = null, holeG = null, holeKey = '', spinMeshes = [], blades = [], flag = null, water = null;
+  let H = null, holeG = null, holeKey = '', spinMeshes = [], blades = [], flag = null, water = null, gates = [], critters = [];
   let players = [], seatsKey = '', me = -1, turn = -1, turnAt = 0, stage = 'bet', clockBase = performance.now(), frozen = 0;
   const arrow = youArrow(); arrow.visible = false; arrow.scale.setScalar(.7); scene.add(arrow);
 
@@ -123,7 +125,7 @@ export function createScene(canvas, { onFrame, onCue, canAim, onShot, onAim } = 
     H = buildHole(def.i, def.mirror);
     const g = holeG = new THREE.Group(); scene.add(g);
     const M = mesher(), W = mesher(), { rows, cols } = H;
-    spinMeshes = []; blades = [];
+    spinMeshes = []; blades = []; gates = []; critters = [];
     // the floating island under the course, with trees and flowers round its rim
     const iw = cols + 1.2, id = rows + 2.6;
     const land = island(iw, id, { rim: 2.3, seed: (typeof def.i === 'number' ? def.i : H.rows * 7 + H.cols + H.name.length) + 3, props: 16, flowers: 46, size: 1.15 }); land.position.set(0, BASE - .1, -.5); g.add(land);
@@ -133,7 +135,8 @@ export function createScene(canvas, { onFrame, onCue, canAim, onShot, onAim } = 
       const x0 = T.x - .5, x1 = T.x + .5, z0 = T.z - .5, z1 = T.z + .5, [nw, ne, se, sw] = T.h, wet = T.k === 'w';
       const dark = (T.r + T.c) % 2, ramp = T.k === 'r' || T.k === 'R';
       const hi = Math.max(nw, ne, se, sw) > .01 && !ramp; // raised greens are a touch brighter, so the levels read from above
-      const top = T.k === 's' ? (dark ? '#f1d590' : '#f6dea0') : ramp ? (dark ? '#62c248' : '#6dca50') : hi ? (dark ? '#9ad84e' : '#a8e05c') : dark ? '#7fd457' : '#8cdc62';
+      const top = T.k === 's' ? (dark ? '#f1d590' : '#f6dea0') : T.k === 'i' ? (dark ? '#cdeeff' : '#e2f6ff') : T.push ? (dark ? '#ffb547' : '#ffc261')
+        : ramp ? (dark ? '#62c248' : '#6dca50') : hi ? (dark ? '#9ad84e' : '#a8e05c') : dark ? '#7fd457' : '#8cdc62';
       const d = wet ? -.07 : 0;
       (wet ? W : M).quad([x0, nw + d, z0], [x0, sw + d, z1], [x1, se + d, z1], [x1, ne + d, z0], wet ? '#4fb8ef' : top, [0, 1, 0]);
       // sides only where the next tile does not cover them: walls between flush tiles were hidden under the grass, but
@@ -147,6 +150,14 @@ export function createScene(canvas, { onFrame, onCue, canAim, onShot, onAim } = 
         const P = (k, y) => [k === 0 || k === 3 ? x0 : x1, y, k < 2 ? z0 : z1];
         M.quad(P(a, la), P(b, lb), P(b, T.h[b]), P(a, T.h[a]), !wet && N?.k === 'w' ? '#3a94d6' : side, out); // a pond's inner wall stays blue
       }
+      if (T.push) { // two cream chevrons pointing the way the strip pushes
+        const [dx, dz] = T.push, y = nw + .012;
+        for (const o of [-.2, .17]) {
+          const cx = T.x + dx * o, cz = T.z + dz * o, P = (a, b) => [cx + dx * a - dz * b, y, cz + dz * a + dx * b];
+          M.quad(P(.17, 0), P(-.1, .27), P(.02, 0), P(-.1, -.27), '#fff4e2', [0, 1, 0]);
+        }
+      }
+      if (T.k === 'i') { M.box(T.x - .18, nw + .006, T.z - .12, .26, .012, .05, '#ffffff', .5); M.box(T.x + .2, nw + .006, T.z + .2, .18, .012, .05, '#ffffff', -.4); } // glints on the ice
       if (T.k === 'T') { M.box(T.x, nw + .012, T.z, .62, .024, .62, '#fff4e2'); M.box(T.x - .42, nw + .06, T.z + .1, .1, .12, .1, '#ff8fab'); M.box(T.x + .42, nw + .06, T.z + .1, .1, .12, .1, '#ff8fab'); }
     }
     // walls: chunky cream boards with a wooden cap, and a post wherever boards meet
@@ -162,10 +173,37 @@ export function createScene(canvas, { onFrame, onCue, canAim, onShot, onAim } = 
     }
     // bumper posts: stripy candy pins
     for (const p of H.posts) {
+      if (p.pipe) continue;
       const y = hAt(p.x, p.z);
       M.prism(p.x, y, y + .14, p.z, p.r, p.r, 8, '#e5543b'); M.prism(p.x, y + .14, y + .26, p.z, p.r, p.r, 8, '#fff4e2');
       M.prism(p.x, y + .26, y + .4, p.z, p.r, p.r * .8, 8, '#e5543b', '#ff8fab');
     }
+    // tunnel: a round mouth in the grass that swallows the ball, and a pipe end it rolls out of further up the hole
+    if (H.tunnel) {
+      const { a, b } = H.tunnel;
+      const mouth = new THREE.Mesh(new THREE.CircleGeometry(TUNNEL_R + .04, 18), new THREE.MeshBasicMaterial({ color: '#2a1422' })); mouth.rotation.x = -Math.PI / 2; mouth.position.set(a.x, a.h + .006, a.z); g.add(mouth);
+      for (let k = 0; k < 10; k++) { const an = k / 10 * Math.PI * 2; M.box(a.x + Math.cos(an) * (TUNNEL_R + .1), a.h + .03, a.z + Math.sin(an) * (TUNNEL_R + .1), .2, .06, .12, k % 2 ? '#9b7be0' : '#b89cf0', -an + Math.PI / 2); }
+      M.prism(b.x, b.h - .02, b.h + .02, b.z, .34, .34, 10, '#7a5bc0'); // the pipe's collar on the ground
+      for (let k = 0; k < 8; k++) { const an = (k + .5) / 8 * Math.PI; M.box(b.x + Math.cos(an) * .3, b.h + Math.sin(an) * .3, b.z, .14, .1, .26, k % 2 ? '#9b7be0' : '#b89cf0', 0); } // an arch: the pipe end, open up the hole
+      M.box(b.x, b.h + .01, b.z + .02, .5, .02, .3, '#2a1422');
+    }
+    // sliding gates: a groove across the course shows where each one runs
+    for (const s of H.slides) {
+      const y = hAt(s.x, s.z), span = Math.abs(s.amp) + s.hl;
+      M.box(s.x, y + .004, s.z, span * 2, .008, .08, '#4c8f3e');
+      const sg = new THREE.Group(), sm = mesher(), n = Math.max(3, Math.round(s.hl * 2 / .3)), seg = s.hl * 2 / n;
+      for (let k = 0; k < n; k++) sm.box(-s.hl + seg * (k + .5), .13, 0, seg, .22, GATE_T * 2, k % 2 ? '#fff4e2' : '#3fa9e0', 0, k % 2 ? '#ffffff' : '#6cc4f0');
+      sm.box(-s.hl, .14, 0, .1, .28, GATE_T * 2 + .04, '#ffb547'); sm.box(s.hl, .14, 0, .1, .28, GATE_T * 2 + .04, '#ffb547');
+      const mesh = new THREE.Mesh(sm.build(), courseMat); mesh.castShadow = true; mesh.userData.baked = true; sg.add(mesh);
+      sg.position.set(s.x, y, s.z); sg.userData.dyn = true; toonify(sg, .03); g.add(sg); gates.push({ g: sg, s, y });
+    }
+    // Pet Farm pets ambling to and fro across the fairway
+    H.pets.forEach((p, k) => {
+      let pg; try { pg = litePet(petModel(p.sp, 1)); const size = new THREE.Box3().setFromObject(pg).getSize(new THREE.Vector3());
+        pg.scale.multiplyScalar(Math.min(.75 / size.y, .82 / Math.max(size.x, size.z))); } catch { return; } // about knee high to the golfers
+      const o = new THREE.Group(); o.add(pg); o.position.set(p.x, hAt(p.x, p.z), p.z); o.userData.dyn = true; g.add(o);
+      critters.push({ o, p, seed: k * 2.3 + 1, ry: Math.PI / 2 });
+    });
     // a little windmill tower stands beside the first windmill bar
     if (H.spins.length) {
       const s = H.spins[0], side = s.x <= 0 ? 1 : -1; let tx = s.x + side * 1.2;
@@ -337,6 +375,14 @@ export function createScene(canvas, { onFrame, onCue, canAim, onShot, onAim } = 
     let moving = spinMeshes.length > 0, acting = false; // acting: a ball in play or a golfer on the move (results wait for it)
     for (const m of spinMeshes) m.g.rotation.y = -spinAngle(m.s, ht);
     for (const b of blades) b.rotation.z = T * 1.1;
+    if (gates.length || critters.length) moving = true;
+    for (const m of gates) m.g.position.x = moverX(m.s, ht);
+    for (const c of critters) { // walks the way it is going, turning round at each end
+      const x = moverX(c.p, ht), v = frozen ? 0 : moverV(c.p, ht), want = Math.abs(v) < .05 ? c.ry : v > 0 ? Math.PI / 2 : -Math.PI / 2;
+      let d = want - c.ry; d = Math.atan2(Math.sin(d), Math.cos(d)); c.ry += d * Math.min(1, dt * 6);
+      c.o.position.set(x, hAt(x, c.p.z) + (reduced ? 0 : Math.abs(Math.sin(ht * 7 + c.seed)) * .05 * Math.min(1, Math.abs(v))), c.p.z);
+      c.o.rotation.y = c.ry; c.o.children[0] && wiggle(c.o.children[0], T, c.seed, .3);
+    }
     if (flag) flag.rotation.y = Math.sin(T * 2.2) * .35 - .2;
     cloudRing.rotation.y = T * .006; flyBirds(T); blow(T);
     if (water) { water.position.y = Math.sin(T * 1.6) * .012; waterMat.emissive.setScalar(.04 + Math.sin(T * 2.3) * .03); }
@@ -353,6 +399,7 @@ export function createScene(canvas, { onFrame, onCue, canAim, onShot, onAim } = 
           if (!reduced) fx.puff(at(sh.x0, hAt(sh.x0, sh.z0), sh.z0), { n: 5, size: .16 + sh.pow * .14, speed: 1 + sh.pow * 1.5, life: .35 });
         }
         pathAt(sh.path, t, tmp); bx = tmp.x; bz = tmp.z; flying = !tmp.done; show = true;
+        if (sh.fx) { const f = t * 30 / 1000; let inT = -1; for (const e of sh.fx) { if (e[1] === 't' && f >= e[0]) inT = e[0]; else if (e[1] === 'u' && f >= e[0]) inT = -1; } if (inT >= 0 && f > inT + .3) show = false; } // inside the tunnel
         while (sh.fx && p.cue < sh.fx.length && t >= sh.fx[p.cue][0] * 1000 / 30) { const kind = sh.fx[p.cue++][1]; onCue?.({ k: 'hit', s: i, kind }); if (kind === 'c') { p.mood = -1; p.moodT = 1.4; } if (!reduced) fx.puff(at(bx, hAt(bx, bz), bz), kind === 'w' ? { n: 4, size: .16, speed: 1, life: .3 } : { n: 7, size: .2, speed: 1.6, life: .4, color: ['#ffffff', '#ffd0d0'] }); }
         if (tmp.done) {
           const over = t - sh.ms;

@@ -313,6 +313,12 @@ const PIECE = {
       const bd = new THREE.Mesh(new THREE.BoxGeometry(.36, .1, .04), SM(c)); bd.position.x = .12; b.add(bd);
       const tip = new THREE.Mesh(new THREE.ConeGeometry(.07, .08, 4), SM(c)); tip.rotation.z = -PI / 2; tip.position.x = .34; b.add(tip); }
     g.rotation.set(.1, .4, 0); },
+  beacon(g) { // a Beacon Brawl lighthouse: striped tower on a stone pad, a glowing lamp under a blue cap
+    const pad = new THREE.Mesh(new THREE.CylinderGeometry(.24, .28, .08, 10), SM('#d8cdb8')); pad.position.y = -.36; g.add(pad);
+    for (let i = 0; i < 3; i++) { const s = new THREE.Mesh(new THREE.CylinderGeometry(.15 - i * .015, .17 - i * .015, .17, 10), SM(i % 2 ? '#ffffff' : '#3d8fd6')); s.position.y = -.24 + i * .17; g.add(s); }
+    const lamp = new THREE.Mesh(new THREE.CylinderGeometry(.1, .1, .11, 10), SM('#fff2b0', { emissive: '#ffd34d', emissiveIntensity: .7 })); lamp.position.y = .3; g.add(lamp);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(.14, .13, 10), SM('#3d8fd6')); cap.position.y = .42; g.add(cap);
+    g.rotation.set(.12, .3, -.1); },
   cupcake(g) { // a Sugar Siege snack: a cupcake with icing and a cherry
     const cup = new THREE.Mesh(new THREE.CylinderGeometry(.22, .16, .24, 10), SM('#fff4e2')); cup.position.y = -.12; g.add(cup);
     const ice = new THREE.Mesh(new THREE.SphereGeometry(.24, 12, 8, 0, PI * 2, 0, PI / 2), SM('#ff8fab')); ice.position.y = 0; ice.scale.y = 1.1; g.add(ice);

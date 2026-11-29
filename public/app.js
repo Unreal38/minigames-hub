@@ -3,7 +3,7 @@ import './keepscroll.js'; // first: wraps innerHTML so redrawn lists keep their 
 import { uiz } from './uiz.js'; // first, so its resize handler runs before the games' own
 import './camfit.js'; // before any game, so its resize listener opens the HUD re-fit window ahead of the games' own handlers
 import { siteLogo, tableArt } from './art.js';
-import { hotpotArt, marbleArt, laddersArt, pokerArt, ludoArt, stackArt, golfArt, diceArt, pawArt, kartArt, kitchenArt, digArt, beanArt, bricksArt, lagoonArt, mahjArt, tysArt, panArt, pipsArt, dartsArt, piotrArt, tttArt, chessArt, warcabyArt, bjArt, dominoArt, paradeArt, pairsArt, herdArt, makaoArt, coveArt, poolArt, bingoArt, kalArt, wojnaArt, bierkiArt, bopArt, spyArt, reefArt, copyArt, blastArt, HAY_ICON, POP_ICON, MJ_ICON, FARM_ICON, BATTLE_ICON, MYSTERY_ICON, WHEEL_ICON, WORD_ICON, pmArt, lanternArt, runwayArt, siegeArt, trailArt } from './gameart.js';
+import { hotpotArt, marbleArt, laddersArt, pokerArt, ludoArt, stackArt, golfArt, diceArt, pawArt, kartArt, kitchenArt, digArt, beanArt, bricksArt, lagoonArt, mahjArt, tysArt, panArt, pipsArt, dartsArt, piotrArt, tttArt, chessArt, warcabyArt, bjArt, dominoArt, paradeArt, pairsArt, herdArt, makaoArt, coveArt, poolArt, bingoArt, kalArt, wojnaArt, bierkiArt, bopArt, spyArt, reefArt, copyArt, blastArt, HAY_ICON, POP_ICON, MJ_ICON, FARM_ICON, BATTLE_ICON, MYSTERY_ICON, WHEEL_ICON, WORD_ICON, pmArt, lanternArt, runwayArt, siegeArt, trailArt, beaconArt } from './gameart.js';
 import { backSvg } from './games/hotpot/icons.js';
 import { sfx } from './sfx.js';
 import { openGameWheel, GW_ICON } from './gamewheel.js';
@@ -234,7 +234,8 @@ const GAMES = {
       <li>Watch for <b>windmills</b>, <b>bumper posts</b>, <b>ramps</b> and <b>sand</b> (it slows the ball a lot). A ball in the <b>water</b> goes back where you hit it from and costs a <b>penalty stroke</b> on top of the putt. Penalties show as a small +1 next to the score.</li>
       <li>You get <b>7 strokes</b> a hole. Not in by then and you score 8.</li>
       <li>Hit it <b>too hard</b> and the ball skips right over the hole, so slow down near the cup.</li>
-      <li><b>Random</b> courses are built fresh every round, so no two are the same. <b>Classic</b> plays the nine hand-made holes.</li>
+      <li>Random holes can also have <b>ice</b> (the ball hardly slows), orange <b>speed arrows</b> that push the ball, <b>sliding gates</b>, Pet Farm <b>pets</b> wandering across (they bounce the ball back), humps and <b>tunnels</b>: roll into the purple hole and the ball pops out of the pipe further up.</li>
+      <li><b>Random</b> courses are built fresh every round, so no two are the same, and they get <b>harder as the round goes on</b>. <b>Classic</b> plays the nine hand-made holes.</li>
       <li>The hole goes to the <b>fewest strokes</b>. A tie goes to whoever holed out first.</li>
       <li>After the last hole the <b>fewest strokes in total</b> wins the round. Empty seats are played by bots.</li>
     </ol>`,
@@ -933,6 +934,24 @@ const GAMES = {
       <li>The first one <b>out of cards wins</b>. Everyone else is placed by the <b>points left in their hand</b>: numbers count their value, action cards 10 and wild cards 20. The fewer, the better.</li>
       <li>Coins go by your final place: <b>10 for 1st</b>, down to 1 for last.</li>
       <li>If the turn timer runs out, a bot plays your turn. Shortcuts: <b>Enter</b> plays a card that fits, <b>D</b> draws, <b>K</b> keeps a drawn card, <b>1–4</b> pick a colour, <b>L</b> says “Last one!” and <b>C</b> catches.</li>
+    </ol>`,
+  },
+  beacon: {
+    name: 'Beacon Brawl', load: () => import('./games/beacon/client.js'), start: 'Light the beacons',
+    mins: [10, 25],
+    host: { seats: 6, bots: 'chill' }, solo: { seats: 6, bots: 'chill' },
+    openSeat: 'A bot pet joins a team here if nobody sits down', seatWord: 'Players in the brawl',
+    settings: pill => `
+      <div class="opt"><b>Bots</b><div class="pills">${pill('bots', 'chill', 'Chill')}${pill('bots', 'sharp', 'Sharp')}</div></div>`,
+    howto: `Two teams of Pet Farm pets battle across a foggy bay island. Pick a hero pet, walk the lanes with your little helper pets, knock down the enemy Lookouts and pop their Beacon first. Pick 6 seats for 3 against 3 or 10 seats for 5 against 5.`,
+    rules: `<ol>
+      <li>Players are split into <b>Blue</b> and <b>Red</b>, 3 against 3 on two lanes (6 seats) or 5 against 5 on three lanes (10 seats). Empty seats are bot pets. Everyone then picks a <b>hero pet</b> in secret; each pet can be picked once per team.</li>
+      <li><b>Click the ground</b> (or right-click) to walk, and click an enemy to attack it. Your pet has three powers: <b>Q</b> and <b>E</b> come from its species and <b>R</b> from its element. Press the key, aim, and click. On phones, drag from a power button to aim.</li>
+      <li>Elements beat each other in a circle: <b>Tide</b> beats Ember, <b>Ember</b> beats Leaf, <b>Leaf</b> beats Stone, <b>Stone</b> beats Spark and <b>Spark</b> beats Tide. A power against the element it beats hits harder.</li>
+      <li>Little <b>helper pets</b> walk each lane in waves. Clear them and wild pet <b>camps</b> for acorns, and spend acorns in the shop at your home pad (<b>B</b>). Small items build into big ones; the star shows a good next buy for your role.</li>
+      <li>The island is foggy: you only see what your team sees. Tall grass hides pets. <b>F</b> plants a Lantern Seed that lights the fog, and <b>1–3</b> ping your team (Go, Careful, Help). A knocked-out pet floats home in a balloon and comes back after a few seconds.</li>
+      <li>Each lane has <b>Lookouts</b> that shoot at enemies close by. Knock them down to reach the enemy <b>Beacon</b>. Pop it and your team wins. At <b>15:00</b> the storm tide comes and structures take double damage. At <b>25:00</b> the team whose Lookouts and Beacon have more hearts left wins.</li>
+      <li>Winners get the coins for <b>1st place</b>, the other team the coins for 2nd. Matches with bots don't count for rankings.</li>
     </ol>`,
   },
   siege: {
@@ -2330,6 +2349,7 @@ const HUB_GAMES = [
   ['pips', 'pipspic', pipsArt, 'board', '1–4 players', 'Five dice, three rolls a turn and a score sheet to fill. Chase runs, full houses and five of a kind.'],
   ['darts', 'dartspic', dartsArt, 'action', '1–6 players', 'Classic 301 darts on a sky island. Steady your hand, hit the trebles and finish on a double.'],
   ['parade', 'paradepic', paradeArt, 'cards', '1–6 players', 'Match the colour or the number with Pet Farm pet cards. Nap, Turnabout, Gift +2 and wild Rockslides. Don\'t forget “Last one!”'],
+  ['beacon', 'beaconpic', beaconArt, 'action party', '1–10 players', 'Two teams of Pet Farm pets battle across a foggy bay island. Push the lanes with your helper pets, topple the Lookouts and pop the other team\'s Beacon.'],
   ['siege', 'siegepic', siegeArt, 'action party', '1–4 players', 'Teams of Pet Farm pets lob pies, jelly and cake across a blocky island. Overfeed the other pets until they doze off in a sugar rush.'],
   ['pairs', 'pairspic', pairsArt, 'cards party', '1–6 players', 'A memory game with Pet Farm pets. Flip two cards, find the twins and go again. Golden, Spyglass and Whirlwind pairs shake things up.'],
   ['herd', 'herdpic', herdArt, 'board', '1–4 players', 'Our own number-tile game with Pet Farm pets. Lay herds and lines, rebuild the table to fit more in, and empty your tray first.'],
@@ -3017,7 +3037,7 @@ function showInvite(m) {
   if (!validCode(m.code || '') || st.room?.code === m.code) return;
   const g = esc((GAMES[m.game] || {}).name || ''), busy = st.game && st.lastState?.ph === 'play';
   $inv.innerHTML = `${avatarHtml(m.color, m.av, 46, frameCls(m.fl))}<div class="ivtx"><b>${nameHtml(m.from, m.fl)}</b><span>${g ? L(`invites you to play ${g}`, `zaprasza cię do gry: ${g}`) : L('invites you to their table', 'zaprasza cię do stołu')}</span>${st.room ? `<small>${busy ? L('Joining leaves the game you are in.', 'Dołączenie oznacza wyjście z obecnej gry.') : L('Joining leaves your table.', 'Dołączenie oznacza wyjście od twojego stołu.')}</small>` : ''}</div>
-    <button type="button" class="btn sm m" data-iv="join">${L('Join', 'Dołącz')}</button><button type="button" class="btn sm ghost-ink" data-iv="no" aria-label="${L('No thanks', 'Nie, dziękuję')}">✕</button>`;
+    <button type="button" class="btn sm m" data-iv="join">${L('Join', 'Dołącz')}</button><button type="button" class="ivx" data-iv="no" aria-label="${L('No thanks', 'Nie, dziękuję')}" title="${L('No thanks', 'Nie, dziękuję')}">×</button>`;
   $inv.dataset.code = m.code; $inv.hidden = false; sfx.join();
   clearTimeout(invTimer); invTimer = setTimeout(hideInvite, 60_000);
 }
@@ -3472,7 +3492,7 @@ document.addEventListener('click', e => {
   profFrom = fromOf(row); sfx.click(); send({ t: 'player', pt: row.dataset.prof });
 });
 // Games where the floating name tags stay out of the way of the mouse: you aim, drag or steer right where they float.
-const TAG_HANDS_OFF = new Set(['siege', 'blast', 'pairs', 'herd', 'kart', 'golf', 'bean', 'bop', 'lagoon', 'pool', 'darts', 'bierki', 'marbles', 'copy', 'lantern', 'stack', 'bricks', 'reef', 'dig', 'kitchen', 'paw', 'cove']);
+const TAG_HANDS_OFF = new Set(['beacon', 'siege', 'blast', 'pairs', 'herd', 'kart', 'golf', 'bean', 'bop', 'lagoon', 'pool', 'darts', 'bierki', 'marbles', 'copy', 'lantern', 'stack', 'bricks', 'reef', 'dig', 'kitchen', 'paw', 'cove']);
 // Inside a game: the name tags over the players and the rows of the score lists open that player's profile card too
 // (to add them as a friend or report them mid-match). Games draw them without a tag, so the name finds the player
 // among the people at this table; bots and names shared by two people open nothing.

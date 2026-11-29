@@ -960,6 +960,26 @@ export function blastArt() {
   </svg>`;
 }
 
+// Beacon Brawl card: a bay island with a striped lighthouse sweeping its beam, a little Lookout on the far side,
+// and a pet on the left flinging a glowing ember shot along the lane.
+export function beaconArt() {
+  const o = 'stroke="#3b2219" stroke-width="3" stroke-linejoin="round"';
+  return `<svg viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice" role="img" aria-label="A bay island with a striped lighthouse sweeping its beam, a pet flinging a glowing shot along the lane at a small enemy lookout tower">
+    <rect class="artsky" width="320" height="150" fill="#bfe8ff"/><g class="artstars" fill="#fff6d8"><circle cx="28" cy="18" r="1.5"/><circle cx="118" cy="10" r="1.3"/><circle cx="300" cy="22" r="1.5"/></g>
+    <path d="M16 34l14-8 16 4 8 10-10 8H24z" class="artcloud" fill="#fff"/><path d="M226 20l12-6 14 4 6 8-8 6h-18z" class="artcloud" fill="#fff"/>
+    <rect y="122" width="320" height="28" fill="#5fb7e8"/><path d="M0 124q20-6 40 0t40 0 40 0 40 0 40 0 40 0 40 0 40 0" fill="none" stroke="#e6f7ff" stroke-width="3"/>
+    <path d="M18 126l14-30h256l14 30z" fill="#9ccf6a" ${o}/><path d="M18 126h284l-10 12H28z" fill="#8a6a4a" ${o}/>
+    <path d="M60 112q100-14 200 0" fill="none" stroke="#e8cf98" stroke-width="10" stroke-linecap="round"/>
+    <g class="bcbeam" style="transform-origin:160px 52px"><path d="M160 52L320 20v40z" fill="#fff6b0" opacity=".55"/><path d="M160 52L0 22v40z" fill="#fff6b0" opacity=".35"/></g>
+    <path d="M148 108l4-50h16l4 50z" fill="#fff" ${o}/><path d="M150 92h20l-1 10h-18zM151 72h18l-.6 9h-16.8z" fill="#e0524f"/>
+    <path d="M148 108l4-50h16l4 50z" fill="none" ${o}/><rect x="146" y="44" width="28" height="16" rx="3" fill="#ffd34d" ${o}/><path d="M142 46l18-12 18 12z" fill="#e0524f" ${o}/>
+    <g transform="translate(262 108)"><rect x="-12" y="-34" width="24" height="34" fill="#c98a55" ${o}/><path d="M-16 -34h32l-4-8h-24z" fill="#6b7cff" ${o}/><rect x="-5" y="-26" width="10" height="9" rx="2" fill="#3b2219"/></g>
+    <g transform="translate(62 108)"><path d="M-8 -26l3-9 5 7M8 -26l-3-9-5 7" fill="#ffa25a" ${o}/><ellipse cx="0" cy="-14" rx="15" ry="13" fill="#ffa25a" ${o}/><ellipse cx="0" cy="-9" rx="8" ry="5" fill="#ffe3c4"/>
+      <circle cx="-5" cy="-17" r="2" fill="#3b2219"/><circle cx="5" cy="-17" r="2" fill="#3b2219"/><path d="M-2 -11q2 2 4 0" fill="none" stroke="#3b2219" stroke-width="2" stroke-linecap="round"/></g>
+    <g class="bcshot"><path d="M84 84h-18" fill="none" stroke="#ffb347" stroke-width="5" stroke-linecap="round" opacity=".55" stroke-dasharray="2 7" transform="translate(20 -2)"/><circle cx="104" cy="82" r="8" fill="#ff7a3c" ${o}/><circle cx="102" cy="80" r="3" fill="#fff1b8"/></g>
+  </svg>`;
+}
+
 // Friendship Trail card: an island with a winding path of stepping stones and a signpost at a fork, an avatar walking
 // with a little parade of pets behind, and a wild pet with a heart waiting further along.
 export function trailArt() {
