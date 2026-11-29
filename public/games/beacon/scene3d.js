@@ -1,4 +1,4 @@
-// Beacon Brawl's 3D view: the bay isle (lanes, bridges, walls of rock and hedge, tall grass, the woods), the Lookouts
+// Beacon Brawl's 3D view: the bay isle (the lamp web of glades and roads, walls of rock and hedge, tall grass, the woods), the Lookouts
 // and Beacons, every hero pet, the baby-pet parades, the wild camps and the Nimbowhale, the fog of war, the aim
 // markers, and all the feedback: projectiles with trails, hit sparks, melee swipes, dash trails, shockwaves, element
 // eruptions, KO balloons, falling Lookouts, level-up rings and a camera that kicks when something big happens.
@@ -19,7 +19,7 @@ const KINDS = ['h', 'm', 't', 'B', 'c', 'w', 'd'];
 const ME_COL = '#5fd35a';
 const wrapA = a => { a = (a + Math.PI) % (Math.PI * 2); return (a < 0 ? a + Math.PI * 2 : a) - Math.PI; };
 const ease = u => 1 - (1 - u) * (1 - u);
-const PATH = '#ead39b', PATH_EDGE = '#d9bd80', SAND = '#f3e2b0', WATER = '#5cc6f0', WILD = '#c9a36a';
+const PATH = '#ead39b', PATH_EDGE = '#d9bd80', SAND = '#f3e2b0', WATER = '#5cc6f0';
 
 // a flat strip of ground from a to b
 function strip(g, ax, az, bx, bz, w, c, y) {
@@ -115,9 +115,8 @@ export function createScene(canvas, opts = {}) {
     // the bay across the middle, from the bottom-left corner to the top-right one, with sandy banks
     const e = S * .8;
     strip(deco, -e, -e, e, e, 11.5, SAND, .03);
-    // lanes, the wild paths through the woods, bridges over the bay
-    for (const l of M.lanes) for (const g of l.segs) { strip(deco, g.a.x, g.a.z, g.b.x, g.b.z, 4.8, PATH_EDGE, .07); strip(deco, g.a.x, g.a.z, g.b.x, g.b.z, 4, PATH, .09); }
-    for (const pts of M.paths) for (let i = 0; i < pts.length - 1; i++) strip(deco, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], 2, WILD, .075);
+    // the roads between the glades (the lamp web), bridges over the bay
+    for (const g of M.roads) { strip(deco, g.a.x, g.a.z, g.b.x, g.b.z, 3.6, PATH_EDGE, .07); strip(deco, g.a.x, g.a.z, g.b.x, g.b.z, 2.9, PATH, .09); }
     for (const b of M.bridges) { const g = new THREE.Group(); g.position.set(b.x, 0, b.z); g.rotation.y = -Math.PI / 4;
       for (let i = -4; i <= 4; i++) put(g, new THREE.BoxGeometry(5.6, .24, .92), flat(i % 2 ? '#c98f58' : '#d49c63'), 0, .22, i * 1.0);
       for (const x of [-2.75, 2.75]) { put(g, new THREE.BoxGeometry(.2, .2, 9), flat('#8a5a3a'), x, .8, 0); for (let i = -4; i <= 4; i += 2) put(g, new THREE.BoxGeometry(.2, .7, .2), flat('#8a5a3a'), x, .5, i); }
@@ -138,7 +137,7 @@ export function createScene(canvas, opts = {}) {
       if (!inIsle(M, x, z) || Math.abs(x - z) < 10 || M.nearLane(x, z) < 4.8) continue;
       if (Math.hypot(x - M.base.b.x, z - M.base.b.z) < 12 || Math.hypot(x - M.base.r.x, z - M.base.r.z) < 12) continue;
       if (M.camps.some(c => Math.hypot(c.x - x, c.z - z) < 5.5) || M.wallPts.some(([wx, wz]) => Math.hypot(wx - x, wz - z) < 2.4) || M.grass.some(g => Math.abs(g.x - x) < g.w / 2 + 1 && Math.abs(g.z - z) < g.d / 2 + 1)) continue;
-      if (M.paths.some(p => p.some(([px, pz]) => Math.hypot(px - x, pz - z) < 2.5))) continue;
+      if (M.paths.some(p => p.some(([px, pz]) => Math.hypot(px - x, pz - z) < 2.5)) || M.glades.some(q => Math.hypot(q.x - x, q.z - z) < q.r + 2.5)) continue;
       const g = new THREE.Group(), k = rnd(); (k < .45 ? PROPS.tree : k < .75 ? PROPS.pine : k < .9 ? PROPS.bush : PROPS.rock)(g, 2.2 + rnd() * 1.1); g.position.set(x, 0, z); g.rotation.y = rnd() * 6.28; deco.add(g); n++;
     }
     // grass floor under the tall grass
@@ -221,7 +220,7 @@ export function createScene(canvas, opts = {}) {
       edge.position.y = .15; edge.renderOrder = 1; grp.add(edge);
       const fill = new THREE.Mesh(new THREE.RingGeometry(q.r - .5, q.r - .2, 48, 1, 0, .01).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .9, depthWrite: false, side: THREE.DoubleSide }));
       fill.position.y = .62; fill.renderOrder = 4; grp.add(fill);
-      const post = postModel(); post.g.scale.setScalar(1.35); post.g.rotation.y = (i * 1.7) % 6.28; grp.add(post.g);
+      const post = postModel(); post.g.scale.setScalar(q.k === 'heart' ? 1.9 : 1.35); post.g.rotation.y = (i * 1.7) % 6.28; grp.add(post.g);
       const glow = new THREE.Sprite(gladeGlowMat('#ffffff')); glow.scale.setScalar(0); const wp = new THREE.Vector3(); post.lamp.getWorldPosition(wp); grp.updateMatrixWorld(true); post.lamp.getWorldPosition(wp); glow.position.copy(wp).sub(grp.position); glow.position.y -= .15; glow.renderOrder = 6; grp.add(glow);
       glades.push({ grp, patch, edge, fill, glass: post.glass, glow, theta: 0, p: 0, own: 0, pulse: 0, r: q.r });
     });
@@ -599,6 +598,7 @@ export function createScene(canvas, opts = {}) {
       if (ev.b === meId || ev.a === meId) shake.kick(.35); return; }
     if (t === 'tw') { const b = ents.get(ev.b); if (!b) return; towerFall(b); shake.kick(near(b, 22) ? .6 : .2); cheer(b.team === 'b' ? 'r' : 'b'); return; }
     if (t === 'camp') { const b = ents.get(ev.b); if (!b) return; b.dying = T; fx.burst(P(b.x, 1, b.z), { n: few ? 10 : 22, colors: ['#7ad66b', '#ffd34d', '#ffffff', '#c98f58'], shape: CONF, speed: 4, up: 4, size: .3, life: .9 }); wave(b.x, b.z, 3, '#ffd34d', .5); return; }
+    if (t === 'jarU') { fx.burst(P(ev.x, 1.2, ev.z), { n: few ? 14 : 36, colors: ['#fff27a', '#ffd34d', '#ffffff'], speed: 4, up: 3, size: .3, life: 1 }); wave(ev.x, ev.z, 5, '#fff27a', .6); return; }
     if (t === 'whale') { const w = [...ents.values()].find(e => e.k === 'w'); const x = ev.x, z = ev.z; fx.burst(P(x, 5, z), { n: few ? 24 : 60, colors: ['#8fd8ff', '#ffd34d', '#ffffff', '#ff9fd0'], shape: CONF, speed: 6, up: 5, size: .4, life: 1.4 }); wave(x, z, 7, '#ffffff', .8); shake.kick(.25); if (w) w.dying = T; return; }
     if (t === 'buff') { const b = posOf(ev.b); if (b) { wave(b.x, b.z, 2.2, ev.k === 'cozy' ? '#ff9fd0' : '#ffd34d', .6); fx.sparkle(P(b.x, 1, b.z), { n: 12, colors: ev.k === 'cozy' ? ['#ff9fd0', '#ffffff'] : ['#ffd34d', '#ffffff'], r: 1 }); } return; }
     if (t === 'back') { const b = ents.get(ev.b); if (b) { b.koT = 0; b.backT = T; fx.sparkle(P(b.tx, .8, b.tz), { n: 14, colors: [TEAM_COL[b.team], '#ffffff'], r: 1 }); wave(b.tx, b.tz, 2, TEAM_COL[b.team], .5); } return; }
@@ -752,6 +752,7 @@ export function createScene(canvas, opts = {}) {
         if (e.fl & 4) { if (!e.vine) { e.vine = new THREE.Mesh(rootGeo, toonOf('#4f9e48')); e.g.add(e.vine); } e.vine.visible = true; e.vine.position.y = .25; e.vine.rotation.y = T * 2; } else if (e.vine) e.vine.visible = false;
         if ((e.fl & 32) && !few && Math.random() < dt * 14) fx.rise(P(e.x + (Math.random() - .5) * .6, .6, e.z + (Math.random() - .5) * .6), { color: ['#ff7a2f', '#ffd34d'], size: .22, life: .5, speed: 1.8, wobble: .4 });
         if ((e.fl & 8) && !few && Math.random() < dt * 6) fx.rise(P(e.x + (Math.random() - .5) * .7, 1.3, e.z + (Math.random() - .5) * .7), { color: ['#9fd6ff'], size: .18, life: .5, speed: -1.2, wobble: .1 });
+        if ((e.fl & 512) && Math.random() < dt * (few ? 3 : 9)) fx.sparkle(P(e.x + Math.sin(T * 3 + e.id) * .7, 1.2 + Math.sin(T * 5) * .2, e.z + Math.cos(T * 3 + e.id) * .7), { n: 1, colors: ['#fff27a', '#ffd34d'], r: .2, size: .2 }); // a firefly jar
         if ((e.fl & 256) && !few && Math.random() < dt * 4) fx.sparkle(P(e.x, 1.6, e.z), { n: 1, colors: ['#ffffff', '#cfe8ff'], r: .5, size: .18 });
         if ((e.fl & 64) && !few && Math.random() < dt * 40) fx.burst(P(e.x, .5, e.z), { n: 1, colors: [TEAM_COL[e.team], '#ffffff'], speed: .3, up: .3, size: .35, life: .3, shape: DOT, grav: 0 });
         if (e.amt > .6 && !few && (e.dust = (e.dust || 0) - dt) < 0) { e.dust = .16; fx.puff(P(e.x - Math.sin(e.face) * .3, .1, e.z - Math.cos(e.face) * .3), { n: 1, color: ['#ffffff', '#fff4e2'], size: .22, speed: .4, life: .35 }); }
