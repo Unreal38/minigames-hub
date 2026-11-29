@@ -19,14 +19,15 @@ let ids = new Set();          // the games that can be hidden (server.js hands t
 let known = null;             // every game this server has seen; null until load()
 
 /** Every id that can be hidden: the table games and the Today puzzles. */
-export function setIds(list) { ids = new Set(list); }
+let unfinished = new Set(); // ids that start hidden even on a brand new server (the Arena, until it is opened to everyone)
+export function setIds(list, startHidden = []) { ids = new Set(list); unfinished = new Set(startHidden); }
 export function load() {
   try {
     const d = JSON.parse(fs.readFileSync(FILE, 'utf8'));
     if (d?.games && typeof d.games === 'object') for (const [id, v] of Object.entries(d.games)) if (Array.isArray(v)) games[id] = v.filter(x => typeof x === 'string');
     if (Array.isArray(d?.known)) known = new Set(d.known.filter(x => typeof x === 'string'));
   } catch (e) { if (e.code !== 'ENOENT') console.error('could not read', FILE, e.message); }
-  const fresh = [...ids].filter(id => known && !known.has(id));
+  const fresh = [...ids].filter(id => known ? !known.has(id) : unfinished.has(id));
   for (const id of fresh) { games[id] ||= []; console.log(`new game ${id}: hidden until a host shows it (Admin panel, Hidden games)`); }
   if (!known || fresh.length) { known = new Set([...(known || []), ...ids]); save(); }
 }

@@ -13,6 +13,7 @@ const ovenSvg = `<svg viewBox="0 0 24 24" width="32" height="32" aria-hidden="tr
 import { CHAPTERS, pinned, chapterDone } from './journal.js';
 import { missing, handIn } from './orders.js';
 import { L, PL, cnt, word } from '../../i18n.js';
+import { tierName, tierCol } from '../../arena.js';
 import { srvText, addServerText } from '../../lang/server.js';
 if (PL) { const pl = await import('../../lang/farm-pl.js'); addServerText(pl.SRV_TEXT, pl.SRV_FORMS); }
 import { WEATHER, weatherAt } from './data.js';
@@ -226,7 +227,23 @@ export function mount(app, ctx) {
     return t.length ? `<p class="hint">${t.join(' · ')}</p>` : ''; };
   let ovenTimer = 0; // asks for the farm again when the next bake is done
   let wantArena = false; // the hub's Pet Battles tile asked for the Arena
-  function openArena() { wantArena = false; if (!countOf(F, 'flag')) return ctx.toast(L('Put up an Arena Flag first.', 'Najpierw postaw Flagę areny.'), true); foes = null; panel = { kind: 'foes' }; card = null; sync(); ctx.send({ t: 'foes' }); }
+  // The Arena (hidden for now, ctx.arenaOn): Pet Battles start from the hub's Arena band with the same four ways as Beacon
+  // Brawl (ranked, quick, friends, practice). hubWay is the way the hub asked for: when its battle or window closes, the
+  // player goes back to the hub. The farm's Arena Flag is a doorway to the same four ways, and needs no building.
+  const arenaOn = () => !!ctx.arenaOn?.();
+  let hubWay = null, pals = null;
+  function openWay(way) {
+    wantArena = false;
+    if (way === 'ranked') return openTeam('queue', { ranked: true });
+    if (way === 'quick') return openTeam('queue');
+    if (way === 'practice') return openTeam('practice');
+    if (way === 'team') return openTeam('defend');
+    if (way === 'friend') { pals = null; panel = { kind: 'pals' }; card = null; sync(); return ctx.send({ t: 'pals' }); }
+    panel = { kind: 'ways' }; card = null; sync();
+  }
+  const afterQueue = () => arenaOn() ? (hubWay ? { kind: 'team', mode: 'queue', ranked: !!panel?.ranked, pets: [...lastTeam] } : { kind: 'ways' }) : { kind: 'foes' }; // the search stopped: back one step
+  const leaveWay = () => { if (!hubWay) return false; hubWay = null; ctx.home(); return true; };
+  function openArena() { if (arenaOn()) return openWay(hubWay); wantArena = false; if (!countOf(F, 'flag')) return ctx.toast(L('Put up an Arena Flag first.', 'Najpierw postaw Flagę areny.'), true); foes = null; panel = { kind: 'foes' }; card = null; sync(); ctx.send({ t: 'foes' }); }
   let cardBack = null; // the window a pet card was opened from with its "i" button, so the card can go back to it
   const infoBtn = (id, name, cls = 'pfinfo') => `<button type="button" class="${cls}" data-a="pcard" data-id="${id}" title="${L('Open its card', 'Otwórz kartę')}" aria-label="${L(`Open the card of ${esc(name)}`, `Otwórz kartę: ${esc(name)}`)}">i</button>`;
   // Every own pet in a list or picker gets a small "i" next to it that opens its card (the pet itself picks or finds it).
@@ -472,11 +489,12 @@ export function mount(app, ctx) {
     if (!panel || mode !== 'farm' || edit) { box.hidden = true; box.innerHTML = ''; return; }
     box.hidden = false;
     if (panel.kind === 'team') { // who fights (or defends), in order: the first one leads
-      const away = outAll(), what = panel.mode === 'defend' ? L('Defence team', 'Drużyna obrony') : panel.mode === 'queue' ? L('Live match', 'Mecz na żywo') : panel.mode === 'live' ? L(`Live battle with ${esc(panel.foeName)}`, `Bitwa na żywo: ${esc(panel.foeName)}`) : panel.mode === 'arena' && panel.foe === 'auto' ? L('Quick match', 'Szybki mecz') : panel.mode === 'arena' ? L(`Match against ${esc(panel.foeName)}`, `Mecz: ${esc(panel.foeName)}`) : L('Practice battle', 'Bitwa treningowa');
+      const away = outAll(), what = panel.mode === 'defend' ? (arenaOn() ? L('Battle team', 'Drużyna bitewna') : L('Defence team', 'Drużyna obrony')) : panel.ranked ? L('Ranked battle', 'Bitwa rankingowa') : panel.mode === 'queue' ? (arenaOn() ? L('Quick match', 'Szybka bitwa') : L('Live match', 'Mecz na żywo')) : panel.mode === 'live' ? L(`Live battle with ${esc(panel.foeName)}`, `Bitwa na żywo: ${esc(panel.foeName)}`) : panel.mode === 'arena' && panel.foe === 'auto' ? L('Quick match', 'Szybki mecz') : panel.mode === 'arena' ? L(`Match against ${esc(panel.foeName)}`, `Mecz: ${esc(panel.foeName)}`) : L('Practice battle', 'Bitwa treningowa');
       const pets = favFirst(F.pets.filter(p => !p.lodge)).map(p => { const i = panel.pets.indexOf(p.id), out = busyFor(p, panel.mode);
         return `<button type="button" class="pickpet${out ? ' off' : ''}" data-a="team" data-id="${p.id}" data-why="${out}" aria-pressed="${i >= 0}">${i >= 0 ? `<span class="num">${i + 1}</span>` : ''}
           ${petRow(p, out ? ' · ' + out : ' · ' + elName(elOf(p)))}</button>`; }).join('');
-      const note = panel.mode === 'live' || panel.mode === 'queue' ? `${L(`You both play at the same time, with ${TURN_S} seconds to choose each turn. Every pet fights at its own level.`, `Gracie jednocześnie i macie ${TURN_S} sekund na wybór w każdej turze. Każdy zwierzak walczy na swoim poziomie.`)} ${panel.mode === 'queue' ? L(`We look for someone online with a team near your level. If nobody turns up in 30 seconds, you get a farm team near your level instead.`, `Szukamy kogoś online z drużyną na podobnym poziomie. Jeśli nikt się nie pojawi w 30 sekund, zawalczysz z drużyną z farmy na twoim poziomie.`) : panel.invite ? '' : L(`${esc(panel.foeName)} has to be online to say yes.`, `${esc(panel.foeName)} musi być online, żeby się zgodzić.`)} ${xpNote('live')}`
+      const note = panel.mode === 'live' || panel.mode === 'queue' ? `${L(`You both play at the same time, with ${TURN_S} seconds to choose each turn. Every pet fights at its own level.`, `Gracie jednocześnie i macie ${TURN_S} sekund na wybór w każdej turze. Każdy zwierzak walczy na swoim poziomie.`)} ${panel.ranked ? L(`Only players whose team is within 3 levels of yours can meet you, so a quiet hour means a longer wait. The result moves your season rating, and leaving counts as a loss.`, `Trafisz tylko na graczy z drużyną w zasięgu 3 poziomów od twojej, więc o spokojnej porze poczekasz dłużej. Wynik zmienia twój ranking sezonu, a wyjście liczy się jak porażka.`) : panel.mode === 'queue' ? L(`We look for someone online with a team near your level. If nobody turns up in 30 seconds, you get a farm team near your level instead.`, `Szukamy kogoś online z drużyną na podobnym poziomie. Jeśli nikt się nie pojawi w 30 sekund, zawalczysz z drużyną z farmy na twoim poziomie.`) : panel.invite ? '' : L(`${esc(panel.foeName)} has to be online to say yes.`, `${esc(panel.foeName)} musi być online, żeby się zgodzić.`)} ${xpNote('live')}`
+        : panel.mode === 'defend' && arenaOn() ? L('Your battle team: the Arena opens every battle with these three already picked, and they stand in for you when a Quick match finds nobody online and sends someone your farm team instead.', 'Twoja drużyna bitewna: Arena zaczyna każdą bitwę z tą trójką już wybraną. Ta drużyna walczy też za ciebie, gdy Szybka bitwa nie znajdzie nikogo online i ktoś trafi na drużynę z twojej farmy.')
         : panel.mode === 'defend' ? L('These pets defend your farm when another player challenges you. They fight at their own level and are played by the game.', 'Te zwierzaki bronią twojej farmy, gdy wyzwie cię inny gracz. Walczą na swoim poziomie, a steruje nimi gra.')
         : panel.mode === 'arena' ? `${panel.foe === 'auto' ? L('Matchmaking picks a player\'s farm team near your team\'s level, or a neighbour at your level.', 'Dobieranie przeciwnika wybierze drużynę z farmy gracza na podobnym poziomie albo sąsiada na twoim poziomie.') : L('Every pet fights at its own level.', 'Każdy zwierzak walczy na swoim poziomie.')} ${xpNote('arena')}`
         : `${L(`Your pets fight at their own level against partners of the same level.`, `Twoje zwierzaki walczą na swoim poziomie z partnerami na tym samym poziomie.`)} ${xpNote('practice')}`;
@@ -486,7 +504,7 @@ export function mount(app, ctx) {
       box.innerHTML = `<div class="panel tripp"><h2>${what}</h2><p>${L(`Pick up to ${PARTY}. The first one you tap leads.`, `Wybierz najwyżej ${PARTY}. Pierwszy dotknięty prowadzi.`)}</p>
         <div class="party">${pets}</div>${snacks}<p class="hint">${note}</p>
         <div class="row end"><button type="button" class="btn w" data-a="shut">${L(`Not now`, `Nie teraz`)}</button>
-          <button type="button" class="btn big m" data-a="${panel.mode === 'defend' ? 'defend' : 'fight'}" ${panel.pets.length ? '' : 'disabled'}>${panel.mode === 'defend' ? L('Save team', 'Zapisz drużynę') : panel.mode === 'queue' ? L('Find a player', 'Szukaj gracza') : panel.mode === 'live' ? (panel.invite ? L('Join the battle', 'Dołącz do bitwy') : L('Send the invitation', 'Wyślij zaproszenie')) : panel.foe === 'auto' ? L('Find a match', 'Znajdź mecz') : 'Start'}</button></div></div>`;
+          <button type="button" class="btn big m" data-a="${panel.mode === 'defend' ? 'defend' : 'fight'}" ${panel.pets.length ? '' : 'disabled'}>${panel.mode === 'defend' ? L('Save team', 'Zapisz drużynę') : panel.ranked ? L('Find a ranked opponent', 'Szukaj rywala') : panel.mode === 'queue' ? L('Find a player', 'Szukaj gracza') : panel.mode === 'live' ? (panel.invite ? L('Join the battle', 'Dołącz do bitwy') : L('Send the invitation', 'Wyślij zaproszenie')) : panel.foe === 'auto' ? L('Find a match', 'Znajdź mecz') : 'Start'}</button></div></div>`;
       return;
     }
     if (panel.kind === 'work') { // who helps at this building
@@ -856,6 +874,21 @@ export function mount(app, ctx) {
         <div class="row end"><button type="button" class="btn w" data-a="shut">${L(`Close`, `Zamknij`)}</button>${countOf(F, 'flag') ? '<button type="button" class="btn m" data-a="arena">' + L('Find a match', 'Znajdź mecz') + '</button>' : ''}</div></div>`;
       return;
     }
+    if (panel.kind === 'ways') { // the Arena Flag as a doorway: the same four ways as the hub's Arena
+      const way = (k, cls, name, sub) => `<button type="button" class="pfway${cls}" data-a="way" data-way="${k}"><b>${name}</b><span>${sub}</span></button>`;
+      box.innerHTML = `<div class="panel tripp"><h2>${L('Pet Battles', 'Bitwy zwierzaków')}</h2><p>${L('One on one, turn by turn, with three pets from your farm. You can also start these from the Arena on the main page.', 'Jeden na jednego, turowo, z trójką zwierzaków z twojej farmy. Te bitwy zaczniesz też z Areny na stronie głównej.')}</p>
+        <div class="pfways">${way('ranked', ' rk', L('Ranked', 'Rankingowa'), L('Live, teams near your level', 'Na żywo, drużyny blisko twojego poziomu'))}${way('quick', '', L('Quick match', 'Szybka'), L('Live, or a farm team', 'Na żywo albo drużyna z farmy'))}${way('friend', '', L('Friends', 'Ze znajomymi'), L('Challenge a friend', 'Wyzwij znajomego'))}${way('practice', '', L('Practice', 'Trening'), L('Against the game', 'Zwierzaki komputera'))}</div>
+        <p class="hint">${fightsLine()}</p>
+        <div class="row end"><button type="button" class="btn w" data-a="shut">${L(`Not now`, `Nie teraz`)}</button><button type="button" class="btn w" data-a="defteam">${L('Choose battle team', 'Wybierz drużynę bitewną')}</button></div></div>`;
+      return;
+    }
+    if (panel.kind === 'pals') { // friends to challenge to a live battle (never ranked)
+      const rows = (pals || []).map(f => `<button type="button" class="foe${f.on && !f.busy ? '' : ' off'}" data-a="pal" data-id="${esc(f.id)}"><b>${esc(f.name)}</b><small>${f.busy ? L('In a battle right now', 'Właśnie walczy') : f.on ? L(`Online · team level ${Math.round(f.lv)}`, `Online · poziom drużyny ${Math.round(f.lv)}`) : L('Offline', 'Offline')}</small></button>`).join('');
+      box.innerHTML = `<div class="panel tripp"><h2>${L('Challenge a friend', 'Wyzwij znajomego')}</h2><p>${L('A live battle with a friend who is online. It never counts for the ranked season.', 'Bitwa na żywo ze znajomym, który jest online. Nie liczy się do sezonu rankingowego.')}</p>
+        <div class="foes">${!pals ? '<p class="hint">' + L('Looking for your friends…', 'Szukam znajomych…') + '</p>' : rows || '<p class="hint">' + L('None of your friends has a Pet Farm yet. Add friends from their profile cards.', 'Nikt z twoich znajomych nie ma jeszcze Farmy zwierzaków. Dodawaj znajomych z ich kart profilu.') + '</p>'}</div>
+        <div class="row end"><button type="button" class="btn w" data-a="shut">${L(`Not now`, `Nie teraz`)}</button></div></div>`;
+      return;
+    }
     if (panel.kind === 'foes') {
       const tlv = t => t.length ? Math.round(t.reduce((n, x) => n + x.lv, 0) / t.length) : 1;
       const rows = (foes || []).map(f => `<button type="button" class="foe" data-a="foe" data-id="${esc(f.id)}"><b>${esc(f.name)}</b><small>${L(`${f.npc ? 'Neighbour' : 'Player'} · ${f.pts} points · ${f.npc ? 'your level' : `level ${tlv(f.team)}`}`, `${f.npc ? 'Sąsiad' : 'Gracz'} · ${f.pts} pkt · ${f.npc ? 'twój poziom' : `poziom ${tlv(f.team)}`}`)}</small>
@@ -870,7 +903,10 @@ export function mount(app, ctx) {
     }
     if (panel.kind === 'queue') { // waiting for a live opponent
       const s = Math.max(0, Math.ceil((panel.until - Date.now()) / 1000));
-      box.innerHTML = `<div class="panel tripp"><h2>${L('Looking for a live opponent…', 'Szukam przeciwnika na żywo…')}</h2>
+      box.innerHTML = panel.ranked ? `<div class="panel tripp"><h2>${L('Looking for a ranked opponent…', 'Szukam rywala do bitwy rankingowej…')}</h2>
+        <p>${L(`Only teams within 3 levels of yours can join. Still looking for ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}.`, `Dołączyć mogą tylko drużyny w zasięgu 3 poziomów od twojej. Szukam jeszcze przez ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}.`)}</p>
+        <div class="row end"><button type="button" class="btn w" data-a="unqueue">${L('Stop looking', 'Przestań szukać')}</button></div></div>`
+      : `<div class="panel tripp"><h2>${L('Looking for a live opponent…', 'Szukam przeciwnika na żywo…')}</h2>
         <p>${L(`Anyone online with a team near your level can join. ${s ? `If nobody turns up in ${s} s, you fight a farm team near your level.` : 'Nobody yet: finding a farm team near your level…'}`, `Może dołączyć każdy online z drużyną na podobnym poziomie. ${s ? `Jeśli nikt się nie pojawi w ${s} s, zawalczysz z drużyną z farmy na twoim poziomie.` : 'Na razie nikogo: szukam drużyny z farmy na twoim poziomie…'}`)}</p>
         <div class="row end"><button type="button" class="btn w" data-a="unqueue">${L('Stop looking', 'Przestań szukać')}</button></div></div>`;
       return;
@@ -888,7 +924,8 @@ export function mount(app, ctx) {
         return `<div class="backpet">${thumb('pet:' + p.sp)}<div><b>${esc(p.name)}</b><small>${L(`+${z.xp} experience${g ? ` · <em>${g.form ? `grew up into its ${FORMS[g.form].toLowerCase()} form` : `reached level ${g.lv}`}</em>` : ''}`, `+${z.xp} doświadczenia${g ? ` · <em>${g.form ? `nowa forma: ${FORMS[g.form].toLowerCase()}` : `poziom ${g.lv}`}</em>` : ''}`)}</small></div></div>`; }).join('') : '';
       box.innerHTML = `<div class="panel tripp back"><h2>${L(`${z.won ? 'You won!' : panel.quit ? 'You left the ring' : 'You lost this one'}`, `${z.won ? 'Wygrana!' : panel.quit ? 'Walka przerwana' : 'Tym razem porażka'}`)}</h2>
         ${z.learnt ?? z.counted ? `${bonusLine(z)}<div class="mats">${z.coins ? mat('coins', '+' + z.coins) : ''}${z.rank ? `<span class="mat">${L(`+${z.rank} rank experience`, `+${z.rank} doświadczenia rangi`)}</span>` : ''}${z.pts ? `<span class="mat">${L(`+${z.pts} ladder points`, `+${z.pts} pkt rankingowych`)}</span>` : ''}</div>${rows}${z.joined && F.pets.find(p => p.id === z.joined) ? `<div class="backpet found">${thumb('pet:' + F.pets.find(p => p.id === z.joined).sp)}<div>${newTag(z.fresh, ' big')}${L(`<b>The wild ${SPECIES[F.pets.find(p => p.id === z.joined).sp].name} came home with you!</b><small>${inLodge(z.joined) || 'It has moved in on your farm.'}</small>`, `<b>Dziki zwierzak (${SPECIES[F.pets.find(p => p.id === z.joined).sp].name}) wraca z tobą do domu!</b><small>${inLodge(z.joined) || 'Zamieszkał na twojej farmie.'}</small>`)}</div></div>` : ''}${z.noroom ? '<p class="hint">' + L('It wanted to come along, but every bed is taken. Build a Pet Hut to make room.', 'Chciał pójść z wami, ale wszystkie łóżka są zajęte. Zbuduj Chatkę zwierzaków, żeby zrobić miejsce.') + '</p>' : ''}${!z.counted ? `<p class="hint">${L('No coins or points left today, but your pets still learnt from it.', 'Na dziś nie ma już monet ani punktów, ale zwierzaki i tak się czegoś nauczyły.')}</p>` : ''}` : `<p class="hint">${L(`${panel.quit ? 'Giving up earns nothing.' : 'No rewards left for today, so that one was just for fun.'}`, `${panel.quit ? 'Za poddanie się nie ma nagrody.' : 'Na dziś nie ma już nagród, więc ta walka była tylko dla zabawy.'}`)}</p>`}
-        <button type="button" class="btn big m" data-a="shut">${L(`Back to the farm`, `Wróć na farmę`)}</button></div>`;
+        ${z.ar ? `<div class="pfar" style="--c:${tierCol(z.ar.t)}"><i aria-hidden="true"></i><div><b>${tierName(z.ar.t, PL)} · ${z.ar.r}</b><small>${L(`Season rating ${z.ar.d >= 0 ? '+' : ''}${z.ar.d}`, `Ranking sezonu ${z.ar.d >= 0 ? '+' : ''}${z.ar.d}`)}${z.ar.cut < 1 ? ' · ' + L('less for meeting the same player again today', 'mniej za kolejną bitwę z tym samym graczem dziś') : ''}</small></div></div>` : ''}
+        <div class="row end">${hubWay && hubWay !== 'friend' ? `<button type="button" class="btn w" data-a="way" data-way="${hubWay}">${L('Play again', 'Zagraj jeszcze raz')}</button>` : ''}<button type="button" class="btn big m" data-a="shut">${hubWay ? L('Back to the Arena', 'Wróć do Areny') : L(`Back to the farm`, `Wróć na farmę`)}</button></div></div>`;
       return;
     }
     if (panel.kind === 'send') {
@@ -1063,9 +1100,10 @@ export function mount(app, ctx) {
     if (after) after(); else { shown = structuredClone(final); B = final; for (const s of [0, 1]) scene?.ringPet(s, act(s)); paintBattle(); }
   }
   function openTeam(mode, foe) {
-    if (mode !== 'defend' && mode !== 'live' && !countOf(F, mode === 'arena' || mode === 'queue' ? 'flag' : 'yard')) return;
-    const keep = (mode === 'defend' ? F.def : lastTeam).filter(id => F.pets.some(p => p.id === id) && freeFor(mode)(id));
-    panel = { kind: 'team', mode, foe: foe?.id, foeName: foe?.name, invite: foe?.invite, pets: keep }; card = null; sync();
+    if (!arenaOn() && mode !== 'defend' && mode !== 'live' && !countOf(F, mode === 'arena' || mode === 'queue' ? 'flag' : 'yard')) return;
+    // the Arena opens the window with the saved team of three already picked
+    const keep = (mode === 'defend' || (arenaOn() && !lastTeam.length) ? F.def : lastTeam).filter(id => F.pets.some(p => p.id === id) && freeFor(mode)(id));
+    panel = { kind: 'team', mode, foe: foe?.id, foeName: foe?.name, invite: foe?.invite, ranked: !!foe?.ranked, pets: keep }; card = null; sync();
   }
   function stepPet(d) { // the arrows on a pet's details page: the previous or next pet, wrapping round
     const p = F?.pets.find(x => x.id === panel?.id); if (!p) return;
@@ -1478,7 +1516,7 @@ export function mount(app, ctx) {
     else if (a === 'foe') { const f = foes?.find(x => x.id === b.dataset.id); if (f) openTeam('arena', f); }
     else if (a === 'quick') openTeam('arena', { id: 'auto', name: L('a matched team', 'dobrana drużyna') });
     else if (a === 'queueopen') openTeam('queue');
-    else if (a === 'unqueue') { ctx.send({ t: 'unqueue' }); panel = { kind: 'foes' }; sync(); }
+    else if (a === 'unqueue') { ctx.send({ t: 'unqueue' }); panel = afterQueue(); sync(); }
     else if (a === 'defteam') openTeam('defend');
     else if (a === 'team') {
       if (b.classList.contains('off')) return ctx.toast(L(`That pet is ${b.dataset.why}.`, `Ten zwierzak jest teraz zajęty: ${b.dataset.why}.`), true);
@@ -1486,7 +1524,9 @@ export function mount(app, ctx) {
       if (i >= 0) panel.pets.splice(i, 1); else if (panel.pets.length >= PARTY) return ctx.toast(L(`A team is ${PARTY} pets at most.`, `Drużyna to najwyżej ${PARTY} zwierzaki.`), true); else panel.pets.push(id);
       paintPanel();
     }
-    else if (a === 'fight' && panel.mode === 'queue') { lastTeam = [...panel.pets]; ctx.send({ t: 'queue', pets: lastTeam }); }
+    else if (a === 'fight' && panel.mode === 'queue') { lastTeam = [...panel.pets]; ctx.send({ t: 'queue', pets: lastTeam, ...(panel.ranked ? { ranked: true } : {}) }); }
+    else if (a === 'way') { sfx.click(); openWay(b.dataset.way); }
+    else if (a === 'pal') { const f = pals?.find(x => x.id === b.dataset.id); if (!f) return; if (!f.on || f.busy) return ctx.toast(f.busy ? L(`${esc(f.name)} is in a battle right now.`, `${esc(f.name)} właśnie walczy.`) : L(`${esc(f.name)} is offline. Live battles need both of you online.`, `${esc(f.name)} jest offline. Do bitwy na żywo oboje musicie być online.`), true); openTeam('live', f); }
     else if (a === 'fight' && panel.mode === 'live') { lastTeam = [...panel.pets]; ctx.send(panel.invite ? { t: 'duelyes', id: panel.invite, pets: lastTeam } : { t: 'duel', to: panel.foe, pets: lastTeam }); }
     else if (a === 'wildfight') { panel = null; ctx.send({ t: 'fight', mode: 'wild' }); }
     else if (a === 'fight') { lastTeam = [...panel.pets]; ctx.send({ t: 'fight', mode: panel.mode, foe: panel.foe, pets: lastTeam, ...(panel.snack && F.inv[panel.snack] > 0 ? { snack: panel.snack } : {}) }); }
@@ -1503,6 +1543,7 @@ export function mount(app, ctx) {
     else if (a === 'explore') openSend();
     else if (a === 'collect') ctx.send({ t: 'collect', id: b.dataset.id });
     else if (a === 'shut') { if (panel?.kind === 'queue') ctx.send({ t: 'unqueue' }); const inv = panel?.kind === 'invite' ? panel.id : panel?.invite; if (inv) ctx.send({ t: 'duelno', id: inv });
+      if (['team', 'pals', 'ways', 'queue', 'prize'].includes(panel?.kind) && leaveWay()) return; // opened from the hub's Arena: back there
       const keep = panel?.kind === 'pet' && where === 'home' && F?.pets.some(p => p.id === panel.id) ? panel.id : null; // closing a pet's details leaves its card open, so a rename is one step away
       panel = null; if (keep) card = { pet: keep }; sync(); }
     else if (a === 'zone') { if (b.classList.contains('off')) return ctx.toast(L(`${ZONES[b.dataset.zone].name} opens at farmhouse level ${ZONES[b.dataset.zone].house}. Tap your farmhouse to improve it.`, `${ZONES[b.dataset.zone].name} otwiera się, gdy dom ma poziom ${ZONES[b.dataset.zone].house}. Dotknij domu, żeby go ulepszyć.`), true); panel.zone = b.dataset.zone; panel.step = 'who'; sfx.click(); paintPanel(); $('pf-panel').querySelector('.tripp')?.scrollTo?.(0, 0); }
@@ -1597,6 +1638,8 @@ export function mount(app, ctx) {
     if (m.err) { sfx.bad(); ctx.toast(esc(srvText(m.err)), true); }
     if (m.need) { F = null; B = null; mode = m.need; edit = false; sync(); return; }
     if (m.foes) foes = m.foes;
+    if (m.pals) { pals = m.pals; if (panel?.kind === 'pals') sync(); return; }
+    if (m.prize?.ar) ctx.arenaGot?.(m.prize.ar);
     if (m.ranks) { ranks = m.ranks; if (panel?.kind === 'ranks') sync(); }
     if (m.world) world = m.world;
     if (m.visit) { V = { ...m.visit, trip: null }; if (where !== 'visit') { where = 'visit'; card = null; panel = null; } if (counter) { panel = { kind: 'trade', ...counter }; counter = null; } }
@@ -1654,11 +1697,11 @@ export function mount(app, ctx) {
         : L(`${esc(p.name)} loved it.${m.grew ? (m.grew.form ? ` It grew up into its ${FORMS[m.grew.form].toLowerCase()} form!` : ` It reached level ${m.grew.lv}!`) : ''}`, `${esc(p.name)}: pycha!${m.grew ? (m.grew.form ? ` Nowa forma: ${FORMS[m.grew.form].toLowerCase()}!` : ` Poziom ${m.grew.lv}!`) : ''}`)); }
     else if (m.did === 'upgrade') { sfx.win(); scene?.pop(m.id); const it = F.items.find(x => x.id === m.id); ctx.toast(L(`${ITEMS[it.type].name} is now level ${lvOf(it)}.`, `${ITEMS[it.type].name}: teraz poziom ${lvOf(it)}.`)); }
     else if (m.did === 'train') { sfx.set(); panel = null; ctx.toast(F.train.ids.length ? L('Training plan saved.', 'Plan treningu zapisany.') : L('Nobody is training now.', 'Teraz nikt nie trenuje.')); }
-    else if (m.did === 'defend') { panel = null; ctx.toast(L('Defence team saved.', 'Drużyna obrony zapisana.')); }
+    else if (m.did === 'defend') { panel = null; ctx.toast(arenaOn() ? L('Battle team saved.', 'Drużyna bitewna zapisana.') : L('Defence team saved.', 'Drużyna obrony zapisana.')); if (hubWay === 'team') { leaveWay(); return; } }
     else if (m.did === 'charm') { sfx.set(); ctx.toast(L(`You made a ${CHARMS[m.kind].name}.`, `Gotowe: ${CHARMS[m.kind].name}.`)); }
     else if (m.did === 'houseup') { sfx.win(); ctx.toast(L(`The farmhouse is now level ${F.house}. Pets can grow up to level ${HOUSE_LV[F.house]}.`, `Dom ma teraz poziom ${F.house}. Zwierzaki mogą rosnąć do poziomu ${HOUSE_LV[F.house]}.`) + (m.grew?.length ? L(` ${m.grew.length} of them levelled up straight away!`, ` Od razu awansowały: ${m.grew.length}.`) : '')); }
-    else if (m.did === 'queue') { sfx.turn(); panel = { kind: 'queue', until: Date.now() + (m.wait || 30_000) }; card = null; }
-    else if (m.did === 'unqueue') { if (panel?.kind === 'queue') panel = { kind: 'foes' }; }
+    else if (m.did === 'queue') { sfx.turn(); panel = { kind: 'queue', until: Date.now() + (m.wait || 30_000), ranked: !!m.ranked }; card = null; }
+    else if (m.did === 'unqueue') { if (panel?.kind === 'queue') panel = afterQueue(); }
     else if (m.did === 'petname') ctx.toast(L('Renamed.', 'Imię zmienione.'));
     else if (m.did === 'jclaim') { sfx.win(); myBurst(); card = null; panel = { kind: 'journal', got: m.ch }; if (Object.keys(m.spilt || {}).length) ctx.toast(L('The barn is full, so some of the materials did not fit.', 'Stodoła jest pełna, więc część materiałów się nie zmieściła.'), true); }
     else if (m.did === 'group' && panel?.kind === 'send') { if (m.op !== 'del') { panel.grp = m.id; panel.grpNew = false; } ctx.toast(m.op === 'new' ? L('Group saved.', 'Grupa zapisana.') : m.op === 'save' ? L('Group updated.', 'Grupa zaktualizowana.') : L('Group deleted.', 'Grupa usunięta.')); }
@@ -1696,7 +1739,7 @@ export function mount(app, ctx) {
     me() { const u = ctx.me()?.user || null; if (u !== user) { user = u; mode = 'load'; F = null; edit = false; sync(); ctx.send({ t: 'open' }); } else { const k = lookKey(); if (k !== look) { look = k; mapShown = null; sync(); } } }, // same player in a new look: redraw the avatar
     reopen() { ctx.send({ t: 'open' }); },
     // the hub's Pet Battles tile: straight to the Arena once the farm is in
-    arena() { wantArena = true; if (F && !B) openArena(); },
+    arena(way = null) { hubWay = way; wantArena = true; if (F && !B) openArena(); },
     // walk straight to a friend's farm (from the site's friends list)
     visit(id) { if (B) return ctx.toast(L('Finish the battle first.', 'Najpierw dokończ bitwę.'), true); edit = false; scene?.ghostCancel(); ctx.send({ t: 'visit', id }); },
     destroy() { if (where === 'visit') ctx.send({ t: 'leave' }); if (panel?.kind === 'queue') ctx.send({ t: 'unqueue' }); destroyed = true; document.body.classList.remove('in-game'); removeEventListener('keydown', onKey); clearInterval(timer); clearInterval(nestTimer); clearInterval(gardenTimer); clearTimeout(ovenTimer); clearInterval(skyTimer); clearInterval(liveTimer); clearTimeout(quiet); clearTimeout(thumbT); scene?.dispose(); },

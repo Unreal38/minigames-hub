@@ -76,6 +76,7 @@ import * as notice from './notice.js';
 import * as plaza from './plaza.js';
 import * as modr from './mod.js';
 import * as hidden from './hidden.js';
+import * as arena from './arena.js';
 import * as tour from './tour.js';
 import { cosHas, COS } from '../public/cosmetics.js';
 import { dayOf } from './day.js';
@@ -95,11 +96,15 @@ const GAME_IDS = new Set(Object.keys(GAMES)); // the Game wheel keeps only these
 const isGame = id => typeof id === 'string' && Object.hasOwn(GAMES, id); // never 'constructor' and friends
 // Hidden games (server/hidden.js): the table games and the Today puzzles can be hidden by a host for testing.
 const SOLO_HIDE = ['mp', 'word', 'hay', 'pop', 'mj'];
-hidden.setIds([...GAME_IDS, ...SOLO_HIDE]);
+// 'arena' is not a game: it is the Arena (public/arena.js), the hub's competitive band with ranked seasons for Beacon Brawl
+// and Pet Battles. While it is hidden, only the hosts and its testers get it; everyone else keeps the site as it was.
+const ARENA = 'arena';
+hidden.setIds([...GAME_IDS, ...SOLO_HIDE, ARENA], [ARENA]);
 setShownGame(id => !hidden.isHidden(id)); trail.setMiniFilter(id => !hidden.isHidden(id));
-store.setMeExtra(p => hidden.access(p)); // me.hide: hidden games this player must not see; me.test: hidden ones they may
+store.setMeExtra(p => ({ ...hidden.access(p), ...(hidden.canSee(p, ARENA) ? { ar: arena.mine(p) } : {}) })); // me.hide: hidden games this player must not see; me.test: hidden ones they may
 const sees = (c, id) => hidden.canSee(store.profileOf(c.token), id);
-const tableGame = r => r.party?.game || r.game; // a party table is listed under its party game
+farm.setArenaGate(p => hidden.canSee(p, ARENA));
+const tableGame = r => r.ranked ? ARENA : r.party?.game || r.game; // a party table is listed under its party game
 const HIDDEN_MSG = 'That game is not open yet.';
 const AWAY_MS = 30_000;       // a dropped player is botted after this
 const LOBBY_DROP_MS = 15_000; // a dropped player leaves a waiting lobby after this
@@ -247,7 +252,7 @@ const newCode = () => { let c; do { c = Array.from({ length: 4 }, () => CODE_CHA
 function roomInfo(r) {
   return {
     code: r.code, game: r.game, gameName: GAMES[r.game].meta.name, joinAt: GAMES[r.game].meta.joinAt || 'game', host: r.host, priv: r.priv,
-    state: r.G ? r.G.ph : 'lobby', opts: r.opts, max: GAMES[r.game].meta.maxPlayers, ...seatInfo(r),
+    state: r.G ? r.G.ph : 'lobby', opts: r.opts, ...(r.ranked ? { ranked: true } : {}), max: GAMES[r.game].meta.maxPlayers, ...seatInfo(r),
     players: r.players.map(t => { const c = clients.get(t); return { id: c.id, name: c.name, color: c.color, av: c.av, online: !!c.sock, watch: r.spect.has(c.id), fl: store.flair(store.profileOf(t)), pt: store.tagOf(store.profileOf(t)), pet: palOf(store.profileOf(t)), ...store.badge(store.profileOf(t)) }; }),
     party: r.party ? { game: r.party.game, back: r.party.backAt ? Math.max(0, r.party.backAt - Date.now()) : null } : null,
     hold: r.hold ? { id: r.hold.id, open: !!r.hold.goAt } : null,
@@ -327,6 +332,12 @@ function scoreGame(r) {
     r.paid[i] = gain.coins;
     send(c, { t: 'me', me: store.me(p), gain: solo ? { ...gain, solo: true } : gain });
   });
+  // A ranked Arena match moves the season rating of everyone on its rosters, the ones who left too.
+  if (r.ranked && r.rk && r.game === 'beacon') {
+    const wi = res.findIndex(x => x.win), win = wi >= 0 ? (G.tm?.[wi] === 'b' ? 0 : 1) : -1, moved = win < 0 ? new Map() : arena.rate('b', r.rk.b, r.rk.r, win);
+    r.rk = null;
+    for (const [pid, ar] of moved) for (const c of clientsOf(pid)) send(c, { t: 'me', me: store.me(store.profileOf(c.token)), arena: ar });
+  }
   for (const pid of store.notePodium()) for (const c of clientsOf(pid)) send(c, { t: 'me', me: store.me(store.profileOf(c.token)) }); // a new best place in the overall ranking can unlock a card background
   // The winner's win effect plays on every screen at the table (the first human winner with one on).
   const wi = G.seats.findIndex((seat, i) => seat.human && seat.id && res[i].win), wc = wi >= 0 && r.players.map(t => clients.get(t)).find(x => x?.id === G.seats[wi].id);
@@ -338,7 +349,7 @@ function scoreGame(r) {
 const publicRooms = (see = null) => [...rooms.values()].filter(r => !r.priv && (!hidden.isHidden(tableGame(r)) || see?.includes(tableGame(r)))).map(r => {
   const i = roomInfo(r), h = i.players.find(p => p.id === i.host);
   return { code: i.code, game: r.party?.game || i.game, gameName: r.party ? GAMES[r.party.game].meta.name : i.gameName, state: i.state, n: i.players.filter(p => !p.watch).length, max: i.max, size: i.size, w: i.players.filter(p => p.watch).length,
-    host: h?.name || '?', hostColor: h?.color, hostAv: h?.av };
+    host: h?.name || '?', hostColor: h?.color, hostAv: h?.av, ...(r.ranked ? { ranked: true } : {}) };
 });
 
 function send(c, msg) { c?.sock?.send(msg); }
@@ -480,6 +491,9 @@ function hideMsg(c, m) {
     if (!allow('hide:' + c.token, 60, 60_000)) return send(c, { t: 'err', msg: 'Slow down a little.' });
     const r = hidden.change(p, m);
     if (r.err) return send(c, { t: 'hidden', err: r.err });
+    if (m.op === 'show' && m.game === ARENA) arena.wipe(); // the testers' ratings go, so the first real season starts clean
+    // who gets the Arena changed: their page needs the season and ratings (or loses them) along with the list
+    if (m.game === ARENA) for (const o of clients.values()) { const q = o.sock && store.profileOf(o.token); if (q) send(o, { t: 'me', me: store.me(q) }); }
     tellHidden();
   }
   send(c, { t: 'hidden', games: hidden.list(), ...(m.op === 'add' ? { added: true } : {}) });
@@ -613,6 +627,7 @@ function joinRoom(c, r) {
   if (c.room === r.code) { sendRoom(r); sendState(r); return; }
   // a hidden game's table: only for the people who may see the game (a code, an old invite, coming back after Leave)
   if (!sees(c, tableGame(r)) || !sees(c, r.game)) return send(c, { t: 'err', msg: 'No table with that code. Check the letters?' });
+  if (r.ranked && !store.profileOf(c.token)?.user) return send(c, { t: 'err', msg: 'Ranked matches need an account.' });
   if (c.room) leaveRoom(c);
   if (plaza.leave(c)) broadcastStats();
   const mod = GAMES[r.game];
@@ -771,6 +786,13 @@ function startGame(r) {
     if (acct.has(k)) { twice.push(c); return false; }
     acct.add(k); return true;
   }).slice(0, max);
+  let rk = null;
+  if (r.ranked) { // six different accounts, or nothing starts; teams are made fair by rating
+    const ps = humans.map(c => store.profileOf(c.token));
+    if (humans.length !== 6 || ps.some(p => !p?.user)) { const h = [...clients.values()].find(c => c.id === r.host); return send(h, { t: 'err', msg: 'A ranked match needs 6 signed-in players in the seats. No bots, no guests.' }); }
+    const [A, B] = arena.balance('b', ps.map(p => p.pid));
+    rk = { b: A, r: B, teams: ps.map(p => A.includes(p.pid) ? 'b' : 'r') };
+  }
   const inGame = new Set(humans.map(c => c.id));
   for (const t of r.players) {
     if (inGame.has(id(t))) { r.spect.delete(id(t)); r.sit.delete(id(t)); } else r.spect.add(id(t));
@@ -784,7 +806,8 @@ function startGame(r) {
   }
   const cols = distinctCols(humans.map(c => c.color)); // two people in pink: the later one plays in another colour this match
   const emOf = c => { const p = store.profileOf(c.token); return COS.em.items.map((_, i) => i).filter(i => i && cosHas(p, 'em', i)); }; // the Plaza emotes each one has (Sky Runway poses)
-  r.G = GAMES[r.game].create(humans.map((c, i) => ({ id: c.id, name: c.name, color: cols[i], av: c.av, ...(GAMES[r.game].meta.emotes ? { em: emOf(c) } : {}), ...(GAMES[r.game].meta.pets ? { pets: palsOf(store.profileOf(c.token)) } : {}), ...(GAMES[r.game].meta.farmPets ? { farm: farmPetsOf(store.profileOf(c.token)) } : {}) })), r.opts, prev);
+  r.G = GAMES[r.game].create(humans.map((c, i) => ({ id: c.id, name: c.name, color: cols[i], av: c.av, ...(GAMES[r.game].meta.emotes ? { em: emOf(c) } : {}), ...(GAMES[r.game].meta.pets ? { pets: palsOf(store.profileOf(c.token)) } : {}), ...(GAMES[r.game].meta.farmPets ? { farm: farmPetsOf(store.profileOf(c.token)) } : {}) })), rk ? { ...r.opts, seats: 6, teams: rk.teams, ranked: true } : r.opts, prev);
+  r.rk = rk; // a ranked match's two rosters (profile ids): whoever leaves early still takes the loss
   matchColors(r.G); // bots, too, keep clear of the people's colours
   r.G.bornAt = Date.now(); // when the match began: a short match against bots pays its share (botpay.js)
   holdStart(r, HOLD_MIN_MS);
@@ -899,7 +922,7 @@ function handle(c, m) {
     case 'player': { // another player's profile card, by their public tag
       if (!allow('prof:' + c.id, 30, 60_000)) return;
       const o = store.byTag(m.pt); if (!o) return send(c, { t: 'err', msg: 'That player is not around any more.' });
-      return send(c, { t: 'player', p: { ...store.publicProfile(o), pets: palsOf(o), online: clientsOf(o.pid).length > 0, me: o === store.profileOf(c.token), rel: store.relation(store.profileOf(c.token), o), ...(store.isAdmin(store.profileOf(c.token)) && o !== store.profileOf(c.token) ? { mod: !store.isAdmin(o) } : {}) } });
+      return send(c, { t: 'player', p: { ...store.publicProfile(o), ...(sees(c, ARENA) && arena.pub(o) ? { ar: arena.pub(o) } : {}), pets: palsOf(o), online: clientsOf(o.pid).length > 0, me: o === store.profileOf(c.token), rel: store.relation(store.profileOf(c.token), o), ...(store.isAdmin(store.profileOf(c.token)) && o !== store.profileOf(c.token) ? { mod: !store.isAdmin(o) } : {}) } });
     }
     case 'sky': { // constellations: light a point with a free star, or pick the finished one to show in the level chip
       const p = store.profileOf(c.token), r = store.setSky(p, { light: m.light, shown: m.shown });
@@ -961,6 +984,7 @@ function handle(c, m) {
     case 'rankings': { // the hub's global leaderboards, one per minigame
       const g = String(m.game ?? ''), pid = store.profileOf(c.token)?.pid;
       if (g === 'farm') return send(c, { t: 'rankings', ...farm.ladder(pid) });
+      if (g === 'ar-b' || g === 'ar-p') return sees(c, ARENA) ? send(c, { t: 'rankings', ...arena.board(g.slice(3), pid) }) : undefined;
       if (g !== 'overall' && g !== 'hay' && g !== 'pop' && g !== 'mj' && g !== 'tour' && !isGame(g)) return;
       if (!sees(c, g)) return;
       return send(c, { t: 'rankings', ...store.leaderboard(g, pid) });
@@ -972,6 +996,11 @@ function handle(c, m) {
       if (notice.holding()) return send(c, { t: 'err', msg: HOLD_MSG });
       const r = { code: newCode(), game: m.game, host: c.id, priv: !!m.priv, players: [], spect: new Set(), sit: new Set(), G: null, chat: [], created: Date.now(),
         opts: cleanTableOpts(m.game, m.opts || {}) };
+      if (m.ranked) { // a ranked Arena table: Beacon Brawl 3v3, signed-in people only, no bots (startGame checks the seats)
+        if (m.game !== 'beacon' || !sees(c, ARENA)) return;
+        if (!store.profileOf(c.token)?.user) return send(c, { t: 'err', msg: 'Ranked matches need an account.' });
+        r.ranked = true; r.priv = false; r.opts = cleanTableOpts(m.game, { ...r.opts, seats: 6 });
+      }
       rooms.set(r.code, r); if (!r.priv && !hidden.isHidden(r.game)) plaza.sign(c, r.code); // opened from the plaza: a signpost stays behind for the others
       joinRoom(c, r);
       if (m.solo && !(GAMES[m.game].meta.minHumans > 1)) startGame(r);
@@ -986,7 +1015,7 @@ function handle(c, m) {
     }
     case 'leave': if (c.room) leaveRoom(c); send(c, { t: 'room', room: null }); c.sock?.send(roomsFor(c)); return;
     case 'opts': {
-      const r = rooms.get(c.room); if (!r || r.host !== c.id || r.G?.ph === 'play' || r.party || r.tour) return;
+      const r = rooms.get(c.room); if (!r || r.host !== c.id || r.G?.ph === 'play' || r.party || r.tour || r.ranked) return;
       const mod = GAMES[r.game];
       if (m.opts && typeof m.opts === 'object') {
         const k = seatKey(mod.meta), want = m.opts[k];
