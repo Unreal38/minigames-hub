@@ -12,6 +12,7 @@ import { nameHtml, frameCls, pbRowCls, pbRows, rowBg } from '../../cosmetics.js'
 import { tagPlacer, tagFace, tagCls, tagBg } from '../../nametag.js';
 import { petImg, petPics } from '../../petpic.js';
 import { morph } from '../../morph.js';
+import { icon, rIcon } from './icons.js';
 import {
   Q, MATCH, HEROES, HERO_KEYS, ROLES, RN, STARTER, AB, CDS, MOVES, abOf, ITEMS, ITEM_KEYS, BAG, SEEDS_MAX, BELL, ELS, BEATS, EL_COL, TEAM_COL, HOME_R,
   stat, costFor, bagAfter, mapOf, findPath, stepTo, blocked, los, moveEnd, DASH_SPD, laneAt, inIsle,
@@ -342,7 +343,7 @@ export function mount(app, ctx) {
   };
   function renderFx() {
     const list = [...Object.entries(my.buffs || {}), ...Object.entries(my.fx || {})].filter(([k, v]) => FX[k] && v > 0);
-    setHtml($('bc-fx'), list.map(([k, v]) => { const f = FX[k]; return `<button type="button" class="bc-fx ${f.good ? 'good' : 'bad'}" data-a="fxi" data-k="${k}" aria-label="${esc(ln(f.n))}"><span>${f.ic}</span><em>${v}</em><span class="bc-tip"><b>${esc(ln(f.n))}</b><small>${esc(ln(f.d))}</small></span></button>`; }).join(''));
+    setHtml($('bc-fx'), list.map(([k, v]) => { const f = FX[k]; return `<button type="button" class="bc-fx ${f.good ? 'good' : 'bad'}" data-a="fxi" data-k="${k}" aria-label="${esc(ln(f.n))}">${icon('fx_' + k)}<em>${v}</em><span class="bc-tip"><b>${esc(ln(f.n))}</b><small>${esc(ln(f.d))}</small></span></button>`; }).join(''));
   }
   function renderDock() {
     const dock = $('bc-dock'), show = inPlay() && playing() && !!my;
@@ -360,10 +361,10 @@ export function mount(app, ctx) {
   function renderAbs() {
     const hero = myHero(); if (!hero || !my) return;
     const ab = ['q', 'e', 'r'].map(k => `<button type="button" class="bc-ab${armed === k ? ' armed' : ''}" data-k="${k}" style="--el:${EL_COL[HEROES[hero].el]}" aria-label="${esc(pName(hero, k))}: ${esc(powerText(hero, k))}">
-        <span class="bc-abi">${abIcon(abOf(hero, k))}</span><b>${esc(pName(hero, k))}</b>${touch ? '' : `<kbd>${k.toUpperCase()}</kbd>`}<i class="bc-cd"></i><em class="bc-cdn"></em>
+        <span class="bc-abi">${k === 'r' ? icon(rIcon(HEROES[hero].el)) : icon(abOf(hero, k))}</span><b>${esc(pName(hero, k))}</b>${touch ? '' : `<kbd>${k.toUpperCase()}</kbd>`}<i class="bc-cd"></i><em class="bc-cdn"></em>
         <span class="bc-tip"><b>${esc(pName(hero, k))}</b>${esc(powerText(hero, k))}<small>${L(`Ready again after ${CDS[k]} s`, `Gotowe znów po ${CDS[k]} s`)}</small></span></button>`).join('');
-    const bellB = my.items.includes('basket') ? `<button type="button" class="bc-ab bc-sm" data-k="d" aria-label="${L('Snack Bell', 'Dzwonek')}"><span class="bc-abi">🔔</span>${touch ? '' : '<kbd>D</kbd>'}<i class="bc-cd"></i><em class="bc-cdn"></em><span class="bc-tip"><b>${L('Snack Bell', 'Dzwonek')}</b>${L(`${BELL.dmg} damage to a wild or parade pet within ${BELL.r} m.`, `${BELL.dmg} obrażeń dzikiemu lub paradnemu zwierzakowi w promieniu ${BELL.r} m.`)}</span></button>` : '';
-    const seedB = my.seeds > 0 ? `<button type="button" class="bc-ab bc-sm" data-k="f" aria-label="${L('Plant a Lantern Seed', 'Posadź nasiono latarenki')}"><span class="bc-abi">🏮</span><em class="bc-n">${my.seeds}</em>${touch ? '' : '<kbd>F</kbd>'}<span class="bc-tip"><b>${L('Lantern Seed', 'Nasiono latarenki')}</b>${L('Plants where you point: lights 9 m of fog for 90 s.', 'Sadzi tam, gdzie wskazujesz: rozjaśnia 9 m mgły na 90 s.')}</span></button>` : '';
+    const bellB = my.items.includes('basket') ? `<button type="button" class="bc-ab bc-sm" data-k="d" aria-label="${L('Snack Bell', 'Dzwonek')}"><span class="bc-abi">${icon('bell')}</span>${touch ? '' : '<kbd>D</kbd>'}<i class="bc-cd"></i><em class="bc-cdn"></em><span class="bc-tip"><b>${L('Snack Bell', 'Dzwonek')}</b>${L(`${BELL.dmg} damage to a wild or parade pet within ${BELL.r} m.`, `${BELL.dmg} obrażeń dzikiemu lub paradnemu zwierzakowi w promieniu ${BELL.r} m.`)}</span></button>` : '';
+    const seedB = my.seeds > 0 ? `<button type="button" class="bc-ab bc-sm" data-k="f" aria-label="${L('Plant a Lantern Seed', 'Posadź nasiono latarenki')}"><span class="bc-abi">${icon('seed')}</span><em class="bc-n">${my.seeds}</em>${touch ? '' : '<kbd>F</kbd>'}<span class="bc-tip"><b>${L('Lantern Seed', 'Nasiono latarenki')}</b>${L('Plants where you point: lights 9 m of fog for 90 s.', 'Sadzi tam, gdzie wskazujesz: rozjaśnia 9 m mgły na 90 s.')}</span></button>` : '';
     setHtml($('bc-abs'), ab + bellB + seedB);
   }
   function abIcon(kind) {
@@ -385,7 +386,7 @@ export function mount(app, ctx) {
   function renderItems() {
     const it = my.items; let h = '';
     for (let i = 0; i < BAG; i++) { const k = it[i], I2 = ITEMS[k];
-      h += k ? `<button type="button" class="bc-it" data-a="item" data-i="${i}" aria-label="${esc(ln(I2.n))}"><span>${I2.ic}</span>${k === 'charm' && my.charm ? `<i style="background:${EL_COL[my.charm]}"></i>` : ''}<span class="bc-tip"><b>${esc(ln(I2.n))}</b>${statLine(I2)}${I2.tr ? `<small>${esc(ln(I2.tr))}</small>` : I2.d ? `<small>${esc(ln(I2.d))}</small>` : ''}<small class="bc-sell">${L(`At home: click to sell for ${Math.round(I2.cost * .7)}`, `W domu: kliknij, by sprzedać za ${Math.round(I2.cost * .7)}`)}</small></span></button>` : '<span class="bc-it bc-empty"></span>'; }
+      h += k ? `<button type="button" class="bc-it" data-a="item" data-i="${i}" aria-label="${esc(ln(I2.n))}"><span>${icon(k)}</span>${k === 'charm' && my.charm ? `<i style="background:${EL_COL[my.charm]}"></i>` : ''}<span class="bc-tip"><b>${esc(ln(I2.n))}</b>${statLine(I2)}${I2.tr ? `<small>${esc(ln(I2.tr))}</small>` : I2.d ? `<small>${esc(ln(I2.d))}</small>` : ''}<small class="bc-sell">${L(`At home: click to sell for ${Math.round(I2.cost * .7)}`, `W domu: kliknij, by sprzedać za ${Math.round(I2.cost * .7)}`)}</small></span></button>` : '<span class="bc-it bc-empty"></span>'; }
     setHtml($('bc-items'), h);
   }
   const statLine = I2 => Object.entries(I2.st).filter(([s]) => STN[s]).map(([s, v]) => `<span class="bc-st">+${PCT.has(s) ? Math.round(v * 100) + '%' : v} ${esc(ln(STN[s]))}</span>`).join(' ');
@@ -464,21 +465,45 @@ export function mount(app, ctx) {
     return null;
   }
   function openShop(on = $('bc-shop').hidden) { const el = $('bc-shop'); el.hidden = !on; if (on) { renderShop(); guideMark('shop'); sfx.click(); } }
+  // The shop: tabs on top (For you, Basics, Big items by role, Woods), a grid of icon tiles with prices, and a card
+  // on the right for the tile you picked: what it gives, its trick, what it is built from (owned parts are cheaper)
+  // and what it builds into. One click picks, the Buy button (or a second click) buys.
+  let shopTab = 'you', shopSel = '';
+  const intoOf = k => ITEM_KEYS.filter(x => ITEMS[x].from?.includes(k));
+  function shopList(tab, role) {
+    const by = t => ITEM_KEYS.filter(k => ITEMS[k].t === t);
+    if (tab === 'basic') return [[null, by('basic')]];
+    if (tab === 'big') return ROLES.map(r => [r, by('big').filter(k => ITEMS[k].a === r)]).concat([['Any', by('big').filter(k => !ITEMS[k].a || !ROLES.includes(ITEMS[k].a))]]).filter(([, l]) => l.length);
+    if (tab === 'woods') return [[null, [...by('jungle'), ...by('seed')]]];
+    const start = STARTER[role] || [], mine = by('big').filter(k => ITEMS[k].a === role && !start.includes(k));
+    return [[L('Your starter path', 'Twoja ścieżka na start'), start], [L(`More for a ${ln(ROLE_N[role] || ROLE_N.Any)}`, `Więcej dla roli: ${ln(ROLE_N[role] || ROLE_N.Any)}`), mine]].filter(([, l]) => l.length);
+  }
   function renderShop() {
     if (!my) return; const el = $('bc-shop'), home = !!(my.home || my.down > 0), sug = suggested(), hero = myHero(), role = hero ? HEROES[hero].role : '';
-    const card = k => { const I2 = ITEMS[k], c = costFor(my.items, k), bag = bagAfter(my.items, k), can = home && my.ac >= c && (I2.t === 'seed' ? my.seeds < SEEDS_MAX : !!bag), owned = my.items.includes(k) && I2.t !== 'basic';
-      const from = I2.from ? `<small class="bc-from">${L('Built from', 'Z')} ${I2.from.map(f => `<span class="${my.items.includes(f) ? 'have' : ''}">${ITEMS[f].ic} ${esc(ln(ITEMS[f].n))}</span>`).join(' + ')}</small>` : '';
-      return `<button type="button" class="bc-card${can ? '' : ' off'}${k === sug ? ' sug' : ''}${owned ? ' own' : ''}${I2.a === role ? ' mine' : ''}" data-a="buy" data-k="${k}"${can ? '' : ' aria-disabled="true"'}>
-        ${k === sug ? `<em class="bc-sugb">${I.star}${L('Next', 'Dalej')}</em>` : ''}<span class="bc-ci">${I2.ic}</span><b>${esc(ln(I2.n))}</b><span class="bc-cost">${I.acorn}${c}</span>
-        <span class="bc-stats">${statLine(I2)}</span>${I2.tr ? `<small class="bc-trick">${esc(ln(I2.tr))}</small>` : I2.d ? `<small class="bc-trick">${esc(ln(I2.d))}</small>` : ''}${from}</button>`; };
-    const basics = ITEM_KEYS.filter(k => ITEMS[k].t === 'basic'), bigs = ITEM_KEYS.filter(k => ITEMS[k].t === 'big').sort((a, b) => (ITEMS[b].a === role) - (ITEMS[a].a === role)), other = ITEM_KEYS.filter(k => ITEMS[k].t === 'jungle' || ITEMS[k].t === 'seed');
-    setHtml(el, `<div class="bc-shead"><b>${L('Acorn stall', 'Kram z żołędziami')}</b><span class="bc-sac">${I.acorn}${my.ac}</span><span class="bc-shome">${home ? L('You are home: buy away!', 'Jesteś w domu: kupuj!') : L('Walk home to buy (the round pad by your Beacon).', 'Wróć do domu, żeby kupić (okrągły plac przy twojej Latarni).')}</span>
+    if (!shopSel || !ITEMS[shopSel]) shopSel = sug || (STARTER[role] || [])[0] || 'snack';
+    const state = k => { const I2 = ITEMS[k], c = costFor(my.items, k), bag = bagAfter(my.items, k), owned = my.items.includes(k) && I2.t !== 'basic';
+      const why = owned ? L('You have it', 'Masz to') : !home ? L('Walk home to buy', 'Wróć do domu, żeby kupić') : my.ac < c ? L(`${c - my.ac} more acorns`, `Brakuje ${c - my.ac} żołędzi`) : (I2.t === 'seed' ? my.seeds >= SEEDS_MAX : !bag) ? (I2.t === 'seed' ? L('Seed pouch full', 'Pełny woreczek nasion') : L('Bag full: sell something', 'Pełna torba: coś sprzedaj')) : '';
+      return { c, owned, can: !why, why, rich: my.ac >= c }; };
+    const tile = k => { const I2 = ITEMS[k], st = state(k);
+      return `<button type="button" class="bc-tile${k === shopSel ? ' sel' : ''}${st.owned ? ' own' : ''}${st.rich ? '' : ' poor'}${k === sug ? ' sug' : ''}" data-a="ssel" data-k="${k}" aria-label="${esc(ln(I2.n))}" title="${esc(ln(I2.n))}">
+        ${k === sug ? `<em class="bc-sugb">${I.star}</em>` : ''}${st.owned ? '<em class="bc-ownb">✓</em>' : ''}${icon(k)}<span class="bc-tc">${I.acorn}${st.c}</span></button>`; };
+    const tabs = [['you', L('For you', 'Dla ciebie')], ['basic', L('Basics', 'Podstawy')], ['big', L('Big items', 'Duże przedmioty')], ['woods', L('Woods & vision', 'Las i widoczność')]];
+    const groups = `<div class="bc-grps">${shopList(shopTab, role).map(([h, list]) => `<div class="bc-grp">${h ? `<h4>${esc(h === 'Any' ? L('For everyone', 'Dla każdego') : ROLE_N[h] ? ln(ROLE_N[h]) : h)}</h4>` : ''}<div class="bc-tiles">${list.map(tile).join('')}</div></div>`).join('')}</div>`;
+    const S2 = ITEMS[shopSel], st = state(shopSel), into = intoOf(shopSel);
+    const part = k => `<button type="button" class="bc-part${my.items.includes(k) ? ' have' : ''}" data-a="ssel" data-k="${k}">${icon(k)}<span>${esc(ln(ITEMS[k].n))}</span>${my.items.includes(k) ? '<i>✓</i>' : `<small>${I.acorn}${ITEMS[k].cost}</small>`}</button>`;
+    const det = `<div class="bc-sdet"><div class="bc-dhead">${icon(shopSel, 'bc-svg bc-dbig')}<div><b>${esc(ln(S2.n))}</b><small>${S2.t === 'big' ? (S2.a && ROLE_N[S2.a] ? L(`Big item · best for a ${ln(ROLE_N[S2.a])}`, `Duży przedmiot · najlepszy dla roli: ${ln(ROLE_N[S2.a])}`) : L('Big item', 'Duży przedmiot')) : S2.t === 'basic' ? L('Basic item', 'Podstawowy przedmiot') : L('Woods and vision', 'Las i widoczność')}</small></div></div>
+      ${Object.keys(S2.st).length ? `<div class="bc-dstats">${statLine(S2)}</div>` : ''}
+      ${S2.tr || S2.d ? `<p class="bc-dtrick">${S2.tr ? `<b>${L('Trick', 'Sztuczka')}:</b> ` : ''}${esc(ln(S2.tr || S2.d))}</p>` : ''}
+      ${S2.from ? `<div class="bc-dtree"><small>${L('Built from (parts you own lower the price)', 'Składa się z (posiadane części obniżają cenę)')}</small><div>${S2.from.map(part).join('<span class="bc-plus">+</span>')}</div></div>` : ''}
+      ${into.length ? `<div class="bc-dtree"><small>${L('Builds into', 'Wchodzi w skład')}</small><div class="bc-into">${into.map(k => `<button type="button" class="bc-tile mini${k === sug ? ' sug' : ''}" data-a="ssel" data-k="${k}" title="${esc(ln(ITEMS[k].n))}" aria-label="${esc(ln(ITEMS[k].n))}">${icon(k)}</button>`).join('')}</div></div>` : ''}
+      <button type="button" class="btn bc-buy${st.can ? '' : ' off'}" data-a="buy" data-k="${shopSel}"${st.can ? '' : ' aria-disabled="true"'}>${st.can ? `${L('Buy', 'Kup')} · ${I.acorn}${st.c}` : esc(st.why)}</button>
+      ${st.c < S2.cost && !st.owned ? `<small class="bc-save">${L(`Saves ${S2.cost - st.c} with the parts you own`, `Taniej o ${S2.cost - st.c} dzięki posiadanym częściom`)}</small>` : ''}</div>`;
+    setHtml(el, `<div class="bc-shead"><b>${L('Acorn stall', 'Kram z żołędziami')}</b><span class="bc-sac">${I.acorn}${my.ac}</span><span class="bc-shome${home ? ' ok' : ''}">${home ? L('You are home: buy away!', 'Jesteś w domu: kupuj!') : L('Walk home to buy (the round pad by your Beacon).', 'Wróć do domu, żeby kupić (okrągły plac przy twojej Latarni).')}</span>
       <button type="button" class="round bc-x" data-a="shop" aria-label="${L('Close shop', 'Zamknij sklep')}">×</button></div>
-      <div class="bc-sbody"><h4>${L('Basics', 'Podstawy')}</h4><div class="bc-grid">${basics.map(card).join('')}</div>
-      <h4>${L('Big items', 'Duże przedmioty')} <small>${L('each has one trick; the same trick never stacks', 'każdy ma jedną sztuczkę; ta sama sztuczka się nie sumuje')}</small></h4><div class="bc-grid">${bigs.map(card).join('')}</div>
-      <h4>${L('Woods and vision', 'Las i widoczność')}</h4><div class="bc-grid">${other.map(card).join('')}</div>
-      <p class="bc-glos">${L('<b>Bite</b> basic hits · <b>Glow</b> powers · <b>Shell</b> less damage taken · <b>Zip</b> walking · <b>Pep</b> attack speed · <b>Haste</b> shorter cooldowns · <b>Sap</b> heal from your hits. Bag: 5 items. Sell an item from your bag for 70%.',
-        '<b>Gryz</b> zwykłe ciosy · <b>Blask</b> moce · <b>Pancerz</b> mniej obrażeń · <b>Zwinność</b> chodzenie · <b>Werwa</b> szybkość ataku · <b>Pośpiech</b> krótsze odnowienie · <b>Sok</b> leczenie z ciosów. Torba: 5 przedmiotów. Przedmiot z torby sprzedasz za 70%.')}</p></div>
+      <div class="bc-stabs" role="tablist">${tabs.map(([k, n]) => `<button type="button" role="tab" class="bc-stab${k === shopTab ? ' on' : ''}" data-a="stab" data-k="${k}" aria-selected="${k === shopTab}">${esc(n)}</button>`).join('')}</div>
+      <div class="bc-slay"><div class="bc-sbody">${groups}
+        <p class="bc-glos">${L('<b>Bite</b> basic hits · <b>Glow</b> powers · <b>Shell</b> less damage taken · <b>Zip</b> walking · <b>Pep</b> attack speed · <b>Haste</b> shorter cooldowns · <b>Sap</b> heal from your hits. Bag: 5 items. Each big item has one trick; the same trick never stacks. Sell from your bag for 70%.',
+        '<b>Gryz</b> zwykłe ciosy · <b>Blask</b> moce · <b>Pancerz</b> mniej obrażeń · <b>Zwinność</b> chodzenie · <b>Werwa</b> szybkość ataku · <b>Pośpiech</b> krótsze odnowienie · <b>Sok</b> leczenie z ciosów. Torba: 5 przedmiotów. Każdy duży przedmiot ma jedną sztuczkę; ta sama się nie sumuje. Z torby sprzedasz za 70%.')}</p></div>${det}</div>
       <div class="bc-pickel" id="bc-pickel" hidden><b>${L('Pick the element to resist', 'Wybierz żywioł, na który chcesz odporność')}</b>${ELS.map(e => `<button type="button" class="btn small" data-a="charm" data-el="${e}" style="--el:${EL_COL[e]}">${esc(ln(ELN[e]))}</button>`).join('')}</div>`);
   }
   function buy(k) {
@@ -572,7 +597,7 @@ export function mount(app, ctx) {
       return `<div class="bc-pcard" style="--el:${EL_COL[H2.el]}">${petImg({ sp: cur, lv: 20 }, 88, 'bc-pbig')}<h3>${esc(petN(cur))} <small>${esc(ln(ROLE_N[H2.role]))} · ${esc(ln(ELN[H2.el]))}</small></h3><p>${esc(ln(ROLE_TIP[H2.role]))}</p>
         <ul class="bc-pw">${['q', 'e', 'r'].map(k => `<li><kbd>${k.toUpperCase()}</kbd><b>${esc(pName(cur, k))}</b><span>${esc(powerText(cur, k))}</span></li>`).join('')}</ul>
         <p class="bc-stat">${L(`Hearts ${H2.hp} · Reach ${H2.range} m · Bite ${H2.dmg}`, `Serca ${H2.hp} · Zasięg ${H2.range} m · Gryz ${H2.dmg}`)} · ${L(`Strong against ${ln(ELN[BEATS[H2.el]])}`, `Silny na: ${ln(ELN[BEATS[H2.el]])}`)}</p>
-        <p class="bc-build">${L('Good first buys', 'Dobre pierwsze zakupy')}: ${(STARTER[H2.role] || []).map(k => `<span>${ITEMS[k].ic} ${esc(ln(ITEMS[k].n))}</span>`).join(' ')}</p></div>`; })() : `<div class="bc-pcard empty"><p>${L('Pick a pet to see what it does.', 'Wybierz zwierzaka, żeby zobaczyć, co potrafi.')}</p></div>`;
+        <p class="bc-build">${L('Good first buys', 'Dobre pierwsze zakupy')}: ${(STARTER[H2.role] || []).map(k => `<span>${icon(k, 'bc-svg bc-in')} ${esc(ln(ITEMS[k].n))}</span>`).join(' ')}</p></div>`; })() : `<div class="bc-pcard empty"><p>${L('Pick a pet to see what it does.', 'Wybierz zwierzaka, żeby zobaczyć, co potrafi.')}</p></div>`;
     return `<div class="bc-pin bc-pick"><div class="bc-phead"><h2>${L('Pick your pet', 'Wybierz zwierzaka')}</h2><span class="bc-pt" id="bc-pickt"></span></div>
       <ol class="bc-strip">${strip}</ol><p class="bc-hint">${esc(hint)}</p>
       <div class="bc-pbody"><div class="bc-pleft"><div class="pills bc-roles">${['', ...ROLES].map(r => `<button type="button" class="pill${roleFilter === r ? ' on' : ''}" data-a="role" data-v="${r}">${r ? esc(ln(ROLE_N[r])) : L('All', 'Wszystkie')}</button>`).join('')}</div>
@@ -772,6 +797,8 @@ export function mount(app, ctx) {
     else if (a === 'lobby') { sfx.click(); ctx.toLobby(); }
     else if (a === 'shop') openShop();
     else if (a === 'buy') buy(b.dataset.k);
+    else if (a === 'ssel') { const k = b.dataset.k; if (k === shopSel && b.classList.contains('bc-tile') && !b.classList.contains('mini')) buy(k); else { shopSel = k; sfx.click(); renderShop(); if (touch) root.querySelector('.bc-sdet')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } }
+    else if (a === 'stab') { shopTab = b.dataset.k; sfx.click(); renderShop(); }
     else if (a === 'charm') { ctx.act({ t: 'buy', k: 'charm', el: b.dataset.el }); $('bc-pickel').hidden = true; snd.acorn(); sfx.set(); }
     else if (a === 'item') { if (!(my?.home || my?.down > 0)) { ctx.toast(L('Walk home to sell', 'Wróć do domu, żeby sprzedać')); return; } const i = +b.dataset.i, k = my.items[i]; if (!k) return; if (b.classList.contains('sure')) { ctx.act({ t: 'sell', i }); sfx.pop(); } else { root.querySelectorAll('.bc-it.sure').forEach(x => x.classList.remove('sure')); b.classList.add('sure'); ctx.toast(L(`Click again to sell ${ln(ITEMS[k].n)} for ${Math.round(ITEMS[k].cost * .7)}`, `Kliknij jeszcze raz, by sprzedać: ${ln(ITEMS[k].n)} za ${Math.round(ITEMS[k].cost * .7)}`)); } }
     else if (a === 'guide') { guideOn = false; LS.set('bc_guide', 'off'); drawCoach(); }
