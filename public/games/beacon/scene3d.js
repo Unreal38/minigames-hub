@@ -21,6 +21,11 @@ const ME_COL = '#5fd35a';
 const wrapA = a => { a = (a + Math.PI) % (Math.PI * 2); return (a < 0 ? a + Math.PI * 2 : a) - Math.PI; };
 const ease = u => 1 - (1 - u) * (1 - u);
 const PATH = '#ead39b', PATH_EDGE = '#d9bd80', SAND = '#f3e2b0', WATER = '#5cc6f0';
+// The ground is flat layers stacked on the lawn (its top is at .08). Every layer has its own height here, at least a
+// centimetre from the next, so no two of them ever share a plane and flicker. Values are the TOP of each layer.
+const GY = { patchA: .09, patchB: .10, sand: .11, grove: .12, yard: .13, water: .125, shine: .137, tall: .14, islet: .145, trailEdge: .15, roadEdge: .16, trail: .17, road: .18, wear: .188, home: .19, cobble: .2,
+  light: .21, blob: .215, edge: .22, ring: .23, hover: .25 };
+const top = y => y - .03;
 
 // a flat strip of ground from a to b
 function strip(g, ax, az, bx, bz, w, c, y) {
@@ -146,19 +151,19 @@ export function createScene(canvas, opts = {}) {
     const deco = new THREE.Group();
     // the bay across the middle, from the bottom-left corner to the top-right one, with sandy banks
     const e = S * .8;
-    strip(deco, -e, -e, e, e, 11.5, SAND, .03);
+    strip(deco, -e, -e, e, e, 11.5, SAND, top(GY.sand));
     // the roads between the glades (the lamp web), bridges over the bay
-    for (const g of M.roads) { strip(deco, g.a.x, g.a.z, g.b.x, g.b.z, 3.6, PATH_EDGE, .07); strip(deco, g.a.x, g.a.z, g.b.x, g.b.z, 2.9, PATH, .09); }
+    for (const g of M.roads) { strip(deco, g.a.x, g.a.z, g.b.x, g.b.z, 3.6, PATH_EDGE, top(GY.roadEdge)); strip(deco, g.a.x, g.a.z, g.b.x, g.b.z, 2.9, PATH, top(GY.road)); }
     // camp groves in the woods: a mossy floor and the two trails out to the roads
-    for (const g of M.groves || []) { disc(deco, g.r + .6, '#93c873', g.x, .05, g.z, 28);
-      for (const t of g.trails) { strip(deco, g.x, g.z, t.x, t.z, 2.3, PATH_EDGE, .065); strip(deco, g.x, g.z, t.x, t.z, 1.7, '#dcc28a', .085); } }
+    for (const g of M.groves || []) { disc(deco, g.r + .6, '#93c873', g.x, top(GY.grove), g.z, 28);
+      for (const t of g.trails) { strip(deco, g.x, g.z, t.x, t.z, 2.3, PATH_EDGE, top(GY.trailEdge)); strip(deco, g.x, g.z, t.x, t.z, 1.7, '#dcc28a', top(GY.trail)); } }
     for (const b of M.bridges) { const g = new THREE.Group(); g.position.set(b.x, 0, b.z); g.rotation.y = -Math.PI / 4;
       for (let i = -4; i <= 4; i++) put(g, new THREE.BoxGeometry(5.6, .24, .92), flat(i % 2 ? '#c98f58' : '#d49c63'), 0, .22, i * 1.0);
       for (const x of [-2.75, 2.75]) { put(g, new THREE.BoxGeometry(.2, .2, 9), flat('#8a5a3a'), x, .8, 0); for (let i = -4; i <= 4; i += 2) put(g, new THREE.BoxGeometry(.2, .7, .2), flat('#8a5a3a'), x, .5, i); }
       deco.add(g); }
     // homes: a round pad (it heals you and lets you shop), the acorn stall, a picnic of folk cheering
     for (const tm of ['b', 'r']) { const b = M.base[tm];
-      disc(deco, HOME_R, tm === 'b' ? '#cfe3f5' : '#f6d6cf', b.x, .1, b.z, 36);
+      disc(deco, HOME_R, tm === 'b' ? '#cfe3f5' : '#f6d6cf', b.x, top(GY.home), b.z, 36); ringOfStones(deco, b.x, b.z, HOME_R - .55, 26, .34, GY.home + .012, 5);
       const st = M.stall(tm), g = new THREE.Group(); g.position.set(st.x, 0, st.z); g.rotation.y = tm === 'b' ? Math.PI * .75 : -Math.PI * .25;
       // the acorn stall: a plank counter under a striped awning in the team colour, with baskets, a barrel and a crate
       put(g, new THREE.BoxGeometry(3.0, .9, 1.3), flat(WOOD_LT), 0, .45, 0); put(g, new THREE.BoxGeometry(3.2, .12, 1.5), flat('#e2b47e'), 0, .96, 0);
@@ -181,18 +186,76 @@ export function createScene(canvas, opts = {}) {
       const g = new THREE.Group(), k = rnd(); (k < .45 ? PROPS.tree : k < .75 ? PROPS.pine : k < .9 ? PROPS.bush : PROPS.rock)(g, 2.2 + rnd() * 1.1); g.position.set(x, 0, z); g.rotation.y = rnd() * 6.28; deco.add(g); n++;
     }
     // grass floor under the tall grass
-    for (const g of M.grass) { const m = put(deco, new THREE.BoxGeometry(g.w, .04, g.d), flat('#4d9a3e'), g.x, .1, g.z); }
+    for (const g of M.grass) { const m = put(deco, new THREE.BoxGeometry(g.w, .044, g.d), flat('#4d9a3e'), g.x, GY.tall - .022, g.z); }
+    groundDetail(deco, isle);
     bake(deco); deco.traverse(m => { if (m.isMesh) m.userData.noInk = true; }); world.add(deco);
     // the bay's water, a little lit so it reads at night too
     waterM = new THREE.MeshBasicMaterial({ color: WATER, transparent: true, opacity: .92 });
-    const wl = Math.hypot(e * 2, e * 2), water = new THREE.Mesh(new THREE.BoxGeometry(8, .06, wl), waterM); water.position.set(0, .06, 0); water.userData.noFog = true; water.rotation.y = Math.atan2(2 * e, 2 * e); world.add(water);
+    const wl = Math.hypot(e * 2, e * 2), water = new THREE.Mesh(new THREE.BoxGeometry(8, .06, wl), waterM); water.position.set(0, top(GY.water), 0); water.userData.noFog = true; water.rotation.y = Math.atan2(2 * e, 2 * e); world.add(water);
     const shineM = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .25, depthWrite: false });
-    for (let i = 0; i < 18; i++) { const u = (i + .5) / 18 * 2 - 1, m = new THREE.Mesh(new THREE.PlaneGeometry(.9 + (i % 3) * .4, .14), shineM); m.rotation.x = -Math.PI / 2; m.rotation.z = Math.PI / 4; m.position.set(u * e + ((i * 37) % 5 - 2) * .6, .1, u * e - ((i * 37) % 5 - 2) * .6); m.userData.shine = i; world.add(m); }
+    for (let i = 0; i < 18; i++) { const u = (i + .5) / 18 * 2 - 1, m = new THREE.Mesh(new THREE.PlaneGeometry(.9 + (i % 3) * .4, .14), shineM); m.rotation.x = -Math.PI / 2; m.rotation.z = Math.PI / 4; m.position.set(u * e + ((i * 37) % 5 - 2) * .6, GY.shine, u * e - ((i * 37) % 5 - 2) * .6); m.userData.shine = i; world.add(m); }
     buildWalls(); buildWoods(); buildGrass(); buildFog(); buildGlades();
     // the folk at home, cheering their team on
     placeFolk();
     fogify(world);
     lastCam = null;
+  }
+  // flat stepping stones in a ring (round lamps, round the home pads)
+  function ringOfStones(g, x, z, r, n, size, y, seed) {
+    const rnd = mulberry(seed * 13 + 5);
+    for (let i = 0; i < n; i++) { const a = (i + rnd() * .35) / n * 6.283, s = size * (.8 + rnd() * .45), m = put(g, new THREE.CylinderGeometry(s, s * 1.06, .05, 6), flat(i % 3 ? STONE_LT : STONE), x + Math.cos(a) * r, y - .025 + (i % 2) * .007, z + Math.sin(a) * r); m.rotation.y = rnd() * 3; m.scale.set(1, 1, .75 + rnd() * .3); }
+  }
+  // Ground detail: soft patches of lighter and darker lawn, worn spots on the roads, lily pads on the bay (all baked into
+  // the ground), and pebbles, grass tufts and bank stones as three instanced meshes. Colours come from the lawn itself, so
+  // the detail follows the season's isle.
+  let detail = [];
+  function groundDetail(deco, isle) {
+    const rnd = mulberry(31), lawnC = new THREE.Color('#8fd06a'); let found = false;
+    isle.traverse(m => { if (!found && m.isMesh && m.geometry.type === 'ExtrudeGeometry') { lawnC.copy(m.material.color); found = true; } });
+    const hex = (dh, ds, dl) => '#' + lawnC.clone().offsetHSL(dh, ds, dl).getHexString(), snow = lawnC.getHSL({}).l > .86;
+    const cA = hex(0, .02, snow ? -.035 : .035), cB = hex(.01, .03, snow ? -.07 : -.045), tuftC = [hex(0, .06, snow ? -.1 : -.1), hex(.02, .05, snow ? -.14 : -.16), hex(-.02, .08, snow ? -.06 : -.05)];
+    const S = M.S, segD = (x, z, a, b) => { const dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - a.x - dx * t, z - a.z - dz * t); };
+    const trailD = (x, z) => { let b = 1e9; for (const g of M.groves || []) for (const t of g.trails) b = Math.min(b, segD(x, z, g, t)); return b; };
+    const wood = new Set((M.wood || []).map(([x, z]) => Math.floor(x) + ',' + Math.floor(z))), inWood = (x, z) => wood.has(Math.floor(x) + ',' + Math.floor(z));
+    const bay = (x, z) => Math.abs(x - z) * .7071, homeD = (x, z) => Math.min(Math.hypot(x - M.base.b.x, z - M.base.b.z), Math.hypot(x - M.base.r.x, z - M.base.r.z));
+    const bridgeD = (x, z) => { let b = 1e9; for (const q of M.bridges) b = Math.min(b, Math.hypot(x - q.x, z - q.z)); return b; };
+    const built = (x, z, r) => (M.builds || []).some(b => Math.hypot(b.x - x, b.z - z) < r) || (M.groves || []).some(g => Math.hypot(g.x - x, g.z - z) < g.r + .9 + r * .2) || M.grass.some(g => Math.abs(g.x - x) < g.w / 2 + .4 && Math.abs(g.z - z) < g.d / 2 + .4);
+    const open = (x, z, road) => inIsle(M, x, z) && Math.max(Math.abs(x), Math.abs(z)) < S - 2.2 && bay(x, z) > 6.4 && M.nearLane(x, z) > road && trailD(x, z) > 1.5 && homeD(x, z) > HOME_R + .6;
+    // lawn patches: two tones on two heights, so overlapping ones never share a plane
+    for (let i = 0, n = 0; i < 4000 && n < 150; i++) { const x = (rnd() * 2 - 1) * S, z = (rnd() * 2 - 1) * S, r = 1.3 + rnd() * 2.2;
+      if (!open(x, z, 2 + r) || built(x, z, r + 2.4) || inWood(x, z)) continue;
+      const dark = n % 2, m = put(deco, new THREE.CylinderGeometry(r, r, .02, 7 + (n % 3)), flat(dark ? cB : cA), x, (dark ? GY.patchB : GY.patchA) - .01, z); m.rotation.y = rnd() * 3; m.scale.set(1, 1, .55 + rnd() * .4); n++; }
+    // the roads: worn spots, then pebbles and tufts along their edges
+    const peb = [], tuft = [];
+    for (const g of M.roads) { const dx = g.b.x - g.a.x, dz = g.b.z - g.a.z, len = Math.hypot(dx, dz), ux = dx / len, uz = dz / len;
+      for (let d = 1.5 + rnd() * 2; d < len - 1.5; d += 3 + rnd() * 3.5) { const o = (rnd() - .5) * 1.1, x = g.a.x + ux * d - uz * o, z = g.a.z + uz * d + ux * o;
+        if (homeD(x, z) < HOME_R + 1.2 || bridgeD(x, z) < 6.5 || M.glades.some(q => Math.hypot(q.x - x, q.z - z) < 2.9)) continue;
+        const m = put(deco, new THREE.CylinderGeometry(.5 + rnd() * .35, .5, .016, 7), flat(rnd() < .5 ? '#f3e2b4' : '#dfc68d'), x, GY.wear - .008, z); m.rotation.y = Math.atan2(ux, uz) + (rnd() - .5); m.scale.set(.6 + rnd() * .3, 1, 1.2 + rnd() * .6); }
+      for (let d = .6; d < len - .6; d += .75 + rnd() * 1.1) for (const sd of [-1, 1]) { if (rnd() < .3) continue; const o = sd * (1.85 + rnd() * .55), x = g.a.x + ux * d - uz * o, z = g.a.z + uz * d + ux * o;
+        if (M.nearLane(x, z) < 1.75 || bay(x, z) < 6 || homeD(x, z) < HOME_R + .4 || !inIsle(M, x, z)) continue;
+        (rnd() < .42 ? peb : tuft).push([x, z, rnd()]); } }
+    // tufts over the open lawn, in loose clumps
+    for (let i = 0, n = 0; i < 9000 && n < (few ? 220 : 520); i++) { const x = (rnd() * 2 - 1) * S, z = (rnd() * 2 - 1) * S;
+      if (!open(x, z, 2.1) || built(x, z, 2.6) || inWood(x, z)) continue; const k = 1 + Math.floor(rnd() * 3);
+      for (let j = 0; j < k; j++) tuft.push([x + (rnd() - .5) * 1.2, z + (rnd() - .5) * 1.2, rnd()]); n++; }
+    // the bay: stones on the banks, lily pads on the water
+    const e = S * .8, bank = [];
+    for (let u = -e + 2; u < e - 2; u += .9 + rnd() * 1.6) { const sd = rnd() < .5 ? -1 : 1, o = sd * (4.25 + rnd() * 1.2) * .7071, x = u + o, z = u - o; if (bridgeD(x, z) < 5.2 || !inIsle(M, x, z)) continue; bank.push([x, z, rnd()]); }
+    for (let u = -e + 3; u < e - 3; u += 2.2 + rnd() * 3) { const o = (rnd() - .5) * 5.6 * .7071, x = u + o, z = u - o; if (bridgeD(x, z) < 5.8 || !inIsle(M, x, z)) continue;
+      const r = .34 + rnd() * .22, m = put(deco, new THREE.CylinderGeometry(r, r, .03, 9, 1, false, .5, 5.6), flat(rnd() < .5 ? '#5fb356' : '#4f9e48'), x, GY.water + .012, z); m.rotation.y = rnd() * 6.28;
+      if (rnd() < .4) ico(deco, .11, rnd() < .5 ? '#ffb3cf' : '#ffffff', x, GY.water + .09, z); }
+    // a lamp that stands in the bay gets a sandbank under it, so its glade is not painted on the water
+    M.glades.forEach(g => { if (g.k !== 'home' && bay(g.x, g.z) < 5.5) disc(deco, g.r + 1.1, SAND, g.x, GY.islet - .03, g.z, 30); });
+    // three instanced meshes carry the small stuff
+    for (const m of detail) m.geometry.dispose(); detail = [];
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), eu = new THREE.Euler(), sc = new THREE.Vector3(), pos = new THREE.Vector3(), col = new THREE.Color();
+    const inst = (geo, list, fn) => { if (!list.length) return; const mesh = new THREE.InstancedMesh(geo, flat('#ffffff'), list.length); list.forEach((p, i) => { fn(p, i); m4.compose(pos, q, sc); mesh.setMatrixAt(i, m4); mesh.setColorAt(i, col); });
+      mesh.userData.noInk = true; mesh.frustumCulled = false; world.add(mesh); detail.push(mesh); };
+    const stoneCols = ['#b9ada0', '#a59a8c', '#cdc3b6', '#948a7e'];
+    inst(new THREE.DodecahedronGeometry(1, 0), peb, ([x, z, r]) => { const s = .13 + r * .17; eu.set(r * 5, r * 9, r * 3); q.setFromEuler(eu); sc.set(s, s * .62, s * (.8 + r * .4)); pos.set(x, .08 + s * .3, z); col.set(stoneCols[(r * 97 | 0) % 4]); });
+    inst(new THREE.DodecahedronGeometry(1, 0), bank, ([x, z, r]) => { const s = .22 + r * .3; eu.set(r * 4, r * 7, r * 2); q.setFromEuler(eu); sc.set(s, s * .6, s * (.8 + r * .5)); pos.set(x, GY.sand + s * .28, z); col.set(stoneCols[(r * 53 | 0) % 4]); });
+    const blade = (rz, ry, h) => new THREE.ConeGeometry(.075, h, 3).translate(0, h / 2, 0).rotateZ(rz).rotateY(ry);
+    inst(mergeGeo([[blade(0, 0, .5)], [blade(.42, .6, .4)], [blade(-.4, 2.4, .42)], [blade(.3, 4.2, .34)]]), tuft, ([x, z, r]) => { const s = 1 + r * .8; eu.set(0, r * 6.28, 0); q.setFromEuler(eu); sc.set(s, s * (.8 + ((r * 31) % 1) * .5), s); pos.set(x, .07, z); col.set(tuftC[(r * 61 | 0) % 3]); });
   }
   function buildWalls() {
     const n = M.wallPts.length, rnd = mulberry(11), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3(), m4 = new THREE.Matrix4(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
@@ -282,11 +345,12 @@ export function createScene(canvas, opts = {}) {
       if (q.k === 'home') { glades.push(null); return; }
       const grp = new THREE.Group(); grp.position.set(q.x, 0, q.z); world.add(grp);
       const patch = new THREE.Mesh(new THREE.CircleGeometry(q.r, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: NEUTRAL, transparent: true, opacity: 0, depthWrite: false }));
-      patch.position.y = .13; patch.renderOrder = 1; grp.add(patch);
+      patch.position.y = GY.light; patch.renderOrder = 1; grp.add(patch);
       const edge = new THREE.Mesh(new THREE.RingGeometry(q.r - .18, q.r, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .35, depthWrite: false }));
-      edge.position.y = .15; edge.renderOrder = 1; grp.add(edge);
+      edge.position.y = GY.edge; edge.renderOrder = 1; grp.add(edge);
       const fill = new THREE.Mesh(new THREE.RingGeometry(q.r - .5, q.r - .2, 48, 1, 0, .01).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .9, depthWrite: false, side: THREE.DoubleSide }));
       fill.position.y = .62; fill.renderOrder = 4; grp.add(fill);
+      { const cb = new THREE.Group(); ringOfStones(cb, 0, 0, q.k === 'heart' ? 2.5 : 1.8, q.k === 'heart' ? 14 : 10, q.k === 'heart' ? .42 : .34, GY.cobble, i + 3); bake(cb); cb.traverse(m => { if (m.isMesh) m.userData.noInk = true; }); grp.add(cb); }
       const post = postModel(); post.g.scale.setScalar(q.k === 'heart' ? 1.9 : 1.35); post.g.rotation.y = (i * 1.7) % 6.28; grp.add(post.g);
       const glow = new THREE.Sprite(gladeGlowMat('#ffffff')); glow.scale.setScalar(0); const wp = new THREE.Vector3(); post.lamp.getWorldPosition(wp); grp.updateMatrixWorld(true); post.lamp.getWorldPosition(wp); glow.position.copy(wp).sub(grp.position); glow.renderOrder = 6; grp.add(glow);
       // a lamp structure (mill, watchtower, drum): the Pet Farm's own windmill, climbing tower and bandstand, set off the
@@ -295,7 +359,7 @@ export function createScene(canvas, opts = {}) {
       if (B) { const bk = B.k, dx = B.x - q.x, dz = B.z - q.z;
         const m = itemModel({ mill: 'windmill', tower: 'tower', drum: 'bandstand' }[bk], true), sc = { mill: 2, tower: 1.9, drum: 1.05 }[bk];
         m.scale.setScalar(sc); m.position.set(dx, 0, dz); m.rotation.y = B.face; grp.add(m);
-        disc(grp, 2.3, '#cdb98a', dx, .05, dz, 24); // a trodden patch under it
+        disc(grp, 2.3, '#cdb98a', dx, top(GY.yard), dz, 24); // a trodden patch under it
         const ux = -dz / Math.hypot(dx, dz), uz = dx / Math.hypot(dx, dz), flag = new THREE.Group(); flag.position.set(dx + ux * 2.1, 0, dz + uz * 2.1); grp.add(flag);
         put(flag, new THREE.CylinderGeometry(.06, .07, 2.6, 6), flat('#7a5236'), 0, 1.3, 0);
         const cloth = put(flag, new THREE.BoxGeometry(.9, .55, .05), flat('#ffffff'), .48, 2.25, 0); cloth.material = cloth.material.clone();
@@ -321,7 +385,7 @@ export function createScene(canvas, opts = {}) {
       if (d <= ra + rb) { links.push(null); continue; }
       const ux = (b.x - a.x) / d, uz = (b.z - a.z) / d, ax = a.x + ux * ra, az = a.z + uz * ra, bx = b.x - ux * rb, bz = b.z - uz * rb;
       const m = new THREE.Mesh(new THREE.PlaneGeometry(.5, d - ra - rb).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false }));
-      m.position.set((ax + bx) / 2, .14, (az + bz) / 2); m.rotation.y = Math.atan2(bx - ax, bz - az); m.renderOrder = 1; world.add(m); links.push({ m, i, j }); }
+      m.position.set((ax + bx) / 2, GY.light, (az + bz) / 2); m.rotation.y = Math.atan2(bx - ax, bz - az); m.renderOrder = 1; world.add(m); links.push({ m, i, j }); }
   }
   const tcol = new THREE.Color(), ncol = new THREE.Color(NEUTRAL), fq = new THREE.Quaternion();
   const fe = new THREE.Euler(), FL_B = ['#8fc8ff', '#ffffff', '#b9a8ff', '#8fc8ff', '#d6ecff'], FL_R = ['#ff9a8c', '#fff2b0', '#ffb3cf', '#ff9a8c', '#ffd0a0'];
@@ -457,15 +521,15 @@ export function createScene(canvas, opts = {}) {
       const key = HERO_KEYS[a] || HERO_KEYS[0]; e.hero = key; e.seat = (b / 100) | 0; e.lv = b % 100;
       e.body = heroOf(key, petLooks[e.seat]?.[1] || null); e.H = 1.6; // a person's hero wears their own farm pet's look e.R = .8;
       const mine = id === meId, col = mine ? ME_COL : TEAM_COL[team];
-      e.ring = new THREE.Mesh(ringGeo, ringMat(col)); e.ring.scale.setScalar(mine ? .95 : .85); e.ring.position.y = .14; e.ring.renderOrder = 2; e.g.add(e.ring);
+      e.ring = new THREE.Mesh(ringGeo, ringMat(col)); e.ring.scale.setScalar(mine ? .95 : .85); e.ring.position.y = GY.ring; e.ring.renderOrder = 2; e.g.add(e.ring);
     } else if (k === 'm') {
       const sp = SPS[a] || 'mossbun'; e.body = liteOf(sp, 0, b ? .82 : .92); e.H = .9; e.R = .45; // a little bigger than at first: pale babies vanished on the ground
       const sc = new THREE.Mesh(scarfGeo, flat(TEAM_COL[team])); sc.position.y = .42; sc.scale.setScalar(1.25); e.body.add(sc); e.scarf = sc;
       // a team-coloured patch under every little one, so a parade reads as blue or red at a glance (cream pets have no dark edge)
-      e.ring = new THREE.Mesh(blobGeo, ringMat(TEAM_COL[team])); e.ring.scale.setScalar(.5); e.ring.position.y = .12; e.ring.renderOrder = 2; e.g.add(e.ring);
+      e.ring = new THREE.Mesh(blobGeo, ringMat(TEAM_COL[team])); e.ring.scale.setScalar(.5); e.ring.position.y = GY.ring; e.ring.renderOrder = 2; e.g.add(e.ring);
     } else if (k === 'c') {
       const sp = SPS[a] || 'acornip', buff = b; e.body = liteOf(sp, 2, buff ? 1.6 : 1.15); e.H = buff ? 1.6 : 1.15; e.R = 1.2;
-      if (buff) { e.ring = new THREE.Mesh(ringGeo, ringMat(buff === 1 ? '#ff9fd0' : '#ffd34d')); e.ring.scale.setScalar(1.5); e.ring.position.y = .14; e.g.add(e.ring); }
+      if (buff) { e.ring = new THREE.Mesh(ringGeo, ringMat(buff === 1 ? '#ff9fd0' : '#ffd34d')); e.ring.scale.setScalar(1.5); e.ring.position.y = GY.ring; e.g.add(e.ring); }
     } else if (k === 'w') {
       e.body = liteOf('nimbowhale', 2, 3.6); e.H = 3.6; e.R = 3; e.fly = 3.4;
     } else if (k === 't') { e.body = lookoutModel(team); e.H = 7.6; e.R = 1.6; e.face = e.tf = 0; }
@@ -473,7 +537,7 @@ export function createScene(canvas, opts = {}) {
     else if (k === 'd') { e.body = wardModel(team); e.H = 1.2; e.R = .4; }
     e.g.add(e.body);
     if (k === 't' || k === 'B') fogify(e.body); // a Lookout or Beacon in the mist is a pale shape, like the woods round it
-    if (k !== 't' && k !== 'B' && k !== 'w') { e.blob = new THREE.Mesh(blobGeo, blobMat); e.blob.scale.setScalar(e.R * .9); e.blob.position.y = .12; e.blob.renderOrder = 1; e.g.add(e.blob); }
+    if (k !== 't' && k !== 'B' && k !== 'w') { e.blob = new THREE.Mesh(blobGeo, blobMat); e.blob.scale.setScalar(e.R * .9); e.blob.position.y = GY.blob; e.blob.renderOrder = 1; e.g.add(e.blob); }
     e.g.position.set(e.x, 0, e.z); scene.add(e.g);
     if (k === 'm' || k === 'h' || k === 'c') { e.g.scale.setScalar(.01); }
     return e;
@@ -662,7 +726,7 @@ export function createScene(canvas, opts = {}) {
     q(m, life, (u, mm) => { mm.scale.setScalar(r * (.15 + ease(u) * .85)); mm.material.opacity = .9 * (1 - u); if (thick && u >= 1) mm.geometry.dispose(); });
   }
   function flashDisc(x, z, r, col, life = .35) {
-    const m = new THREE.Mesh(discGeo, colMat(col, .5)); m.position.set(x, .18, z); m.scale.setScalar(r); m.renderOrder = 5;
+    const m = new THREE.Mesh(discGeo, colMat(col, .5)); m.position.set(x, .22, z); m.scale.setScalar(r); m.renderOrder = 5;
     q(m, life, (u, mm) => { mm.material.opacity = .5 * (1 - u * u); mm.scale.setScalar(r * (1 + u * .08)); });
   }
   function spikes(x, z, r, n, geo, col, life = .9, h = 1) {
@@ -967,11 +1031,11 @@ export function createScene(canvas, opts = {}) {
     // markers
     if (moveMark.visible) { markT += dt; const u = markT / .45; moveMark.scale.setScalar(1.3 - u * .7); moveMark.material.opacity = 1 - u; if (u >= 1) moveMark.visible = false; }
     const hv = hoverId ? ents.get(hoverId) : null, tg = tgtId ? ents.get(tgtId) : null, rr = hv && !hv.gone ? hv : tg && !tg.gone ? tg : null;
-    if (rr && rr.g.visible) { hoverRing.visible = true; hoverRing.position.set(rr.x, .22, rr.z); hoverRing.scale.setScalar(rr.R * 1.15 * (1 + Math.sin(T * 8) * .05)); hoverRing.material.color.set(rr.team === myTeam ? '#4fa8ff' : rr.team === 'n' ? '#ffb547' : '#ff5a4a'); }
+    if (rr && rr.g.visible) { hoverRing.visible = true; hoverRing.position.set(rr.x, GY.hover, rr.z); hoverRing.scale.setScalar(rr.R * 1.15 * (1 + Math.sin(T * 8) * .05)); hoverRing.material.color.set(rr.team === myTeam ? '#4fa8ff' : rr.team === 'n' ? '#ffb547' : '#ff5a4a'); }
     else hoverRing.visible = false;
     const tr = hv && (hv.k === 't' || hv.k === 'B') && hv.hp > 0 ? hv : null;
-    rangeRing.visible = !!tr; if (tr) { rangeRing.position.set(tr.x, .22, tr.z); rangeRing.scale.setScalar(tr.k === 'B' ? 9 : 8.5); rangeRing.material.color.set(tr.team === myTeam ? '#4fa8ff' : '#ff5a4a'); }
-    const me = hereMe(); reachRing.visible = !!(me && hv && hv.team !== myTeam && !aimSpec); if (reachRing.visible) { reachRing.position.set(me.x, .22, me.z); reachRing.scale.setScalar(myReach); }
+    rangeRing.visible = !!tr; if (tr) { rangeRing.position.set(tr.x, GY.hover, tr.z); rangeRing.scale.setScalar(tr.k === 'B' ? 9 : 8.5); rangeRing.material.color.set(tr.team === myTeam ? '#4fa8ff' : '#ff5a4a'); }
+    const me = hereMe(); reachRing.visible = !!(me && hv && hv.team !== myTeam && !aimSpec); if (reachRing.visible) { reachRing.position.set(me.x, GY.hover, me.z); reachRing.scale.setScalar(myReach); }
     drawAim();
     // water shimmer, folk at home, the pick-screen pet
     if (waterM) waterM.color.set(night ? '#2f6c9a' : WATER);
