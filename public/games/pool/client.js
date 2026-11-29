@@ -78,7 +78,7 @@ export function mount(app, ctx) {
     if (S) sync();
   }).catch(err => { console.warn('3D unavailable', err); root.classList.add('flat'); });
 
-  const setHtml = (el, html) => { if (el._h !== html) { el._h = html; el.innerHTML = html; } };
+  const setHtml = (el, html) => { if (el._h !== html) { el._h = html; el.innerHTML = html; return true; } return false; };
   const me = () => (S && S.me >= 0 ? S.seats[S.me] : null);
   const nameOf = i => esc(S.seats[i]?.name);
   const mySide = () => (S.me >= 0 ? sideOf(S.me) : -1);
@@ -142,7 +142,7 @@ export function mount(app, ctx) {
   // ----- rendering -----
   function renderTeams() {
     const on = rolling && dispOn ? dispOn : S.on;
-    setHtml($('pl-teams'), [0, 1].map(sd => {
+    if (setHtml($('pl-teams'), [0, 1].map(sd => {
       const g = S.group[sd], who = S.seats.map((p, i) => [p, i]).filter(([, i]) => sideOf(i) === sd);
       let tray, label;
       if (!g) { tray = `<span class="pl-open">${L('Open table', 'Stół otwarty')}</span>`; label = ''; }
@@ -152,11 +152,13 @@ export function mount(app, ctx) {
         tray = mine.map(b => ballHtml(b, !on[b])).join('') + `<em class="${left ? '' : 'go'}">${ballHtml(8, !on[8])}</em>`;
         label = left ? KIND[g]() : L('On the black', 'Czarna bila');
       }
-      return `<div class="pl-team${S.stage === 'play' && S.side === sd && S.turn >= 0 ? ' on' : ''}${mySide() === sd ? ' pl-mine' : ''}">
-        <div class="pl-who">${who.map(([p, i]) => `<span class="${S.turn === i ? 'up' : ''}">${avatarHtml(p.color, p.av, 34)}<b>${nameHtml(p.name, p.fl)}${p.bot && p.human ? L(' (away)', ' (poza grą)') : ''}</b></span>`).join('')}
+      // A lone player's panel wears their card; in 2v2 each partner's chip wears their own.
+      const solo = who.length === 1 ? who[0][0] : null;
+      return `<div class="pl-team${S.stage === 'play' && S.side === sd && S.turn >= 0 ? ' on' : ''}${mySide() === sd ? ' pl-mine' : ''}${solo ? ' ' + pbRowCls(solo.fl) : ''}">
+        <div class="pl-who">${who.map(([p, i]) => `<span class="${S.turn === i ? 'up' : ''}${solo ? '' : ' ' + pbRowCls(p.fl)}">${avatarHtml(p.color, p.av, 34, frameCls(p.fl))}<b>${nameHtml(p.name, p.fl)}${p.bot && p.human ? L(' (away)', ' (poza grą)') : ''}</b>${solo ? '' : rowBg(p.fl)}</span>`).join('')}
           ${S.to > 1 ? `<strong>${S.wins[sd]}</strong>` : ''}</div>
-        <div class="pl-tray">${label ? `<small>${label}</small>` : ''}${tray}</div></div>`;
-    }).join(''));
+        <div class="pl-tray">${label ? `<small>${label}</small>` : ''}${tray}</div>${solo ? rowBg(solo.fl) : ''}</div>`;
+    }).join(''))) pbRows($('pl-teams'));
   }
 
   function renderBar() {
