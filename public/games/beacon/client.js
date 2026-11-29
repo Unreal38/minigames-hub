@@ -16,7 +16,7 @@ import { icon, rIcon } from './icons.js';
 import {
   Q, MATCH, HEROES, HERO_KEYS, ROLES, RN, STARTER, AB, CDS, MOVES, abOf, ITEMS, ITEM_KEYS, BAG, SEEDS_MAX, BELL, ELS, BEATS, EL_COL, TEAM_COL, HOME_R,
   stat, costFor, bagAfter, mapOf, findPath, stepTo, blocked, los, moveEnd, DASH_SPD, laneAt, inIsle,
-  MAX_LV, XP_NEED,
+  MAX_LV, XP_NEED, LIGHT_ROLE,
 } from './rules.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -183,7 +183,7 @@ export function mount(app, ctx) {
     scene.setSeats(info, S.tm);
     scene.setMeId(myId, myTeam || 'b');
     if (S.e) scene.setEnts(S.e);
-    if (S.gl) scene.setGlades(S.gl);
+    if (S.gl) scene.setGlades(S.gl, S.sn);
   }
 
   // ---------- your own walking, every frame ----------
@@ -619,6 +619,7 @@ export function mount(app, ctx) {
       return `<div class="bc-pcard" style="--el:${EL_COL[H2.el]}">${petImg({ sp: cur, lv: 20 }, 88, 'bc-pbig')}<h3>${esc(petN(cur))} <small>${esc(ln(ROLE_N[H2.role]))} · ${esc(ln(ELN[H2.el]))}</small></h3><p>${esc(ln(ROLE_TIP[H2.role]))}</p>
         <ul class="bc-pw">${['q', 'e', 'r'].map(k => `<li><kbd>${k.toUpperCase()}</kbd><b>${esc(pName(cur, k))}</b><span>${esc(powerText(cur, k))}</span></li>`).join('')}</ul>
         <p class="bc-stat">${L(`Hearts ${H2.hp} · Reach ${H2.range} m · Bite ${H2.dmg}`, `Serca ${H2.hp} · Zasięg ${H2.range} m · Gryz ${H2.dmg}`)} · ${L(`Strong against ${ln(ELN[BEATS[H2.el]])}`, `Silny na: ${ln(ELN[BEATS[H2.el]])}`)}</p>
+        <p class="bc-stat bc-lite">🏮 ${esc(ln(LIGHT_ROLE[H2.role].t))}</p>
         <p class="bc-build">${L('Good first buys', 'Dobre pierwsze zakupy')}: ${(STARTER[H2.role] || []).map(k => `<span>${icon(k, 'bc-svg bc-in')} ${esc(ln(ITEMS[k].n))}</span>`).join(' ')}</p></div>`; })() : `<div class="bc-pcard empty"><p>${L('Pick a pet to see what it does.', 'Wybierz zwierzaka, żeby zobaczyć, co potrafi.')}</p></div>`;
     return `<div class="bc-pin bc-pick"><div class="bc-phead"><h2>${L('Pick your pet', 'Wybierz zwierzaka')}</h2><span class="bc-pt" id="bc-pickt"></span></div>
       <ol class="bc-strip">${strip}</ol><p class="bc-hint">${esc(hint)}</p>

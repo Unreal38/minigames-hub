@@ -84,7 +84,7 @@ const toPlay = G => { for (let t = 0; t < PICK_MS + 60000 && G.stage !== 'play';
 
 // ----- Light the isle: light a glade that touches ours, not one that doesn't; a cut-off glade dims; no snuffing at the start -----
 {
-  const G = bc.create(ppl(1), { seats: 6 }); toPlay(G);
+  const G = bc.create(ppl(1), { seats: 6 }); bc.act(G, 0, { t: 'lock', v: 'tricerock' }); toPlay(G); // a Bruiser: lights 1.2x
   const M = G.map, me = G.heroOf[0], t = G.tm[0], o = t === 'b' ? 'r' : 'b';
   const v = bc.view(G, 0); if (!v.gl || v.gl.length !== M.glades.length) fail('view should carry every glade');
   const home = M.glades.findIndex(q => q.k === 'home' && q.t === t);
@@ -94,8 +94,10 @@ const toPlay = G => { for (let t = 0; t < PICK_MS + 60000 && G.stage !== 'play';
   const far = M.glades.findIndex((q, i) => q.k !== 'home' && G.gl[i].own === '' && !M.adj[i].some(j => G.gl[j].own === t));
   if (ok < 0 || far < 0) fail('map should have glades next to our light and far from it');
   const standAt = i => { me.x = M.glades[i].x + .5; me.z = M.glades[i].z; me.moving = false; };
-  const ac0 = me.ac; standAt(far); step(G, 6000); if (G.gl[far].own === t) fail('lit a glade that does not touch our light');
-  standAt(ok); step(G, 6000); if (G.gl[ok].own !== t) fail('standing 6 s at a post next to our light should light it, p=' + G.gl[ok].p);
+  const ac0 = me.ac; standAt(far); step(G, 9000); if (G.gl[far].own === t) fail('lit a glade that does not touch our light');
+  standAt(ok); step(G, 6000); if (G.gl[ok].own === t) fail('lighting a glade alone should take about 7-8 s, not 6');
+  step(G, 3000); if (G.gl[ok].own !== t) fail('standing 9 s at a post next to our light should light it, p=' + G.gl[ok].p);
+  if (!(G.gl[ok].hold > 15)) fail('a freshly lit glade should be held for 20 s');
   if (me.ac <= ac0) fail('light should pay acorns');
   if (bc.view(G, 0).lit[t] < 5) fail('lit count should grow');
   // cut it off (take away its neighbours' light) and it dims

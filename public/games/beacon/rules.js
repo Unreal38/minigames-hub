@@ -15,8 +15,18 @@ export const MAX_LV = 8;
 // Light the isle
 export const GLADE_FR = [.2, .36, .5, .64, .8];   // lane glades, as a share of the lane from Blue's home
 export const GLADE_R = 5;                         // stand this close to a lantern post to light it
-export const LIGHT = { rate: .25, dim: 1 / 25, pay: .02, heal: 10, snuff: 10, snuffR: 6.5, guardR: 9, vis: 7 };
-// rate: share of a glade lit per second by one pet (more pets light faster); dim: share lost per second by a glade cut off
+export const LIGHT = { hold: 20, rate: .125, dim: 1 / 25, pay: .02, heal: 10, snuff: 10, snuffR: 6.5, guardR: 9, vis: 7 };
+// each role's trick in the light: rate = lights faster, dim = takes the other team's glades faster, anchor = your glades
+// this close to you never dim, snuff = snuffs faster, reach = lights posts from further away
+export const LIGHT_ROLE = {
+  Helper: { rate: 1.6, t: ['Lantern friend: lights glades 60% faster.', 'Przyjaciel latarni: rozświetla polany o 60% szybciej.'] },
+  Prowler: { dim: 2, t: ['Mist walker: takes the other team\'s glades twice as fast.', 'Mglisty: przejmuje polany rywali dwa razy szybciej.'] },
+  Guardian: { anchor: 7, t: ['Anchor: your glades within 7 m of you never go dark.', 'Kotwica: wasze polany do 7 m od ciebie nigdy nie gasną.'] },
+  Bruiser: { snuff: 1.6, rate: 1.2, t: ['Snuffer: puts out a Beacon 60% faster and lights a bit faster.', 'Gasiciel: gasi Latarnię o 60% szybciej i trochę szybciej rozświetla.'] },
+  Sharpshooter: { reach: 2.5, t: ['Long glow: lights posts from 2.5 m further away.', 'Daleki blask: rozświetla latarnie z 2,5 m dalej.'] },
+  Caster: { reach: 2.5, t: ['Long glow: lights posts from 2.5 m further away.', 'Daleki blask: rozświetla latarnie z 2,5 m dalej.'] },
+};
+// hold: seconds a freshly lit glade can't be taken by the other team (Kuba); rate: share of a glade lit per second by one pet (more pets light faster); dim: share lost per second by a glade cut off
 // from home; pay: acorns per lit glade per second to every pet of the team; heal: hearts per second in your own light when
 // not hit for 3 s; snuff: seconds to snuff a Beacon (one pet); snuffR: how close to stand; guardR: a defender this close stops it
 export const XP_NEED = lv => 100 + 35 * (lv - 1);   // xp from level lv to the next
