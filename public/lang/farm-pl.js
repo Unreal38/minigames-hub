@@ -348,7 +348,7 @@ const STATUS = {
   dazed:  ['Oszołomienie', 'Może stracić turę.'],
 };
 const STAT_NAME = { atk: 'atak', def: 'obrona', spd: 'szybkość' };
-const ROLE_NAME = { balanced: 'Zrównoważony', tank: 'Czołg', support: 'Wsparcie', fast: 'Szybki atakujący', glass: 'Szklane działo', trickster: 'Spryciarz', bruiser: 'Osiłek', healer: 'Uzdrowiciel' };
+const ROLE_NAME = { balanced: 'Zrównoważony', tank: 'Czołg', support: 'Wsparcie', fast: 'Szybki atakujący', glass: 'Szklane działo', trickster: 'Spryciarz', bruiser: 'Zawadiaka', healer: 'Uzdrowiciel' };
 
 /** battle.js */
 export function plBattle(D) {

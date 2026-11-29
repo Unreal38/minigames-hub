@@ -5,6 +5,7 @@ import { HEROES, HERO_KEYS, MATCH, PICK_MS, LOAD_MS, Q, STARTERS, freeOn, RECALL
 import { icon } from '../public/games/beacon/icons.js';
 import { dayOf } from '../server/day.js';
 import { SPECIES } from '../public/games/farm/data.js';
+import { KIT } from '../public/games/farm/battle.js';
 
 const fail = m => { console.error('FAIL', m); process.exit(1); };
 const realNow = Date.now; let now = realNow(); Date.now = () => now;
@@ -30,6 +31,9 @@ const toPlay = G => { for (let t = 0; t < PICK_MS + 60000 && G.stage !== 'play';
       if (!PN[kind] || powerName(k, slot).length !== 2 || powerName(k, slot).some(t => !t)) fail(`power ${kind} has no name in both languages`);
       if (kind !== 'burst' && icon(kind) === icon('burst')) fail(`power ${kind} has no icon`);
       if (!A.dmg && !A.heal && !A.shield && !A.zoom && !MOVES.has(kind)) fail(`power ${kind} does nothing`); }
+    // Kuba (2026-11-30): the Beacon role follows the pet's Pet Battles style
+    const FIT = { tank: ['Guardian'], bruiser: ['Bruiser'], glass: ['Sharpshooter', 'Caster'], fast: ['Prowler', 'Sharpshooter'], trickster: ['Prowler', 'Caster'], support: ['Helper', 'Caster'], healer: ['Helper'] };
+    const style = KIT[k]?.role; if (FIT[style] && !FIT[style].includes(H.role)) fail(`${k} is a ${style} in Pet Battles but a ${H.role} in Beacon: pick one of ${FIT[style].join(' / ')}`);
     const kit = [H.el, H.q, H.e].join(); if (kits.has(kit)) fail(`${k} and ${kits.get(kit)} have the same kit (${kit})`); kits.set(kit, k);
   }
   if (powerName('sproutle', 'r').length !== 2) fail('R names');

@@ -78,8 +78,8 @@ export const HEROES = {
     qn: ['Sticky tongue', 'Język'], en: ['Belly flop', 'Plask'] },
   puddlepup: { el: 'Tide', role: 'Helper', range: 6, dmg: 18, cd: .8, hp: 670, col: '#8fd8ff', q: 'heal', e: 'puddle', diff: 1,
     qn: ['Splash', 'Chlust'], en: ['Puddle', 'Kałuża'] },
-  axolily: { el: 'Tide', role: 'Caster', range: 6.5, dmg: 24, cd: .85, hp: 640, col: '#ff9fd0', q: 'blink', e: 'burst', diff: 2,
-    qn: ['Bubble hop', 'Bańkoskok'], en: ['Bubble pop', 'Bańki'] },
+  axolily: { el: 'Tide', role: 'Helper', range: 6, dmg: 18, cd: .8, hp: 670, col: '#ff9fd0', q: 'mend', e: 'burst', diff: 2,
+    qn: ['Soothing bubble', 'Kojąca bańka'], en: ['Bubble pop', 'Bańki'] },
   tricerock: { el: 'Stone', role: 'Bruiser', range: 2.6, dmg: 40, cd: .9, hp: 990, col: '#d9c9b0', q: 'dash', e: 'stomp', diff: 2,
     qn: ['Horn charge', 'Szarża'], en: ['Stomp', 'Tupnięcie'] },
   rocktopus: { el: 'Stone', role: 'Caster', range: 6.5, dmg: 24, cd: .85, hp: 700, col: '#c9bfb3', q: 'blink', e: 'burst', diff: 2,
@@ -90,6 +90,9 @@ export const HEROES = {
     qn: ['Wall swoop', 'Przelot'], en: ['Echo zap', 'Echo'] },
 };
 // ---------- the power library: every Pet Farm pet is a hero ----------
+// Kuba (2026-11-30): a pet's role here follows its Pet Battles style (battle.js KIT role, also the Mystery Pet clue):
+// tank = Guardian, bruiser = Bruiser, glass cannon = Sharpshooter or Caster, fast = Prowler or Sharpshooter,
+// trickster = Prowler or Caster, support = Helper or Caster, healer = Helper, balanced = anything. test/beacon.js checks it.
 // Kuba (2026-11-29): all pets play, and every new Pet Farm pet gets a row here (test/beacon.js fails when one has none).
 // A row is species: [role, Q, E, ranged?]. The first ten above keep their own stats and power names; the rest take their
 // role's stats (a ranged Prowler takes the scout's) and the library names of their powers (PN). The element comes from
@@ -102,30 +105,30 @@ const PASTEL = { Leaf: '#9fe08a', Ember: '#ffb060', Tide: '#8fd8ff', Spark: '#ff
 const HARD = new Set(['blink', 'leap', 'root', 'pull', 'bolt', 'snare', 'mend']);
 export const LIBRARY = {
   // Leaf
-  petalpuff: ['Helper', 'cheer', 'snare'], acornip: ['Sharpshooter', 'hopback', 'bolt'], bambear: ['Bruiser', 'tuck', 'spin'], patchkit: ['Prowler', 'dash', 'drain'],
+  petalpuff: ['Helper', 'cheer', 'snare'], acornip: ['Sharpshooter', 'hopback', 'bolt'], bambear: ['Guardian', 'tuck', 'spin'], patchkit: ['Helper', 'mend', 'drain'],
   yuzubara: ['Guardian', 'tuck', 'snare'], snoozloth: ['Helper', 'mend', 'puddle'], strawbun: ['Prowler', 'leap', 'spin'], pinepine: ['Bruiser', 'dash', 'spin'],
-  cupcowl: ['Caster', 'blink', 'snare'], mallowlamb: ['Helper', 'cheer', 'puddle'], peapillar: ['Sharpshooter', 'chill', 'triple'], bloomicorn: ['Bruiser', 'zoom', 'stomp'],
-  truffowl: ['Caster', 'gust', 'puddle'], maplander: ['Caster', 'root', 'flare'],
+  cupcowl: ['Caster', 'blink', 'snare'], mallowlamb: ['Helper', 'cheer', 'puddle'], peapillar: ['Caster', 'chill', 'triple'], bloomicorn: ['Helper', 'heal', 'snare'],
+  truffowl: ['Caster', 'gust', 'puddle'], maplander: ['Sharpshooter', 'root', 'flare'],
   // Ember
-  flickit: ['Caster', 'blink', 'flare'], lanternail: ['Helper', 'mend', 'scorch'], sizzlet: ['Sharpshooter', 'zoom', 'scorch'], gingersnap: ['Prowler', 'leap', 'drain'],
-  munchmew: ['Prowler', 'zoom', 'spin'], cinnapanda: ['Bruiser', 'leap', 'scorch'], chilipup: ['Bruiser', 'dash', 'scorch'], croissab: ['Guardian', 'gust', 'pull'],
+  flickit: ['Caster', 'blink', 'flare'], lanternail: ['Helper', 'mend', 'scorch'], sizzlet: ['Bruiser', 'zoom', 'scorch'], gingersnap: ['Bruiser', 'leap', 'drain'],
+  munchmew: ['Prowler', 'zoom', 'spin'], cinnapanda: ['Bruiser', 'leap', 'scorch'], chilipup: ['Sharpshooter', 'hopback', 'scorch'], croissab: ['Bruiser', 'gust', 'pull'],
   carrofox: ['Sharpshooter', 'hopback', 'bolt'], pumpkit: ['Guardian', 'tuck', 'spin'], sunlion: ['Bruiser', 'leap', 'stomp'], griffling: ['Prowler', 'leap', 'spin'],
   magmutt: ['Bruiser', 'tuck', 'scorch'], bangaroo: ['Caster', 'hopback', 'burst'],
   // Tide
-  bubblefin: ['Caster', 'gust', 'burst'], ripplet: ['Helper', 'mend', 'burst'], waddlet: ['Bruiser', 'dash', 'spin'], shrimplet: ['Sharpshooter', 'blink', 'triple'],
-  coralcolt: ['Sharpshooter', 'chill', 'bolt'], skipfin: ['Prowler', 'leap', 'stomp'], fluffcoon: ['Guardian', 'root', 'spin'], driftle: ['Guardian', 'tuck', 'pull'],
+  bubblefin: ['Caster', 'gust', 'burst'], ripplet: ['Prowler', 'dash', 'stomp'], waddlet: ['Prowler', 'dash', 'spin'], shrimplet: ['Sharpshooter', 'blink', 'triple'],
+  coralcolt: ['Helper', 'heal', 'bolt'], skipfin: ['Prowler', 'leap', 'stomp'], fluffcoon: ['Guardian', 'root', 'spin'], driftle: ['Guardian', 'tuck', 'pull'],
   ottershell: ['Bruiser', 'zoom', 'spin'], melonwhale: ['Guardian', 'gust', 'stomp'], donuseal: ['Helper', 'cheer', 'pull'], jellifrog: ['Caster', 'leap', 'puddle'],
   snowfox: ['Prowler', 'blink', 'spin'], dripfrog: ['Helper', 'mend', 'snare'], starjelly: ['Caster', 'root', 'burst'], yetiny: ['Bruiser', 'leap', 'spin'],
-  nessling: ['Guardian', 'root', 'stomp'], tusklet: ['Guardian', 'dash', 'pull'], nimbowhale: ['Helper', 'cheer', 'burst'], kettlephant: ['Guardian', 'gust', 'scorch'],
+  nessling: ['Guardian', 'root', 'stomp'], tusklet: ['Guardian', 'dash', 'pull'], nimbowhale: ['Guardian', 'tuck', 'burst'], kettlephant: ['Bruiser', 'gust', 'scorch'],
   // Spark
-  buzzlet: ['Sharpshooter', 'zoom', 'triple'], voltvole: ['Helper', 'heal', 'snare'], oinkwatt: ['Bruiser', 'dash', 'drain'], tuxpurr: ['Caster', 'blink', 'bolt'],
-  zapuff: ['Guardian', 'gust', 'spin'], glidenut: ['Prowler', 'leap', 'bolt', 1], glazemew: ['Helper', 'mend', 'pull'], lemonzest: ['Sharpshooter', 'hopback', 'scorch'],
-  candraffe: ['Sharpshooter', 'root', 'bolt'], twistret: ['Prowler', 'zoom', 'spin'], moonbun: ['Helper', 'heal', 'burst'], cometail: ['Prowler', 'blink', 'triple', 1],
-  dreampir: ['Caster', 'gust', 'snare'], glimmoth: ['Caster', 'blink', 'flare'], magnebug: ['Guardian', 'dash', 'pull'],
+  buzzlet: ['Caster', 'zoom', 'triple'], voltvole: ['Sharpshooter', 'hopback', 'triple'], oinkwatt: ['Guardian', 'dash', 'drain'], tuxpurr: ['Caster', 'blink', 'bolt'],
+  zapuff: ['Bruiser', 'gust', 'spin'], glidenut: ['Sharpshooter', 'leap', 'bolt'], glazemew: ['Helper', 'mend', 'pull'], lemonzest: ['Caster', 'hopback', 'scorch'],
+  candraffe: ['Caster', 'root', 'bolt'], twistret: ['Sharpshooter', 'zoom', 'bolt'], moonbun: ['Helper', 'heal', 'burst'], cometail: ['Sharpshooter', 'blink', 'triple'],
+  dreampir: ['Caster', 'gust', 'snare'], glimmoth: ['Caster', 'blink', 'flare'], magnebug: ['Prowler', 'dash', 'pull'],
   // Stone
-  pebblet: ['Bruiser', 'tuck', 'spin'], cragcrab: ['Guardian', 'tuck', 'pull'], dustmole: ['Prowler', 'blink', 'stomp'], rubblet: ['Guardian', 'root', 'stomp'],
-  siamew: ['Prowler', 'leap', 'drain'], coconutkin: ['Guardian', 'dash', 'spin'], pretzelisk: ['Caster', 'root', 'snare'], shroomouse: ['Helper', 'mend', 'puddle'],
-  ringbear: ['Bruiser', 'zoom', 'stomp'], gargoylet: ['Bruiser', 'leap', 'stomp'], geodeer: ['Caster', 'chill', 'bolt'], koalith: ['Guardian', 'tuck', 'snare'],
+  pebblet: ['Guardian', 'tuck', 'spin'], cragcrab: ['Bruiser', 'tuck', 'pull'], dustmole: ['Prowler', 'blink', 'stomp'], rubblet: ['Guardian', 'root', 'stomp'],
+  siamew: ['Prowler', 'leap', 'drain'], coconutkin: ['Guardian', 'dash', 'spin'], pretzelisk: ['Caster', 'root', 'snare'], shroomouse: ['Caster', 'blink', 'puddle'],
+  ringbear: ['Guardian', 'zoom', 'stomp'], gargoylet: ['Guardian', 'leap', 'stomp'], geodeer: ['Sharpshooter', 'chill', 'bolt'], koalith: ['Guardian', 'tuck', 'snare'],
 };
 // The elements of the library's pets, as Pet Farm has them (test/beacon.js checks every one against data.js).
 const LIB_EL = { Leaf: 'petalpuff acornip bambear patchkit yuzubara snoozloth strawbun pinepine cupcowl mallowlamb peapillar bloomicorn truffowl maplander',
