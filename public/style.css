@@ -2731,3 +2731,15 @@ body:has(.modal) #sitebar .sb.tsb:not(.hot) { display: none; }
 @media (max-width: 560px) { .al-row { grid-template-columns: 32px minmax(0, 1fr); } .al-row .btn.sm { grid-column: 1 / -1; } }
 @media (max-width: 560px) { .tp-foot > [data-tour=alerts] { flex-basis: 100%; } }
 @media (max-width: 560px) { .talerts h2 { font-size: 24px; } }
+
+/* ---------- Hidden games (admin.js paintHidden; app.js testTag) ---------- */
+/* the label on a hidden game's card or Today tile, seen only by hosts and the players on its list */
+.gtest { display: inline-block; align-self: flex-start; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 800; line-height: 1.5;
+  background: var(--lantern); color: var(--ink); border: 2px solid var(--ink); white-space: nowrap; }
+.gmini .pic .gtest { position: absolute; left: 8px; bottom: 8px; z-index: 2; }
+.ttile .gtest { display: table; margin: 1px 0; font-size: 11px; padding: 0 6px; }
+.hidnew, .hidadd { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+.hidnew select, .hidadd input { flex: 1 1 200px; min-width: 0; }
+.hidgame .hidhead { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.hidgame .hidhead b { font-size: 18px; }
+.hidgame .mlist { margin: 6px 0; }
