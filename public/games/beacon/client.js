@@ -33,6 +33,10 @@ const I = {
 const clock = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return `${s / 60 | 0}:${String(s % 60).padStart(2, '0')}`; };
 const KINDS = ['h', 'm', 't', 'B', 'c', 'w', 'd'];
 const ELN = { Tide: ['Tide', 'Fala'], Ember: ['Ember', 'Żar'], Leaf: ['Leaf', 'Liść'], Stone: ['Stone', 'Kamień'], Spark: ['Spark', 'Iskra'] };
+// what each role does in a match, for the role guide under the role buttons on the pick screen
+const ROLE_JOB = { Guardian: ['Go into fights first and guard your Lookouts.', 'Wchodź do walki pierwszy i pilnuj swoich wież.'], Bruiser: ['Chase foes that stray from their team.', 'Goń wrogów, którzy odeszli od swojej drużyny.'],
+  Sharpshooter: ['Walk a road with your parade and bop baby pets for acorns.', 'Idź drogą ze swoją paradą i zbieraj żołędzie za małe zwierzaki.'], Caster: ['Clear parades fast and hit groups with powers.', 'Szybko rozbijaj parady i trafiaj mocami w grupy.'],
+  Helper: ['Walk with your Sharpshooter and keep them safe.', 'Chodź ze swoim Strzelcem i dbaj o niego.'], Prowler: ['Roam the woods, then jump out at foes on the roads.', 'Krąż po lesie i wyskakuj na wrogów na drogach.'] };
 const ROLE_N = { Any: ['Any', 'Każdy'], Guardian: ['Guardian', 'Strażnik'], Bruiser: ['Bruiser', 'Zawadiaka'], Sharpshooter: ['Sharpshooter', 'Strzelec'], Caster: ['Caster', 'Czarodziej'], Helper: ['Helper', 'Pomocnik'], Prowler: ['Prowler', 'Tropiciel'] };
 const ROLE_TIP = { Guardian: ['Stands in front of friends and stops foes.', 'Stoi przed przyjaciółmi i zatrzymuje wrogów.'], Bruiser: ['Fights up close and can take hits.', 'Walczy z bliska i wytrzyma ciosy.'],
   Sharpshooter: ['Stays behind and hits from far away.', 'Stoi z tyłu i bije z daleka.'], Caster: ['Keeps its distance and hits with powers.', 'Trzyma dystans i bije mocami.'],
@@ -157,7 +161,7 @@ export function mount(app, ctx) {
       <canvas class="bc-mini" id="bc-mini" width="232" height="232" aria-label="${L('Map. Click to walk there.', 'Mapa. Kliknij, by tam iść.')}"></canvas>
       <div class="bc-dock" id="bc-dock" hidden>
         <div class="bc-fxrow" id="bc-fx"></div>
-        <div class="bc-me"><div class="bc-face" id="bc-face"></div><div class="bc-bars"><div class="bc-hp"><i id="bc-hpf"></i><span id="bc-hpt"></span></div><div class="bc-xp"><i id="bc-xpf"></i></div></div><b class="bc-lv" id="bc-lv"></b></div>
+        <div class="bc-me"><div class="bc-face" id="bc-face"></div><div class="bc-bars"><div class="bc-hp"><i id="bc-hpf"></i><span id="bc-hpt"></span></div><div class="bc-xrow"><b class="bc-lv" id="bc-lv"></b><div class="bc-xp" title="${L('Experience to the next level', 'Doświadczenie do następnego poziomu')}"><i id="bc-xpf"></i></div></div></div></div>
         <div class="bc-abs" id="bc-abs"></div>
         <div class="bc-bag"><div class="bc-items" id="bc-items"></div>
           <button type="button" class="bc-shopb" data-a="shop" id="bc-shopb">${I.acorn}<b id="bc-ac">0</b><span>${L('Shop', 'Sklep')}</span>${touch ? '' : '<kbd>B</kbd>'}</button></div>
@@ -404,7 +408,7 @@ export function mount(app, ctx) {
     setHtml($('bc-face'), petImg({ sp: hero, lv: 20 }, 54, 'bc-fpi')); petPics($('bc-face'));
     $('bc-face').style.setProperty('--el', EL_COL[HEROES[hero].el]);
     if (r) { const fr = r[5] / Math.max(1, r[6]); $('bc-hpf').style.width = (fr * 100).toFixed(1) + '%'; $('bc-hpt').textContent = `${r[5]} / ${r[6]}`; $('bc-hpf').classList.toggle('low', fr < .3); }
-    $('bc-xpf').style.width = (my.lv >= MAX_LV ? 100 : Math.min(100, my.xp / XP_NEED(my.lv) * 100)) + '%'; $('bc-lv').textContent = my.lv;
+    $('bc-xpf').style.width = (my.lv >= MAX_LV ? 100 : Math.min(100, my.xp / XP_NEED(my.lv) * 100)) + '%'; $('bc-lv').textContent = `${L('Lv', 'Poz.')} ${my.lv}`;
     $('bc-ac').textContent = my.ac;
     renderAbs(); renderItems();
     renderFx();
@@ -766,7 +770,7 @@ export function mount(app, ctx) {
     const lockBtn = S.me >= 0 && !locked ? `<button type="button" class="btn big bc-go" data-a="lock"${!ready || !myTurn ? ' disabled' : ''}>${myTurn ? L('Lock in', 'Wybieram') : L('Wait for your turn', 'Poczekaj na swoją kolej')}</button>` : '';
     return `<div class="bc-pin bc-pick${myTurn ? ' myturn' : ''}"><div class="bc-turn ${locked ? 'done' : myTurn ? 'me' : 'wait'}" style="--tc:${who ? TEAM_COL[wt] : 'var(--ink)'}"><span class="bc-pt${sec <= 10 ? ' low' : ''}" id="bc-pickt" style="--f:${Math.min(1, ms / PICK_TURN).toFixed(3)}" aria-label="${L('Seconds left for this pick', 'Sekundy na ten wybór')}"><b>${sec}</b></span><div class="bc-tmsg"><h2>${head}</h2><p>${sub}</p></div>${lockBtn}${track}</div>
       <div class="bc-p3">${teamCol(myTeam, mates, S.me >= 0)}
-        <div class="bc-pmid">${card}<div class="pills bc-roles">${['', ...ROLES].map(r => `<button type="button" class="pill${roleFilter === r ? ' on' : ''}" data-a="role" data-v="${r}">${r ? esc(ln(ROLE_N[r])) : L('All', 'Wszystkie')}</button>`).join('')}</div>
+        <div class="bc-pmid">${card}<div class="pills bc-roles">${['', ...ROLES].map(r => `<button type="button" class="pill${roleFilter === r ? ' on' : ''}" data-a="role" data-v="${r}">${r ? esc(ln(ROLE_N[r])) : L('All', 'Wszystkie')}</button>`).join('')}</div>${roleFilter ? `<p class="bc-rguide one"><b>${esc(ln(ROLE_N[roleFilter]))}</b> ${esc(ln(ROLE_TIP[roleFilter]))} ${esc(ln(ROLE_JOB[roleFilter]))}</p>` : `<div class="bc-rguide"><ul>${ROLES.map(r => `<li><b>${esc(ln(ROLE_N[r]))}</b> ${esc(ln(ROLE_TIP[r]))}</li>`).join('')}</ul></div>`}
           <div class="bc-pgrid">${grid}</div></div>${teamCol(theirTeam, foes, false)}</div></div>`;
   }
   function loadHtml() {

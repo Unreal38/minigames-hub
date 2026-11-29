@@ -132,7 +132,7 @@ export function createScene(canvas, opts = {}) {
   nightScene(scene, { wx: { size: 60 } });
   res.prep?.(scene);
 
-  let M = null, world = null, myTeam = 'b', meId = 0, T = 0, waterM = null, fogMesh = null, puffMesh = null, puffs = [], fogCv = null, fogTex = null, fogA = null, fogT = 0;
+  let M = null, world = null, myTeam = 'b', meId = 0, T = 0, waterM = null, foamM = null, fogMesh = null, puffMesh = null, puffs = [], fogCv = null, fogTex = null, fogA = null, fogT = 0;
   const v3 = new THREE.Vector3(), v4 = new THREE.Vector3();
   const P = (x, y, z) => new THREE.Vector3(x, y, z);
 
@@ -154,6 +154,13 @@ export function createScene(canvas, opts = {}) {
     strip(deco, -e, -e, e, e, 11.5, SAND, top(GY.sand));
     // the roads between the glades (the lamp web), bridges over the bay
     for (const g of M.roads) { strip(deco, g.a.x, g.a.z, g.b.x, g.b.z, 3.6, PATH_EDGE, top(GY.roadEdge)); strip(deco, g.a.x, g.a.z, g.b.x, g.b.z, 2.9, PATH, top(GY.road)); }
+    // kerb stones along the road sides, so the roads don't end in a ruler-straight line
+    { const kr = mulberry(23);
+      for (const g of M.roads) { const dx = g.b.x - g.a.x, dz = g.b.z - g.a.z, len = Math.hypot(dx, dz), ux = dx / len, uz = dz / len;
+        for (let d = 1; d < len - 1; d += few ? 2.6 : 1.3) for (const sd of [-1, 1]) { if (kr() < .35) continue;
+          const o = 1.75 + kr() * .35, x = g.a.x + ux * d - uz * o * sd, z = g.a.z + uz * d + ux * o * sd;
+          if (Math.abs(x - z) < 6.5 || M.glades.some(q => Math.hypot(q.x - x, q.z - z) < q.r + .5) || M.nearLane(x, z) < 1.6) continue;
+          const sz = .16 + kr() * .16, m = put(deco, new THREE.DodecahedronGeometry(sz, 0), flat(kr() < .5 ? STONE : STONE_LT), x, GY.road - .03 + sz * .25, z); m.scale.y = .55; m.rotation.y = kr() * 6; } } }
     // camp groves in the woods: a mossy floor and the two trails out to the roads
     for (const g of M.groves || []) { disc(deco, g.r + .6, '#93c873', g.x, top(GY.grove), g.z, 28);
       for (const t of g.trails) { strip(deco, g.x, g.z, t.x, t.z, 2.3, PATH_EDGE, top(GY.trailEdge)); strip(deco, g.x, g.z, t.x, t.z, 1.7, '#dcc28a', top(GY.trail)); } }
@@ -164,6 +171,8 @@ export function createScene(canvas, opts = {}) {
     // homes: a round pad (it heals you and lets you shop), the acorn stall, a picnic of folk cheering
     for (const tm of ['b', 'r']) { const b = M.base[tm];
       disc(deco, HOME_R, tm === 'b' ? '#cfe3f5' : '#f6d6cf', b.x, top(GY.home), b.z, 36); ringOfStones(deco, b.x, b.z, HOME_R - .55, 26, .34, GY.home + .012, 5);
+      { const band = put(deco, new THREE.RingGeometry(HOME_R * .66, HOME_R * .66 + .34, 48).rotateX(-Math.PI / 2), flat(TEAM_COL[tm]), b.x, GY.cobble, b.z); band.material.transparent = true; band.material.opacity = .55; band.userData.dyn = true;
+        for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283 + .39, d = put(deco, new THREE.CircleGeometry(i % 2 ? .3 : .46, 4).rotateX(-Math.PI / 2), flat('#ffffff'), b.x + Math.cos(a) * HOME_R * .5, GY.cobble, b.z + Math.sin(a) * HOME_R * .5); d.rotation.y = -a; d.material.transparent = true; d.material.opacity = .7; d.userData.dyn = true; } }
       const st = M.stall(tm), g = new THREE.Group(); g.position.set(st.x, 0, st.z); g.rotation.y = tm === 'b' ? Math.PI * .75 : -Math.PI * .25;
       // the acorn stall: a plank counter under a striped awning in the team colour, with baskets, a barrel and a crate
       put(g, new THREE.BoxGeometry(3.0, .9, 1.3), flat(WOOD_LT), 0, .45, 0); put(g, new THREE.BoxGeometry(3.2, .12, 1.5), flat('#e2b47e'), 0, .96, 0);
@@ -192,6 +201,9 @@ export function createScene(canvas, opts = {}) {
     waterM = new THREE.MeshBasicMaterial({ color: WATER, transparent: true, opacity: .92 });
     const wl = Math.hypot(e * 2, e * 2), water = new THREE.Mesh(new THREE.BoxGeometry(8, .06, wl), waterM); water.position.set(0, top(GY.water), 0); water.userData.noFog = true; water.rotation.y = Math.atan2(2 * e, 2 * e); world.add(water);
     const shineM = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .25, depthWrite: false });
+    // a line of foam where the water meets the sand
+    foamM = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .6, depthWrite: false });
+    for (const sd of [-1, 1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(.3, wl).rotateX(-Math.PI / 2), foamM); m.position.set(sd * 3.86 * Math.SQRT1_2, GY.shine, -sd * 3.86 * Math.SQRT1_2); m.rotation.y = water.rotation.y; m.userData.noFog = true; world.add(m); }
     for (let i = 0; i < 18; i++) { const u = (i + .5) / 18 * 2 - 1, m = new THREE.Mesh(new THREE.PlaneGeometry(.9 + (i % 3) * .4, .14), shineM); m.rotation.x = -Math.PI / 2; m.rotation.z = Math.PI / 4; m.position.set(u * e + ((i * 37) % 5 - 2) * .6, GY.shine, u * e - ((i * 37) % 5 - 2) * .6); m.userData.shine = i; world.add(m); }
     buildWalls(); buildWoods(); buildGrass(); buildFog(); buildGlades();
     // the folk at home, cheering their team on
@@ -760,22 +772,25 @@ export function createScene(canvas, opts = {}) {
     if (src.k === 'c') return { geo: pebGeo, col: '#c9a36a', trail: ['#fff4e2'], size: .8 };
     const el = HEROES[src.hero]?.el;
     return {
-      Ember: { geo: orbGeo, col: '#ffb347', trail: ['#ff7a2f', '#ffd34d', '#ff4a2a'], glow: '#ff8a3a', size: 1.5, fire: 1, hero: 1 },
-      Tide: { geo: orbGeo, col: '#bfeaff', trail: ['#7fd1ff', '#ffffff'], glow: '#4fb8ff', size: 1.5, bub: 1, hero: 1 },
-      Leaf: { geo: leafGeo, col: '#7ad66b', trail: ['#9fe08a', '#4f9e48'], glow: '#7ad66b', size: 1.6, spin: 1, hero: 1 },
-      Spark: { geo: boltGeo, col: '#fff27a', trail: ['#fff27a', '#ffffff'], glow: '#ffe14a', size: 1.6, zap: 1, hero: 1 },
-      Stone: { geo: pebGeo, col: '#b9ada0', trail: ['#d9cfc4'], glow: '#d9cfc4', size: 1.6, hero: 1 },
+      Ember: { geo: orbGeo, col: '#ffb347', trail: ['#ff7a2f', '#ffd34d', '#ff4a2a'], glow: '#ff8a3a', size: 1.7, fire: 1, hero: 1 },
+      Tide: { geo: orbGeo, col: '#bfeaff', trail: ['#7fd1ff', '#ffffff'], glow: '#4fb8ff', size: 1.7, bub: 1, hero: 1 },
+      Leaf: { geo: leafGeo, col: '#7ad66b', trail: ['#9fe08a', '#4f9e48'], glow: '#7ad66b', size: 1.8, spin: 1, hero: 1 },
+      Spark: { geo: boltGeo, col: '#fff27a', trail: ['#fff27a', '#ffffff'], glow: '#ffe14a', size: 1.8, zap: 1, hero: 1 },
+      Stone: { geo: pebGeo, col: '#b9ada0', trail: ['#d9cfc4'], glow: '#d9cfc4', size: 1.7, hero: 1 },
     }[el] || { geo: orbGeo, col: '#ffffff', trail: ['#ffffff'], size: 1 };
   }
   // a shot from entity a to entity b (homing on where b is drawn), landing in ms
+  const tailGeo = new THREE.ConeGeometry(1, 1, 6).rotateX(-Math.PI / 2).translate(0, 0, -.5), tailMat = c => { const k = 't' + c; return pMats[k] || (pMats[k] = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .75, depthWrite: false })); };
   function shot(aId, bId, ms, c, from, to) {
     const A = ents.get(aId), B = ents.get(bId), L = shotLook(A);
     const m = new THREE.Mesh(L.geo, pMat(c === 2 ? '#ffffff' : L.col)); m.scale.setScalar(L.size * (c === 2 ? 1.35 : 1));
     const g = new THREE.Group(); g.add(m);
+    // a comet tail behind hero and tower shots, so a shot reads as flying even on the low graphics level
+    let tail = null; if (L.glow) { tail = new THREE.Mesh(tailGeo, tailMat(c === 2 ? '#ffd34d' : L.glow)); tail.scale.set(L.size * .2, L.size * .2, L.size * (L.hero ? 1.5 : 1.1)); g.add(tail); }
     if (L.glow && !few) { const s = new THREE.Sprite(glowMat(c === 2 ? '#ffb547' : L.glow)); s.scale.setScalar((L.hero ? 1.9 : 1.3) * L.size * (c === 2 ? 1.5 : 1)); g.add(s); }
     const fx0 = A ? A.x : from[0], fz0 = A ? A.z : from[1], fy = A ? (A.k === 't' ? 4.4 : A.k === 'B' ? 8.3 : A.fly ? A.fly + 1 : A.H * .6) : 1;
-    g.position.set(fx0, fy, fz0); scene.add(g);
-    shots.push({ g, m, L, a: aId, b: bId, t0: T, dur: Math.max(.08, ms / 1000), sx: fx0, sy: fy, sz: fz0, ex: to ? to[0] : B?.x ?? fx0, ez: to ? to[1] : B?.z ?? fz0, c, tr: 0, arc: A?.k === 'm' ? .8 : A?.k === 't' || A?.k === 'B' ? -1.2 : .25 });
+    g.position.set(fx0, fy, fz0); scene.add(g); if (L.hero) glowAt(fx0, fy, fz0, L.glow, 1.7, .16);
+    shots.push({ g, m, tail, L, a: aId, b: bId, t0: T, dur: Math.max(.08, ms / 1000), sx: fx0, sy: fy, sz: fz0, ex: to ? to[0] : B?.x ?? fx0, ez: to ? to[1] : B?.z ?? fz0, c, tr: 0, arc: A?.k === 'm' ? .8 : A?.k === 't' || A?.k === 'B' ? -1.2 : .25 });
   }
   function stepShots(dt) {
     for (let i = shots.length - 1; i >= 0; i--) {
@@ -784,6 +799,7 @@ export function createScene(canvas, opts = {}) {
       const ey = s.ey ?? .8, x = s.sx + (s.ex - s.sx) * u, z = s.sz + (s.ez - s.sz) * u, y = s.sy + (ey - s.sy) * u + Math.sin(u * Math.PI) * s.arc;
       const px = s.g.position.x, pz = s.g.position.z; s.g.position.set(x, y, z);
       if (s.L.spin) s.m.rotation.set(T * 14, Math.atan2(x - px, z - pz), 0); else s.m.rotation.y = Math.atan2(x - px, z - pz);
+      if (s.tail) s.tail.rotation.y = Math.atan2(x - px, z - pz);
       if (s.L.zap) s.m.scale.setScalar(s.L.size * (.8 + Math.random() * .5));
       s.tr -= dt; if (s.tr <= 0) { s.tr = few ? .05 : .022;
         fx.burst(s.g.position.clone(), { n: s.L.fire ? 2 : 1, colors: s.L.trail, speed: .4, up: s.L.fire ? 1.2 : .2, size: .2 * s.L.size, life: s.L.fire ? .4 : .3, shape: s.L.bub ? RING : s.L.zap ? STAR : DOT, grav: s.L.fire ? -2 : 0, drag: 3 }); }
@@ -794,7 +810,7 @@ export function createScene(canvas, opts = {}) {
     const p = s.g.position.clone(), L = s.L, big = s.c === 2;
     fx.burst(p, { n: few ? 5 : big ? 16 : 9, colors: big ? ['#ffffff', '#ffd34d', '#ff9f43'] : [...L.trail, '#ffffff'], speed: big ? 5 : 3.2, up: 2, size: big ? .3 : .22, life: .35, shape: big ? STAR : L.bub ? RING : DOT, grav: 4, drag: 4 });
     if (L.fire && !few) for (let i = 0; i < 4; i++) fx.rise(p, { color: ['#ff7a2f', '#ffd34d'], size: .26, life: .5, speed: 1.6, wobble: .8 });
-    if (L.hero) { wave(p.x, p.z, big ? 1.5 : 1.05, L.glow, .3, .25, true); glowAt(p.x, p.y, p.z, big ? '#fff2b0' : '#ffffff', big ? 3 : 2.1, .2); }
+    if (L.glow) { wave(p.x, p.z, big ? 1.7 : L.hero ? 1.3 : 1.5, L.glow, .32, .25, true); glowAt(p.x, p.y, p.z, big ? '#fff2b0' : '#ffffff', big ? 3 : 2.1, .2); }
   }
 
   // ---------- quick meshes: swipes, shockwaves, spikes, lines, bubbles ----------
@@ -885,11 +901,14 @@ export function createScene(canvas, opts = {}) {
   // ---------- events from the match ----------
   const posOf = id => { const e = ents.get(id); return e && !e.gone ? e : null; };
   const elOf = e => e && e.k === 'h' ? HEROES[e.hero]?.el : '';
+  const colGeo = new THREE.CylinderGeometry(1, 1, 1, 18, 1, true).translate(0, .5, 0), q2 = (m, life, upd) => q(m, life, upd);
   function onEv(ev) {
     const t = ev.t;
     if (t === 'gl' && M?.glades[ev.g]) { const q = M.glades[ev.g], c = TEAM_COL[ev.tm]; glowGlade(ev.g);
       fx.burst(P(q.x, 2.6, q.z), { n: few ? 10 : 26, colors: [c, '#ffffff', '#fff2b0'], shape: STAR, speed: 4, up: 3, size: .3, life: .9, grav: 2 });
-      wave(q.x, q.z, q.r, c, .7); return; }
+      wave(q.x, q.z, q.r, c, .7);
+      const col = new THREE.Mesh(colGeo, colMat(c, .5, true)); col.position.set(q.x, .3, q.z); col.renderOrder = 6;
+      q2(col, 1.1, u => { const w = 1.5 * (u < .15 ? ease(u / .15) : 1 - (u - .15) * .5); col.scale.set(w, 3 + ease(u) * 11, w); col.material.opacity = .5 * (1 - u * u); }); return; }
     if (t === 'gd' && M?.glades[ev.g]) { const q = M.glades[ev.g]; fx.puff(P(q.x, 1.8, q.z), { n: few ? 4 : 9, color: ['#d9dde6', '#ffffff'], size: .6, speed: .8, life: 1 }); return; }
     if (t === 'atk') { const a = posOf(ev.a), b = posOf(ev.b); if (!a) return;
       if (a.k === 'h' || a.k === 'm' || a.k === 'c') { a.lunge = 1; a.lungeR = !!ev.r; if (b) { a.lungeDir = Math.atan2(b.x - a.x, b.z - a.z); } }
@@ -1131,7 +1150,7 @@ export function createScene(canvas, opts = {}) {
     const me = hereMe(); reachRing.visible = !!(me && hv && hv.team !== myTeam && !aimSpec); if (reachRing.visible) { reachRing.position.set(me.x, GY.hover, me.z); reachRing.scale.setScalar(myReach); }
     drawAim();
     // water shimmer, folk at home, the pick-screen pet
-    if (waterM) waterM.color.set(night ? '#2f6c9a' : WATER);
+    if (waterM) waterM.color.set(night ? '#2f6c9a' : WATER); if (foamM) foamM.opacity = (night ? .3 : .55) + Math.sin(T * 1.6) * .12;
     for (const f of folk) { f.hop = Math.max(0, f.hop - dt); const h = f.hop > 0 ? Math.abs(Math.sin(T * 10 + f.ph)) * .5 : 0; f.wrap.position.y = .1 + h; animateAvatar(f.av, T, { seed: f.i, hop: h, active: f.hop > 0 }); }
     if (preview) { preview.rotation.y = Math.sin(T * .7) * .6 + .4 * (previewTeam === 'b' ? 1 : -1); const u = T - preview.userData.t0; preview.position.y = .1 + Math.abs(Math.sin(T * 3)) * .12; preview.scale.setScalar(1.25 * Math.min(1, ease(Math.min(1, u * 4)) * 1.08)); if (preview.children[0]) wiggle(preview.children[0], T, 3, .8); }
     if ((fogT -= dt) <= 0) { fogT = .1; paintFog(.1); }

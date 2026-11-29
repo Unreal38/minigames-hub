@@ -640,7 +640,32 @@ body.night .bc .bc-ab.bc-sm { color: var(--on-paper); }
 .bc .bc-bagn { margin: 6px 0 0; font-size: 13.5px; font-weight: 700; color: var(--on-paper); } .bc .bc-bagn.full { color: var(--bad-tx); }
 /* PC: the lit-glades score sits right above the minimap (Kuba), then the signals, then the players */
 @media (min-width: 761px) and (min-height: 561px) {
-  .bc .chip.bc-score { position: fixed; left: 14px; bottom: 252px; width: 232px; box-sizing: border-box; justify-content: center; margin: 0; z-index: 1; }
+  .bc .chip.bc-score { position: fixed; left: 14px; bottom: 294px; width: 232px; box-sizing: border-box; justify-content: center; margin: 0; z-index: 1; }
   .bc.pre .chip.bc-score { display: none; }
-  .bc .bc-pings { bottom: 300px; } .bc .bc-mates { bottom: 342px; }
+  .bc .bc-pings { bottom: 14px; } .bc .bc-mini { bottom: 56px; } .bc .bc-mates { bottom: 342px; }
 }
+
+/* role guide under the role buttons on the pick screen */
+.bc .bc-rguide { margin: 6px 0 0; padding: 7px 11px; background: var(--card); border: 2px solid var(--card-edge); border-radius: 12px; color: var(--on-paper); font-size: 13.5px; line-height: 1.35; }
+.bc .bc-rguide b { color: var(--acc-tx); margin-right: 4px; }
+.bc .bc-rguide summary { cursor: pointer; font-weight: 800; color: var(--soft-tx); }
+.bc .bc-rguide ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; }
+@media (max-width: 760px) { .bc .bc-rguide ul { grid-template-columns: 1fr; } }
+
+/* main bar: three clear sections (your pet, powers, bag), bigger hearts bar, level next to the XP bar */
+.bc .bc-me { grid-template-columns: auto 190px; }
+.bc .bc-hp { height: 24px; border-radius: 12px; } .bc .bc-hp span { font-size: 14px; line-height: 20px; }
+.bc .bc-xrow { display: flex; align-items: center; gap: 6px; margin-top: 5px; }
+.bc .bc-xrow .bc-lv { position: static; flex: none; font-size: 12.5px; padding: 1px 8px; border-radius: 99px; white-space: nowrap; }
+.bc .bc-xrow .bc-xp { flex: 1; height: 10px; border-radius: 5px; margin: 0; border: 2px solid var(--ink); box-sizing: border-box; }
+.bc .bc-ab > b { font-size: 11px; }
+.bc .bc-ab.bc-sm { align-self: center; }
+.bc .bc-shopb { height: 38px; font-size: 16px; } .bc .bc-shopb b { font-size: 18px; }
+@media (min-width: 761px) and (min-height: 561px) {
+  .bc .bc-dock { align-items: center; gap: 0; padding: 10px 14px; }
+  .bc .bc-abs, .bc .bc-bag { margin-left: 14px; padding-left: 14px; border-left: 2px solid var(--card-edge); }
+  .bc .bc-abs { align-self: stretch; align-items: center; gap: 9px; }
+  .bc .bc-ab.bc-sm:first-of-type, .bc .bc-ab:not(.bc-sm) + .bc-ab.bc-sm { margin-left: 8px; }
+  .bc .bc-it { width: 40px; height: 40px; }
+}
+@media (max-width: 760px), (max-height: 560px) { .bc .bc-me { grid-template-columns: auto 104px; } .bc .bc-hp { height: 20px; } .bc .bc-hp span { font-size: 12px; line-height: 16px; } .bc .bc-shopb { height: 32px; font-size: 14px; } .bc .bc-shopb b { font-size: 15px; } .bc .bc-ab > b { font-size: 9.5px; } }
