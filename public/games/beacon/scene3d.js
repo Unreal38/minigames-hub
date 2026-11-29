@@ -312,7 +312,7 @@ export function createScene(canvas, opts = {}) {
     bar(e.x, y, e.z, w + .1, h + .08, '#2a2336');
     if (lg > fr) bar(e.x, y, e.z, w * lg, h, '#fff3c4', -w / 2 + w * lg / 2);
     bar(e.x, y, e.z, w * fr, h, col, -w / 2 + w * fr / 2);
-    if (e.k === 'h' && e.max >= 300) for (let i = 1; i * 100 < e.max; i++) { const u = i * 100 / e.max; if (u < fr) bar(e.x, y, e.z, .025, h, '#2a2336', -w / 2 + w * u); } // a notch every 100 hearts
+    if (e.k === "h" && e.max >= 300) { const st = e.max >= 900 ? 200 : 100; for (let i = 1; i * st < e.max; i++) { const u = i * st / e.max; if (u < fr) bar(e.x, y, e.z, .025, h, "#2a2336", -w / 2 + w * u); } } // a notch every 100 (200 on big pets) hearts
     if (e.fl & 16) bar(e.x, y + h * .9, e.z, w, h * .35, '#ffffff');
   }
 

@@ -8,10 +8,11 @@ export const TICK = 50;                 // fast() runs every 50 ms
 export const SIZES = [3, 5];            // 3v3 on two lanes, 5v5 on three
 export const PICK_MS = 30000, TEAM_MS = 45000, LOAD_MS = 2200;
 export const MATCH = { storm: 15 * 60, cap: 25 * 60 };   // storm tide at 15:00 (structures take double), hard end at 25:00
-export const ECON = { start: 60, every: 2, last: 4, rainbow: 1, buffCamp: 20, camp: 15, tower: 40, bop: 30, whale: 50, assist: 10 };
+export const ECON = { start: 60, every: 6, last: 3, rainbow: 1, buffCamp: 14, camp: 10, tower: 30, bop: 20, whale: 30, assist: 6 };
 export const WAVE = { first: 3, every: 22 };
 export const RESPAWN = lv => 5 + lv;    // seconds a knocked-out pet floats home in its balloon
 export const MAX_LV = 8;
+export const XP_NEED = lv => 100 + 35 * (lv - 1);   // xp from level lv to the next
 export const VR = { hero: 11, minion: 7, tower: 9, beacon: 13, ward: 9 };   // how far each thing lights the fog
 export const HOME_R = 9;                // home pad radius: heals and lets you shop
 export const ELS = ['Leaf', 'Ember', 'Tide', 'Spark', 'Stone'];
@@ -22,25 +23,25 @@ export const TEAM_COL = { b: '#3d8fd6', r: '#e0533f' };
 // ---------- hero pets ----------
 // Species gives the basic attack and Q/E; the element gives R (one power per element).
 export const HEROES = {
-  sproutle: { el: 'Leaf', role: 'Guardian', range: 2.6, dmg: 44, cd: .9, hp: 600, col: '#9fe08a', q: 'dash', e: 'stomp', diff: 1,
+  sproutle: { el: 'Leaf', role: 'Guardian', range: 2.6, dmg: 35, cd: .9, hp: 960, col: '#9fe08a', q: 'dash', e: 'stomp', diff: 1,
     qn: ['Shell roll', 'Toczenie'], en: ['Sprout snare', 'Sidła'] },
-  mossbun: { el: 'Leaf', role: 'Helper', range: 6, dmg: 22, cd: .8, hp: 420, col: '#9fe08a', q: 'heal', e: 'puddle', diff: 1,
+  mossbun: { el: 'Leaf', role: 'Helper', range: 6, dmg: 18, cd: .8, hp: 670, col: '#9fe08a', q: 'heal', e: 'puddle', diff: 1,
     qn: ['Moss patch', 'Mech'], en: ['Burr toss', 'Rzep'] },
-  cindercub: { el: 'Ember', role: 'Sharpshooter', range: 7.5, dmg: 34, cd: .75, hp: 400, col: '#ffb060', q: 'hopback', e: 'triple', diff: 1,
+  cindercub: { el: 'Ember', role: 'Sharpshooter', range: 7.5, dmg: 27, cd: .75, hp: 640, col: '#ffb060', q: 'hopback', e: 'triple', diff: 1,
     qn: ['Tail flick', 'Machnięcie'], en: ['Ember spit', 'Iskry'] },
-  toastoad: { el: 'Ember', role: 'Guardian', range: 3.5, dmg: 30, cd: .8, hp: 520, col: '#ffd27a', q: 'root', e: 'pull', diff: 2,
+  toastoad: { el: 'Ember', role: 'Guardian', range: 3.5, dmg: 24, cd: .8, hp: 830, col: '#ffd27a', q: 'root', e: 'pull', diff: 2,
     qn: ['Sticky tongue', 'Język'], en: ['Belly flop', 'Plask'] },
-  puddlepup: { el: 'Tide', role: 'Helper', range: 6, dmg: 22, cd: .8, hp: 420, col: '#8fd8ff', q: 'heal', e: 'puddle', diff: 1,
+  puddlepup: { el: 'Tide', role: 'Helper', range: 6, dmg: 18, cd: .8, hp: 670, col: '#8fd8ff', q: 'heal', e: 'puddle', diff: 1,
     qn: ['Splash', 'Chlust'], en: ['Puddle', 'Kałuża'] },
-  axolily: { el: 'Tide', role: 'Caster', range: 6.5, dmg: 30, cd: .85, hp: 400, col: '#ff9fd0', q: 'blink', e: 'burst', diff: 2,
+  axolily: { el: 'Tide', role: 'Caster', range: 6.5, dmg: 24, cd: .85, hp: 640, col: '#ff9fd0', q: 'blink', e: 'burst', diff: 2,
     qn: ['Bubble hop', 'Bańkoskok'], en: ['Bubble pop', 'Bańki'] },
-  tricerock: { el: 'Stone', role: 'Bruiser', range: 2.6, dmg: 50, cd: .9, hp: 620, col: '#d9c9b0', q: 'dash', e: 'stomp', diff: 2,
+  tricerock: { el: 'Stone', role: 'Bruiser', range: 2.6, dmg: 40, cd: .9, hp: 990, col: '#d9c9b0', q: 'dash', e: 'stomp', diff: 2,
     qn: ['Horn charge', 'Szarża'], en: ['Stomp', 'Tupnięcie'] },
-  rocktopus: { el: 'Stone', role: 'Caster', range: 6.5, dmg: 30, cd: .85, hp: 440, col: '#c9bfb3', q: 'blink', e: 'burst', diff: 2,
+  rocktopus: { el: 'Stone', role: 'Caster', range: 6.5, dmg: 24, cd: .85, hp: 700, col: '#c9bfb3', q: 'blink', e: 'burst', diff: 2,
     qn: ['Ink puff', 'Atrament'], en: ['Pebble rain', 'Grad'] },
-  zapkit: { el: 'Spark', role: 'Prowler', range: 2.4, dmg: 46, cd: .7, hp: 480, col: '#fff07a', q: 'dash', e: 'stomp', diff: 3,
+  zapkit: { el: 'Spark', role: 'Prowler', range: 2.4, dmg: 37, cd: .7, hp: 770, col: '#fff07a', q: 'dash', e: 'stomp', diff: 3,
     qn: ['Zip', 'Zygzak'], en: ['Static pounce', 'Skok'] },
-  wattbat: { el: 'Spark', role: 'Prowler', range: 7.5, dmg: 34, cd: .75, hp: 380, col: '#fff07a', q: 'leap', e: 'triple', diff: 3,
+  wattbat: { el: 'Spark', role: 'Prowler', range: 7.5, dmg: 27, cd: .75, hp: 610, col: '#fff07a', q: 'leap', e: 'triple', diff: 3,
     qn: ['Wall swoop', 'Przelot'], en: ['Echo zap', 'Echo'] },
 };
 export const HERO_KEYS = Object.keys(HEROES);
@@ -51,10 +52,10 @@ export const STARTER = { Guardian: ['snack', 'cap', 'shell'], Bruiser: ['snack',
 
 // Targeting per power: line (skillshot from you), point (circle you place), self (circle round you).
 export const AB = {
-  dash: { t: 'line', r: 7, w: 1.4, dmg: 36 }, leap: { t: 'point', r: 7.5, a: .9 }, hopback: { t: 'line', r: 6, w: 1 }, heal: { t: 'self', r: 6, heal: 90 },
-  root: { t: 'line', r: 8, w: 1.2, dmg: 34 }, blink: { t: 'point', r: 7, a: .9 }, stomp: { t: 'self', r: 3.4, dmg: 55 }, puddle: { t: 'point', r: 8, a: 3, dmg: 48 },
-  triple: { t: 'line', r: 8.5, w: 1.1, dmg: 30 }, burst: { t: 'point', r: 8, a: 3.2, dmg: 48 }, pull: { t: 'line', r: 7.5, w: 1.2, dmg: 40 },
-  ultP: { t: 'point', r: 9, a: 5, dmg: 110 }, ultS: { t: 'self', r: 7, dmg: 40 },
+  dash: { t: 'line', r: 7, w: 1.4, dmg: 29 }, leap: { t: 'point', r: 7.5, a: .9 }, hopback: { t: 'line', r: 6, w: 1 }, heal: { t: 'self', r: 6, heal: 120 },
+  root: { t: 'line', r: 8, w: 1.2, dmg: 27 }, blink: { t: 'point', r: 7, a: .9 }, stomp: { t: 'self', r: 3.4, dmg: 44 }, puddle: { t: 'point', r: 8, a: 3, dmg: 38 },
+  triple: { t: 'line', r: 8.5, w: 1.1, dmg: 24 }, burst: { t: 'point', r: 8, a: 3.2, dmg: 38 }, pull: { t: 'line', r: 7.5, w: 1.2, dmg: 32 },
+  ultP: { t: 'point', r: 9, a: 5, dmg: 88 }, ultS: { t: 'self', r: 7, dmg: 32 },
 };
 export const CDS = { q: 6, e: 8, r: 18 };
 export const MOVES = new Set(['dash', 'leap', 'hopback', 'blink']); // powers that move you
@@ -125,6 +126,15 @@ export { mulberry };
 const WALLS = [[-22, -10, -22, 1], [-22, 9, -22, 18], [-15, 22, -5, 22], [4, 22, 12, 22], [-10, 1, -10, 10], [-10, 10, -3, 10], [-20, -4, -16, -8], [1, 18, 5, 14]];
 const GRASSES = [[-24.8, -16, 2.4, 6], [-16, 15, 5, 3], [-5, 5, 4, 3.5], [8, 19, 5, 2.6], [-19.5, 5.5, 2.4, 3], [-16, 25, 5, 2.2]];
 const WPATHS = [[[-26, 5], [-15, 6], [-14, 13], [-5, 17], [0, 21], [0, 26]], [[-15, 6], [-17, -2], [-13, -4], [-9, -6]], [[-5, 17], [-1, 12], [3, 7]]];
+// 3v3 has its own layout: hedges line the lanes with gaps into the woods, each camp sits in a nook with two ways in,
+// pillars break up the middle, and the river banks have chokes. Blue half only; the red half is it turned round.
+const WALLS3 = [[-22, 15, -22, 20], [-22, -3, -22, 1], [-22, -12, -22, -15], [-19, 22, -14, 22], [-9, 22, -5, 22], [8, 22, 12, 22],
+  [-11, 2, -11, 9], [-19, 10.5, -16, 10.5], [-9, 13, -3, 13], [-1, 14, -1, 18], [-14, -6, -12, -1], [-21, -6, -19, -7],
+  [-18, 18, -15, 15], [-6, 5, -3, 8], [-4, -1, -1, 3], [-15, -11, -12, -9]];
+const GRASS3 = [[-24.6, 9, 2.4, 4.5], [-24.6, -8, 2.4, 4], [-10, 24.6, 5, 2.4], [5, 24.6, 4, 2.4], [-14.5, 14.5, 3.4, 3.4], [-8, 1.5, 3, 3.5],
+  [-19, -12.5, 3.2, 3], [2.5, 10, 3, 3], [-6, 9.5, 2.6, 2.6]];
+const WPATHS3 = [[[-26, 9], [-18, 7], [-15, 6], [-16.5, 1], [-17.5, -2], [-17, -9], [-12, -14]], [[-15, 6], [-13.5, 11], [-11, 15.5], [-5, 17], [-3, 20.5], [-2, 26]],
+  [[-3, 20.5], [0.5, 21], [3, 17], [3.5, 7]]];
 const CAMP_LIST = [['fluffcoon', -15, 6, 'cozy'], ['buzzlet', -5, 17, 'buzz'], ['acornip', -17.5, -2, '']];
 const MAPS = {};
 
@@ -145,7 +155,7 @@ export function mapOf(size) {
     const s = tm === 'b' ? l.len * fr : l.len * (1 - fr), p = laneAt(l, s), d = laneDir(l, s);
     M.towers.push({ team: tm, lane: li, tier: j, s, x: p.x - d.z * 3.3, z: p.z + d.x * 3.3 });
   })));
-  const segs = WALLS.flatMap(w => [w, [-w[0], -w[1], -w[2], -w[3]]]);
+  const segs = (size === 3 ? WALLS3 : WALLS).flatMap(w => [w, [-w[0], -w[1], -w[2], -w[3]]]);
   for (const [x1, z1, x2, z2] of segs) {
     const len = Math.hypot(x2 - x1, z2 - z1) * f, n = Math.max(1, Math.round(len / 1.5));
     for (let i = 0; i <= n; i++) {
@@ -154,8 +164,8 @@ export function mapOf(size) {
       M.wallPts.push([+x.toFixed(2), +z.toFixed(2)]);
     }
   }
-  for (const [x, z, w, d] of GRASSES) [[x, z], [-x, -z]].forEach(([gx, gz]) => M.grass.push({ x: gx * f, z: gz * f, w: w * f, d: d * f }));
-  for (const pts of WPATHS) [1, -1].forEach(sg => M.paths.push(pts.map(([x, z]) => [x * f * sg, z * f * sg])));
+  for (const [x, z, w, d] of size === 3 ? GRASS3 : GRASSES) [[x, z], [-x, -z]].forEach(([gx, gz]) => M.grass.push({ x: gx * f, z: gz * f, w: w * f, d: d * f }));
+  for (const pts of size === 3 ? WPATHS3 : WPATHS) [1, -1].forEach(sg => M.paths.push(pts.map(([x, z]) => [x * f * sg, z * f * sg])));
   M.bridges = [{ x: -S + 8, z: -S + 8 }, { x: S - 8, z: S - 8 }]; if (size === 5) M.bridges.push({ x: 0, z: 0 });
   // walking grid (1 m cells): off the isle, walls, Lookouts and Beacons are blocked; sight grid: walls only
   const N = M.NG, G = new Uint8Array(N * N), V = new Uint8Array(N * N);
