@@ -10,9 +10,10 @@ import * as THREE from 'three';
 import { avatar3d, animateAvatar, disposeAvatar, bake } from '../../avatar3d.js';
 import { skyDome, clouds, nightScene, isNight, island, flat, toonify, createFx, shaker, put, ico, PROPS, STAR, DOT, HEART, CONF, RING, mergeStatic } from '../../scenery3d.js';
 import { petModel, wiggle } from '../farm/pets3d.js';
+import { itemModel } from '../farm/models.js';
 import { litePet } from '../plaza/scene3d.js';
 import { frameLoop, autoResolution, AA, gfx } from '../../frames.js';
-import { Q, mapOf, HEROES, HERO_KEYS, EL_COL, TEAM_COL, VR, sight, inIsle, mulberry, AB, abOf, HOME_R } from './rules.js';
+import { Q, mapOf, HEROES, HERO_KEYS, EL_COL, TEAM_COL, VR, sight, inIsle, mulberry, AB, abOf, HOME_R, buildOn } from './rules.js';
 
 const SPS = ['fluffcoon', 'buzzlet', 'acornip', 'mossbun', 'puddlepup', 'cindercub']; // camp + parade species, as the server numbers them
 const KINDS = ['h', 'm', 't', 'B', 'c', 'w', 'd'];
@@ -243,7 +244,17 @@ export function createScene(canvas, opts = {}) {
       fill.position.y = .62; fill.renderOrder = 4; grp.add(fill);
       const post = postModel(); post.g.scale.setScalar(q.k === 'heart' ? 1.9 : 1.35); post.g.rotation.y = (i * 1.7) % 6.28; grp.add(post.g);
       const glow = new THREE.Sprite(gladeGlowMat('#ffffff')); glow.scale.setScalar(0); const wp = new THREE.Vector3(); post.lamp.getWorldPosition(wp); grp.updateMatrixWorld(true); post.lamp.getWorldPosition(wp); glow.position.copy(wp).sub(grp.position); glow.position.y -= .15; glow.renderOrder = 6; grp.add(glow);
-      glades.push({ grp, patch, edge, fill, glass: post.glass, glow, theta: 0, p: 0, own: 0, pulse: 0, r: q.r });
+      // a lamp structure (mill, watchtower, drum): the Pet Farm's own windmill, climbing tower and bandstand, set off the
+      // roads inside the glade, with a pennant in the colour of the team that holds the lamp
+      let bld = null; const bk = buildOn(q.k);
+      if (bk) { let best = 0, bd = -1; for (let a = 0; a < 16; a++) { const an = a / 16 * Math.PI * 2, d = M.nearLane(q.x + Math.cos(an) * 3.3, q.z + Math.sin(an) * 3.3); if (d > bd) { bd = d; best = an; } }
+        const m = itemModel({ mill: 'windmill', tower: 'tower', drum: 'bandstand' }[bk], true), sc = { mill: 2, tower: 1.9, drum: 1.05 }[bk], dx = Math.cos(best) * 3.6, dz = Math.sin(best) * 3.6;
+        m.scale.setScalar(sc); m.position.set(dx, 0, dz); m.rotation.y = Math.atan2(-dx, -dz); grp.add(m);
+        const flag = new THREE.Group(); flag.position.set(dx * .55 + Math.sin(best) * 1.2, 0, dz * .55 - Math.cos(best) * 1.2); grp.add(flag);
+        put(flag, new THREE.CylinderGeometry(.06, .07, 2.6, 6), flat('#7a5236'), 0, 1.3, 0);
+        const cloth = put(flag, new THREE.BoxGeometry(.9, .55, .05), flat('#ffffff'), .48, 2.25, 0); cloth.material = cloth.material.clone();
+        bld = { m, cloth, tick: m.userData.tick, k: bk }; }
+      glades.push({ grp, patch, edge, fill, glass: post.glass, glow, theta: 0, p: 0, own: 0, pulse: 0, r: q.r, bld });
     });
     // flowers that bloom in a lit glade (one instanced mesh for the whole isle)
     const FL = 10, rf = mulberry(5); flowerSpots = [];
@@ -279,6 +290,7 @@ export function createScene(canvas, opts = {}) {
       G2.edge.material.opacity = guard ? .8 : own ? .85 : canMe ? .55 + .4 * Math.sin(T * 4 + i) : .12;
       G2.edge.scale.setScalar(canMe && !own ? 1 + .03 * Math.sin(T * 4 + i) : 1);
       G2.glass.material.color.copy(ncol).lerp(tcol, a);
+      if (G2.bld) { G2.bld.cloth.material.color.set(own ? col : '#e9e2d0'); G2.bld.cloth.rotation.y = Math.sin(T * 2.2 + i) * .25; if (own && G2.bld.tick) G2.bld.tick(T); }
       const glowK = own ? (conn ? 1 : .5 + .3 * Math.sin(T * 6)) : a * .6;
       G2.glow.material.color.set(col); G2.glow.scale.setScalar((night ? 3.2 : 2.2) * glowK + G2.pulse * 3); G2.glow.material.opacity = (night ? .95 : .6) * Math.min(1, glowK + G2.pulse);
       // the ring fills while it is being lit (half-lit glades show how far they got); a freshly lit glade shows its hold running down
@@ -770,6 +782,7 @@ export function createScene(canvas, opts = {}) {
       }
       if (e.k === 'd' && b.userData.bulb) b.userData.bulb.scale.setScalar(1 + Math.sin(T * 4 + e.id) * .15);
       // little status marks: shield bubble, roots, burning, slowed, Nimbus
+      if (e.k === 'm' && (e.fl & 2048) && !few && Math.random() < dt * 3) fx.sparkle(P(e.x, .9, e.z), { n: 1, colors: [TEAM_COL[e.team], '#ffffff'], r: .2, size: .18 }); // marching to a drum
       if (e.k === 'h') {
         if (e.fl & 16) { if (!e.bubble) { e.bubble = new THREE.Mesh(bubbleGeo, new THREE.MeshBasicMaterial({ color: '#cfe8ff', transparent: true, opacity: .28, depthWrite: false })); e.g.add(e.bubble); } e.bubble.visible = true; e.bubble.position.y = .75; e.bubble.scale.setScalar(1.05 + Math.sin(T * 6) * .04); }
         else if (e.bubble) e.bubble.visible = false;

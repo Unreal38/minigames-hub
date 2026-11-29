@@ -479,3 +479,7 @@ body.night .bc .bc-ab.bc-sm { color: var(--on-paper); }
 .bc .bc-hlv { position: absolute; left: 0; top: 0; will-change: transform; min-width: 20px; height: 20px; padding: 0 4px; box-sizing: border-box; display: grid; place-items: center; border-radius: 999px; border: 2px solid #2a2336; background: #fff7d6; color: #2a2336; font-family: var(--fd); font-weight: 800; font-size: 12px; line-height: 1; pointer-events: none; }
 .bc .bc-hlv[hidden] { display: none; }
 .bc .bc-hlv.bc-tb { background: #d6ebff; } .bc .bc-hlv.bc-tr { background: #ffdcd6; }
+
+.bc .bc-lbld { margin-top: 2px; padding-top: 5px; border-top: 2px dashed #3b221933; display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: baseline; }
+.bc .bc-lbld b { font-family: var(--fd); font-size: 14px; } .bc .bc-lbld em { font-style: normal; font-weight: 800; font-size: 12px; color: var(--acc-tx); }
+.bc .bc-lbld span { flex-basis: 100%; font-size: 12.5px; }

@@ -13,6 +13,16 @@ export const WAVE = { first: 3, every: 22 };
 // Fly home (Kuba, 2026-11-29): stand still this many seconds and your pet floats home; walking, a hit, a power or an
 // attack stops it
 export const RECALL = 6;
+// Lamp structures (Kuba, 2026-11-29: team benefits worth fighting over, away from the middle). Each one works for the team
+// that holds its lamp. mill (bay lamps): every pet of the team gets ac acorns every 'every' s; tower (wing lamps): lifts the
+// fog r m round the lamp, through the woods; drum (middle lamps): parade pets that pass within r m march spd x faster and
+// hit dmg x harder for 'for' s
+export const BUILDS = {
+  mill: { on: 'bay', ac: 1, every: 4, n: ['Acorn mill', 'Żołędziowy młyn'], d: ['+1 acorn every 4 s for every pet on the team that holds it', '+1 żołądź co 4 s dla każdego zwierzaka drużyny, która go trzyma'] },
+  tower: { on: 'wing', r: 17, n: ['Watchtower', 'Wieża strażnicza'], d: ['Lifts the fog 17 m round this lamp, woods and groves too', 'Rozwiewa mgłę na 17 m wokół latarni, także w lesie i na polankach'] },
+  drum: { on: 'mid', r: 7, spd: 1.2, dmg: 1.2, for: 10, n: ['Parade drum', 'Bęben parady'], d: ['Your parades that pass it march and hit 20% harder for 10 s', 'Wasze parady, które go mijają, przez 10 s idą szybciej i biją o 20% mocniej'] },
+};
+export const buildOn = k => Object.keys(BUILDS).find(b => BUILDS[b].on === k) || '';
 export const RESPAWN = lv => 5 + lv;    // seconds a knocked-out pet floats home in its balloon
 export const MAX_LV = 8;
 export const AB_LV = { q: 1, e: 2, r: 4 };   // the match level each power opens at (Kuba, 2026-11-29)

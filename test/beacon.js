@@ -106,6 +106,21 @@ const toPlay = G => { for (let t = 0; t < PICK_MS + 60000 && G.stage !== 'play';
   if (me.homeAt) fail('a power should stop flying home');
 }
 
+// ----- lamp structures: a bay mill pays the team that holds it, a wing watchtower lifts the fog far round it -----
+{
+  const G = bc.create(ppl(1), { seats: 6 }); bc.act(G, 0, { t: 'lock', v: 'sproutle' }); toPlay(G);
+  const M = G.map, me = G.heroOf[0], t = G.tm[0];
+  G.waveAt = now + 1e9; for (const e of G.E) if (e !== me && e.k === 'h') e.down = 1e9;
+  const bay = M.glades.findIndex(q => q.k === 'bay'), wing = M.glades.findIndex(q => q.k === 'wing' && q.t !== t);
+  const hold = i => { G.gl[i].own = t; G.gl[i].p = t === 'b' ? 1 : -1; G.gl[i].hold = 99; };
+  step(G, 1000); const a0 = me.ac; step(G, 8000); const plain = me.ac - a0;
+  hold(bay); const a1 = me.ac; step(G, 8000); const milled = me.ac - a1;
+  if (milled - plain < 1.5) fail(`a held bay mill should pay about 2 more acorns in 8 s (plain ${plain}, with mill ${milled})`);
+  const q = M.glades[wing], dx = q.x > 0 ? -1 : 1, px = q.x + dx * 14, pz = q.z;
+  const seeAt = () => { const ix = Math.floor(px + M.off), iz = Math.floor(pz + M.off); return !!G.vis[t][iz * M.NG + ix]; };
+  hold(wing); step(G, 300); if (!seeAt()) fail('a held watchtower should lift the fog 14 m away');
+}
+
 // ----- Light the isle: light a glade that touches ours, not one that doesn't; a cut-off glade dims; no snuffing at the start -----
 {
   const G = bc.create(ppl(1), { seats: 6 }); bc.act(G, 0, { t: 'lock', v: 'tricerock' }); toPlay(G); // a Bruiser: lights 1.2x
