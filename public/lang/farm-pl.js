@@ -483,6 +483,7 @@ export const SRV_TEXT = {
   'Put up an Arena Flag first.': 'Najpierw postaw Flagę areny.',
   'They are in a battle right now.': 'Ten gracz właśnie walczy.',
   'Nobody turned up for a live battle. Try again in a while.': 'Nikt nie pojawił się na bitwę na żywo. Spróbuj za jakiś czas.',
+  'Nobody near your level is looking for a ranked battle right now. Try again in a while, or play a Quick match.': 'Nikt na podobnym poziomie nie szuka teraz bitwy rankingowej. Spróbuj za jakiś czas albo zagraj Szybką bitwę.',
   'Nobody was free for a live battle, so here is a farm team near your level.': 'Nikt nie był wolny na bitwę na żywo, więc walczysz z drużyną z farmy na twoim poziomie.',
   'That invitation has run out.': 'To zaproszenie już wygasło.',
   'One of you is already in a battle.': 'Jedno z was już walczy.',

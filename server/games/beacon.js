@@ -46,13 +46,16 @@ export function create(players, optsIn = {}) {
   while (seats.length < total) seats.push({ id: null, name: names[bi % names.length], color: cols[bi++ % cols.length], av: randomAv(), bot: true, human: false });
   // people spread over both teams first (friends can switch in the teams stage), bots fill the rest
   const tm = seats.map(() => ''); let nb = 0, nr = 0;
-  seats.forEach((s, i) => { if (!s.human) return; if (nb <= nr) { tm[i] = 'b'; nb++; } else { tm[i] = 'r'; nr++; } });
+  // a ranked Arena table hands the teams in (made fair by rating): one 'b' or 'r' per player, and nobody swaps
+  const fixed = Array.isArray(optsIn.teams) && optsIn.teams.length === seats.length && seats.every(s => s.human) && optsIn.teams.filter(t => t === 'b').length === size && optsIn.teams.every(t => t === 'b' || t === 'r');
+  if (fixed) optsIn.teams.forEach((t, i) => { tm[i] = t; if (t === 'b') nb++; else nr++; });
+  seats.forEach((s, i) => { if (!s.human || tm[i]) return; if (nb <= nr) { tm[i] = 'b'; nb++; } else { tm[i] = 'r'; nr++; } });
   seats.forEach((s, i) => { if (tm[i]) return; if (nb < size) { tm[i] = 'b'; nb++; } else { tm[i] = 'r'; nr++; } });
   const now = Date.now(), humans = seats.filter(s => s.human).length;
   const G = {
-    free: freeOn(dayOf()), game: 'beacon', ph: 'play', stage: humans > 1 ? 'teams' : 'pick', gid: Math.random().toString(36).slice(2, 8), seats, opts, size, tm,
+    free: freeOn(dayOf()), game: 'beacon', ph: 'play', stage: humans > 1 && !fixed ? 'teams' : 'pick', ...(fixed && optsIn.ranked ? { ranked: true } : {}), gid: Math.random().toString(36).slice(2, 8), seats, opts, size, tm,
     ready: seats.map(s => !s.human), hov: seats.map(() => ''), pick: seats.map(() => ''), lock: seats.map(() => false), botPickAt: seats.map(() => 0),
-    stageAt: now, endsAt: now + (humans > 1 ? TEAM_MS : PICK_MS), playAt: 0, last: now, ev: [], evN: 0, sendN: 0, dirty: true, res: null, id: 0,
+    stageAt: now, endsAt: now + (humans > 1 && !fixed ? TEAM_MS : PICK_MS), playAt: 0, last: now, ev: [], evN: 0, sendN: 0, dirty: true, res: null, id: 0,
     E: [], shots: [], ko: { b: 0, r: 0 }, waveAt: 0, wave: 0, stormed: false, visAt: 0, stats: seats.map(() => ({ bops: 0, helps: 0, outs: 0, last: 0, dmg: 0, tw: 0, lit: 0 })),
   };
   G.map = mapOf(size);
@@ -827,7 +830,7 @@ const SPS = ['fluffcoon', 'buzzlet', 'acornip', ...PARADE];
 export function view(G, s) {
   const now = Date.now(), team = s >= 0 ? G.tm[s] : '', me = s >= 0 ? H(G, s) : null;
   const out = {
-    game: 'beacon', ph: G.ph, stage: G.stage, gid: G.gid, me: s, size: G.size, tm: G.tm, left: Math.max(0, G.endsAt - now),
+    game: 'beacon', ph: G.ph, stage: G.stage, gid: G.gid, me: s, ...(G.ranked ? { ranked: 1 } : {}), size: G.size, tm: G.tm, left: Math.max(0, G.endsAt - now),
     t: G.playAt && G.stage !== 'pick' ? now - G.playAt : 0, ko: G.ko, storm: G.stormed ? 1 : 0, wx: G.wx || '', wave: G.wave, res: G.res,
   };
   if (G.stage === 'teams' || G.stage === 'pick' || G.stage === 'load') {

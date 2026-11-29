@@ -14,6 +14,7 @@ import { unit as rawUnit, newBattle, step, pickMove, TURN_S } from '../public/ga
 import { flairOf } from '../public/cosmetics.js';
 import { lookOf, makeBaby, charmsFor, snapshot, shellOf, hatchHours, BREED_LV, CUDDLE_H, REST_H, PATTERNS, TALENTS } from '../public/games/farm/breed.js';
 import { dayOf } from './day.js';
+import * as arena from './arena.js';
 import { thinFences, thinArches } from '../public/games/farm/fence.js';
 import { PATHS, MAX_PATHS, halfPaths } from '../public/games/farm/paths.js';
 import { ordersView, orderAction } from './farmorders.js';
@@ -232,18 +233,22 @@ const battleView = B => ({ juiced: !!B.juiced, snack: B.snack || null, mode: B.m
 // who runs out of time gets the game's pick. The server reaches the other player through push().
 let push = () => 0;
 export const setPush = fn => { push = fn; };
+// The Arena (public/arena.js, server/arena.js): while it is hidden, only its testers get the hub's Pet Battles. For them
+// battles need no Arena Flag or Training Yard (they start from the hub), and the live queue can be ranked.
+let arenaGate = () => false;
+export const setArenaGate = fn => { arenaGate = fn; };
 const lives = new Map(), invites = new Map(); // profile id -> live battle; invite id -> { from, to, pets, at }
 const TURN_MS = TURN_S * 1000, INVITE_MS = 60_000, LIVE = { win: { coins: 15 }, lose: { coins: 5 } }, LIVE_DAILY = 5; // live battles a day that pay coins (experience: XP_DAILY.live)
 const flipEv = ev => ev.map(e => ({ ...e, ...(e.s !== undefined ? { s: 1 - e.s } : {}), ...(e.win !== undefined ? { win: 1 - e.win } : {}) }));
 function liveView(L, i) {
   const v = battleView(L.B); if (i) { v.sides.reverse(); if (v.over !== null) v.over = 1 - v.over; }
-  return { ...v, mode: 'live', foe: L.names[1 - i], live: true, waiting: !!L.acts[i], left: Math.max(0, L.deadline - Date.now()) };
+  return { ...v, mode: 'live', foe: L.names[1 - i], live: true, ...(L.ranked ? { ranked: true } : {}), waiting: !!L.acts[i], left: Math.max(0, L.deadline - Date.now()) };
 }
 // Starts a live battle between player a (side 0) and player b (side 1) and tells a; the caller answers b.
-function startLive(aPid, fa, petsA, bPid, fb, petsB, bName) {
+function startLive(aPid, fa, petsA, bPid, fb, petsB, bName, ranked = false) {
   saw(fb, petsA.map(x => x.sp)); saw(fa, petsB.map(x => x.sp));
   const L = { B: newBattle(petsA.map(x => unit(x)), petsB.map(x => unit(x)), { mode: 'live', live: true }), pids: [aPid, bPid],
-    names: [nameOf(aPid, fa), bName], ids: [petsA.map(x => x.id), petsB.map(x => x.id)], acts: [null, null] };
+    names: [nameOf(aPid, fa), bName], ids: [petsA.map(x => x.id), petsB.map(x => x.id)], acts: [null, null], ranked };
   lives.set(aPid, L); lives.set(bPid, L); liveArm(L);
   push(aPid, { t: 'farm', battle: liveView(L, 0), ev: [], did: 'fight' });
   return L;
@@ -252,22 +257,26 @@ function startLive(aPid, fa, petsA, bPid, fb, petsB, bName) {
 // "Find a live match" (Kuba, 2026-11-27): players wait here up to QUEUE_MS. Two teams match when their average levels
 // are within MATCH_GAP, a gap that widens by one level for every 10 seconds the earlier one has waited. Whoever
 // is left waiting gets an Arena match against a farm team near their level instead (queueGiveUp).
-const queue = new Map(), QUEUE_MS = 30_000; // profile id -> { ids, lv, at, timer }
+const queue = new Map(), QUEUE_MS = 30_000, RANKED_WAIT_MS = 180_000; // profile id -> { ids, lv, at, timer }
 function unqueue(pid) { const q = queue.get(pid); if (q) { clearTimeout(q.timer); queue.delete(pid); } }
-function queueMatch(pid, lv) {
-  let best = null;
+// A ranked search (Arena) only meets another ranked search, never widens past MATCH_GAP levels (Kuba: real levels, so a
+// quiet hour means a longer wait, not an unfair fight) and takes the closest rating among those.
+function queueMatch(pid, lv, ranked = false) {
+  let best = null; const myR = ranked ? arena.ratingOf(profiles.get(pid), 'p') : 0;
   for (const [qpid, q] of queue) {
     const other = farms.get(qpid), d = Math.abs(q.lv - lv);
-    if (qpid === pid || !other || battles.has(qpid) || lives.has(qpid) || d > MATCH_GAP + Math.floor((Date.now() - q.at) / 10_000)) continue;
+    if (qpid === pid || !other || !!q.ranked !== ranked || battles.has(qpid) || lives.has(qpid) || d > MATCH_GAP + (ranked ? 0 : Math.floor((Date.now() - q.at) / 10_000))) continue;
     if (q.ids.some(id => !other.pets.some(x => x.id === id) || away(other, id) || cuddling(other, id))) { unqueue(qpid); continue; }
     if (!push(qpid, null)) { unqueue(qpid); continue; } // gone offline
-    if (!best || d < best.d) best = { d, hit: [qpid, q] };
+    const rd = ranked ? Math.abs(arena.ratingOf(profiles.get(qpid), 'p') - myR) : d;
+    if (!best || rd < best.d) best = { d: rd, hit: [qpid, q] };
   }
   return best?.hit || null;
 }
 function queueGiveUp(pid) {
   const q = queue.get(pid); unqueue(pid);
   const f = farms.get(pid); if (!q || !f || battles.has(pid) || lives.has(pid)) return;
+  if (q.ranked) return push(pid, { t: 'farm', did: 'unqueue', note: 'Nobody near your level is looking for a ranked battle right now. Try again in a while, or play a Quick match.' });
   const mine = q.ids.map(id => f.pets.find(x => x.id === id));
   if (mine.some(x => !x || x.lodge || away(f, x.id) || cuddling(f, x.id))) return push(pid, { t: 'farm', note: 'Nobody turned up for a live battle. Try again in a while.' });
   const B = arenaBattle(f, mine, 'auto'); if (!B || typeof B === 'string') return;
@@ -282,6 +291,8 @@ function liveTurn(L, quit = null) { // both have chosen, time ran out, or someon
   else { ev = step(B, L.acts[0] || pickMove(B, 0), Math.random, L.acts[1]) || step(B, pickMove(B, 0), Math.random, L.acts[1]) || []; }
   L.acts = [null, null];
   if (B.over === null) liveArm(L);
+  // a ranked battle moves both season ratings; leaving is a loss like any other
+  const moved = B.over !== null && L.ranked ? arena.rate('p', [L.pids[0]], [L.pids[1]], B.over) : null;
   L.pids.forEach((pid, i) => {
     const f = farms.get(pid), msg = { t: 'farm', battle: liveView(L, i), ev: i ? flipEv(ev) : ev };
     if (B.over !== null) {
@@ -297,6 +308,7 @@ function liveTurn(L, quit = null) { // both have chosen, time ran out, or someon
       }
       if (prize.counted && won) { prize.rank = RANK_XP.live; hubXp(profiles.get(pid), RANK_XP.live); }
       if (prize.counted) { prize.coins = r.coins; f.inv.coins = (f.inv.coins || 0) + r.coins; }
+      if (moved?.get(pid)) { prize.ar = moved.get(pid);  }
       Object.assign(msg, { prize, did: 'fought', farm: f ? view(f, profiles.get(pid)) : null });
       if (quit !== null) msg.ev = msg.ev.map(e => ({ ...e, quit: left })); // only the one who left sees "you left"
     }
@@ -400,7 +412,9 @@ export function brief(pid) {
   const egg = eggs.sort((a, b) => a.left - b.left)[0], trip = trips.sort((a, b) => a.left - b.left)[0];
   return { pets: f.pets.length, egg: egg ? { stage: egg.stage, left: egg.left } : null, trip: trip ? { left: trip.left } : null,
     // the hub's Pet Battles tile: today's Arena matches that still pay coins, and those that still give experience
-    fights: countOf(f, 'flag') ? { arena: Math.max(0, DAILY.arena - used(f, 'arena')), of: DAILY.arena, xp: Math.max(0, XP_DAILY.arena - used(f, 'arena')), first: !(f.fights?.day === today() && f.fights.won) } : null };
+    fights: countOf(f, 'flag') ? { arena: Math.max(0, DAILY.arena - used(f, 'arena')), of: DAILY.arena, xp: Math.max(0, XP_DAILY.arena - used(f, 'arena')), first: !(f.fights?.day === today() && f.fights.won) } : null,
+    // the hub's Arena (its testers only): the team the battles open with, and today's live battles that still pay coins
+    ...(arenaGate(profiles.get(pid)) ? { team: defenders(f).slice(0, PARTY).map(x => ({ sp: x.sp, lv: x.lv, look: lookOf(x) })), live: Math.max(0, LIVE_DAILY - used(f, 'live')), liveOf: LIVE_DAILY, looking: queue.size } : {}) };
 }
 // Decorations standing on a farm, by type: what its owner may show off on their profile isle. Fences and paths stay home.
 export const decorOf = pid => [...new Set((farms.get(pid)?.items || []).map(i => i.type))].filter(t => ITEMS[t]?.kind === 'd' && t !== 'fence' && !PATHS[t]);
@@ -895,6 +909,13 @@ export function handle(p, a, reply) {
         open: x.pets.some(q => q.open), egg: SLOTS.some(s => x[s] && nestView(x, s).stage !== 'cuddle') }));
     return reply({ t: 'farm', world: others, farm: view(f, p) });
   }
+  if (a.t === 'pals') { // the Arena's "Friends" way: friends with a farm, the ones online first, to challenge to a live battle
+    if (!arenaGate(p)) return;
+    const list = friendPids(p.pid).map(pid => [pid, farms.get(pid)]).filter(([, x]) => x?.pets.length).map(([pid, x]) => { const pr = profiles.get(pid);
+      return { id: fid(x), name: nameOf(pid, x), color: pr?.color, av: pr?.av, on: push(pid, null) > 0, busy: lives.has(pid), lv: teamLv(defenders(x)) }; })
+      .sort((a, b) => b.on - a.on || a.name.localeCompare(b.name)).slice(0, 60);
+    return reply({ t: 'farm', pals: list });
+  }
   if (a.t === 'leave') { callOn(p, null); return; }
   if (a.t === 'visit' || a.t === 'help' || a.t === 'gift') {
     const hit = byFid(a.id); if (!hit || hit[1] === f) return no('That farm is not around any more.');
@@ -979,7 +1000,7 @@ export function handle(p, a, reply) {
       return reply({ t: 'farm', battle: battleView(B), ev: [], did: 'fight' });
     }
     const mode = a.mode === 'arena' ? 'arena' : 'practice';
-    if (!countOf(f, mode === 'arena' ? 'flag' : 'yard')) return no(mode === 'arena' ? 'Put up an Arena Flag first.' : 'Build a Training Yard first.');
+    if (!arenaGate(p) && !countOf(f, mode === 'arena' ? 'flag' : 'yard')) return no(mode === 'arena' ? 'Put up an Arena Flag first.' : 'Build a Training Yard first.');
     const ids = Array.isArray(a.pets) ? [...new Set(a.pets)] : [];
     const mine = ids.map(id => f.pets.find(x => x.id === id));
     if (!ids.length || ids.length > PARTY || ids.length !== a.pets.length || mine.some(x => !x)) return no('Pick one to three of your pets.');
@@ -1023,21 +1044,24 @@ export function handle(p, a, reply) {
     return reply({ t: 'farm', battle: liveView(L, 1), ev: [], did: 'fight' });
   }
   if (a.t === 'queue') { // live matchmaking: wait for someone online with a team near this one's level
-    if (!countOf(f, 'flag')) return no('Put up an Arena Flag first.');
+    const ranked = !!a.ranked && arenaGate(p);
+    if (a.ranked && !ranked) return;
+    if (!arenaGate(p) && !countOf(f, 'flag')) return no('Put up an Arena Flag first.');
     const ids = cleanIds(a.pets), mine = ids.map(id => f.pets.find(x => x.id === id));
     if (!ids.length || ids.length > PARTY || mine.some(x => !x || x.lodge)) return no('Pick one to three of your pets.');
     if (ids.some(id => away(f, id))) return no('One of them is away exploring.');
     if (ids.some(id => cuddling(f, id))) return no('One of them is cuddling in the Nest.');
     if (battles.has(p.pid) || lives.has(p.pid)) return no('Finish your battle first.');
     unqueue(p.pid);
-    const lv = teamLv(mine), hit = queueMatch(p.pid, lv);
+    const lv = teamLv(mine), hit = queueMatch(p.pid, lv, ranked);
     if (hit) {
       const [qpid, q] = hit, other = farms.get(qpid); unqueue(qpid);
-      const L = startLive(qpid, other, q.ids.map(id => other.pets.find(x => x.id === id)), p.pid, f, mine, p.name);
+      const L = startLive(qpid, other, q.ids.map(id => other.pets.find(x => x.id === id)), p.pid, f, mine, p.name, ranked);
       return reply({ t: 'farm', battle: liveView(L, 1), ev: [], did: 'fight' });
     }
-    queue.set(p.pid, { ids, lv, at: Date.now(), timer: setTimeout(() => queueGiveUp(p.pid), QUEUE_MS) });
-    return ok({ did: 'queue', wait: QUEUE_MS });
+    const wait = ranked ? RANKED_WAIT_MS : QUEUE_MS;
+    queue.set(p.pid, { ids, lv, ranked, at: Date.now(), timer: setTimeout(() => queueGiveUp(p.pid), wait) });
+    return ok({ did: 'queue', wait, ranked });
   }
   if (a.t === 'unqueue') { unqueue(p.pid); return ok({ did: 'unqueue' }); }
   if ((a.t === 'bact' || a.t === 'bquit') && lives.has(p.pid)) {

@@ -48,7 +48,8 @@ if ((await boss.ask({ t: 'register', user: 'boss', pass: 'apple123' })).ok !== '
 if ((await ana.ask({ t: 'register', user: 'ana', pass: 'apple123' })).ok !== 'register') fail('register ana');
 if ((await bea.ask({ t: 'register', user: 'bea', pass: 'apple123' })).ok !== 'register') fail('register bea');
 await until(() => boss.me.admin, 'boss is a host');
-if (ana.me.hide?.length || ana.me.test?.length) fail('nothing hidden at first ' + JSON.stringify(ana.me));
+// the Arena is the one thing hidden from the very first start (it is still being built)
+if (ana.me.hide?.join() !== 'arena' || ana.me.test?.length || ana.me.ar) fail('only the Arena hidden at first ' + JSON.stringify(ana.me));
 if (!(await page('/gry')).includes('/gry/kolko-i-krzyzyk')) fail('the game list links Tic-Tac-Toe at first');
 
 // Not a host: no list, no changes.
@@ -58,7 +59,7 @@ if ((await boss.change({ op: 'hide', game: 'nope' })).err !== 'No such game.') f
 
 // The host hides Tic-Tac-Toe and Pet Pop.
 let r = await boss.change({ op: 'hide', game: 'ttt' });
-if (r.games.length !== 1 || r.games[0].id !== 'ttt') fail('ttt hidden ' + JSON.stringify(r));
+if (r.games.map(g => g.id).sort().join() !== 'arena,ttt') fail('ttt hidden ' + JSON.stringify(r));
 await boss.change({ op: 'hide', game: 'pop' });
 await until(() => ana.hide?.hide?.includes('ttt') && ana.hide.hide.includes('pop'), 'ana is told what she can not see');
 if (!boss.hide.test?.includes('ttt') || boss.hide.hide?.length) fail('the host sees hidden games, marked ' + JSON.stringify(boss.hide));
@@ -120,7 +121,7 @@ r = await boss2.change({ op: 'del', game: 'ttt', pt: ana2.me.pt });
 if (r.games.find(g => g.id === 'ttt').people.length) fail('ana removed');
 await until(() => ana2.hide?.hide?.includes('ttt'), 'ana lost ttt');
 await boss2.change({ op: 'show', game: 'ttt' }); await boss2.change({ op: 'show', game: 'pop' }); await boss2.change({ op: 'show', game: 'pool' });
-await until(() => !bea2.hide?.hide?.length, 'bea sees everything again');
+await until(() => bea2.hide?.hide?.join() === 'arena', 'bea sees everything again');
 bea2.send({ t: 'create', game: 'ttt' }); await until(() => bea2.room?.code, 'bea makes a ttt table again');
 if (!(await page('/gry')).includes('/gry/kolko-i-krzyzyk')) fail('the game list links Tic-Tac-Toe again');
 

@@ -11,6 +11,7 @@ import { EMOJI, FOODS, floatAt } from './react.js';
 import { COS, WORN, decorOf, DECOR_SLOTS, PIECES, PIECE_SLOTS, piecesOf, cosItem, cosPrice, cosOnSale, cosSeason, cosHas, earnProgress, flairOf, stickersOf, STICKERS, nameHtml, titleHtml, frameCls, cardBg, cardBgCls, pbSync, cosPackIds, emotesOf, EMOTE_BAR, EMOTE_ICO } from './cosmetics.js';
 import { playWinFx, setSeatFx, setMyFx, winPic } from './winfx.js';
 import { petImg, petPics } from './petpic.js';
+import { seasonLabel, daysLeft, tierName, tierCol, BADGE_MIN } from './arena.js';
 import { skinPic, skinPicNow } from './skinpic.js';
 import { progress, rankOf, nextRankOf, RANKS, STAR_EVERY } from './ranks.js';
 import { srvText } from './lang/server.js';
@@ -1115,7 +1116,7 @@ const LS = {
 const st = {
   name: LS.get('ct_name', ''), color: LS.get('ct_color', COLORS[Math.random() * COLORS.length | 0]),
   av: (() => { try { const a = JSON.parse(LS.get('ct_av', 'null')); return a ? cleanAv(a) : randomAv(); } catch { return randomAv(); } })(),
-  rk: {}, rkTab: LS.get('ct_rk', 'overall'),
+  rk: {}, rkTab: LS.get('ct_rk', 'overall'), atab: LS.get('ct_atab', 'b'),
   hc: { log: null, max: 200, for: undefined }, // the hub's global chat
   tPage: 0, htab: 'games', gFilt: LS.get('ct_gf', 'all'), gSort: LS.get('ct_gs', 'hub'), // the open tables page, the phone's hub tab, the games filter
   token: LS.get('ct_token', ''), id: null, me: null, rooms: [], room: null, view: 'hub', game: null, gameLoading: null, lastState: null, farm: null,
@@ -1282,7 +1283,7 @@ function onMsg(m) {
     tellWhere(); setTimeout(resumeAfterUpdate, 300); // after a reload for an update (a table, if any, is back by then)
     if (st.view === 'hub') { send({ t: 'rankings', game: st.rkTab }); send({ t: 'hubchat' }); send({ t: 'daily' }); send({ t: 'word' }); send({ t: 'wheel' }); }
   } else if (m.t === 'pets') {
-    st.pets = m.pets || []; st.decor = m.decor || []; st.farmBrief = m.farm ? { ...m.farm, at: Date.now() } : null; st.onMe?.(); if (st.view === 'hub') { mountSkyHero(); paintToday(); }
+    st.pets = m.pets || []; st.decor = m.decor || []; st.farmBrief = m.farm ? { ...m.farm, at: Date.now() } : null; st.onMe?.(); if (st.view === 'hub') { mountSkyHero(); paintToday(); paintArena(); }
   } else if (m.t === 'player') {
     openPlayer(m.p);
   } else if (m.t === 'hide') {
@@ -1312,6 +1313,8 @@ function onMsg(m) {
     setPeekHost(m.me.admin); paintSkyWx(); // the season and weather previews work for hosts only
     if (!!m.me.admin !== !!st.noticeAdmin) { st.noticeAdmin = !!m.me.admin; send({ t: 'notice' }); } // a host just logged in (or out): with or without the hosts' extras
     const skyWas = st.skyWas;
+    if (m.arena) afterResults(() => arenaToast(m.arena));
+    paintArena();
     if (m.gain) afterResults(() => {
       const cg = m.gain.coins | 0;
       const pl = m.gain.place;
@@ -1340,7 +1343,7 @@ function onMsg(m) {
     paintInvite();
   } else if (m.t === 'farm') {
     if (st.farm) st.farm.msg(m);
-    else if (m.invite) { farmInvite = m; toast(L(`${esc(m.invite.from)} invites you to a live battle. Open Pet Farm within a minute to answer.`, `${esc(m.invite.from)} zaprasza cię do walki na żywo. Otwórz Farmę zwierzaków w ciągu minuty, żeby odpowiedzieć.`)); }
+    else if (m.invite) { farmInvite = m; toast(arenaOn() ? L(`${esc(m.invite.from)} invites you to a live battle. Tap Pet Battles in the Arena within a minute to answer.`, `${esc(m.invite.from)} zaprasza cię do walki na żywo. Dotknij „Bitwy zwierzaków” w Arenie w ciągu minuty, żeby odpowiedzieć.`) : L(`${esc(m.invite.from)} invites you to a live battle. Open Pet Farm within a minute to answer.`, `${esc(m.invite.from)} zaprasza cię do walki na żywo. Otwórz Farmę zwierzaków w ciągu minuty, żeby odpowiedzieć.`)); if (arenaOn()) { st.atab = 'p'; paintArena(); } }
   } else if (m.t === 'plaza') {
     if (m.k === 'peek') { m.at = Date.now(); st.plazaPeek = m; paintToday(); } else st.plaza?.msg(m); // peek: the button, its marker and the Games tab dot
   } else if (m.t === 'hay') {
@@ -1390,6 +1393,7 @@ function onMsg(m) {
       if (joined.length) { sfx.join(); joined.forEach(p => toast(L(`${esc(p.name)} pulled up a chair`, `${esc(p.name)} dosiada się do stołu`))); }
     }
     partyPaint(m.room); curtainPaint(m.room);
+    if (wantInvite) { wantInvite = false; if (m.room.state === 'lobby' && m.room.host === st.id) setTimeout(openInvite, 80); }
     // A Friendship Trail table switches game for each minigame and back: the open game is swapped for the new one,
     // behind the curtain, which opens again once the new game has drawn.
     if ((st.game || st.gameLoading) && st.gameKey && st.gameKey !== m.room.game && m.room.state !== 'lobby') {
@@ -1617,16 +1621,17 @@ let farmInvite = null, farmLoading = null, farmVisit = null, farmArena = false; 
 function openFarm() {
   if (st.farm || farmLoading) return;
   st.view = 'farm'; document.title = `${FARM_NAME} · ${SITE}`; tellWhere();
-  $app.innerHTML = '<main class="wrap"><p style="padding:40px 0;font-family:var(--fd);font-size:22px">' + L('Walking to the farm…', 'Idziemy na farmę…') + '</p></main>';
+  $app.innerHTML = '<main class="wrap"><p style="padding:40px 0;font-family:var(--fd);font-size:22px">' + (farmArena && farmArena !== true ? L('Walking to the Arena…', 'Idziemy na Arenę…') : L('Walking to the farm…', 'Idziemy na farmę…')) + '</p></main>';
   import('./games/farm/scene3d.js').catch(() => {}); // fetched alongside the farm's own code, not after it
   farmLoading = import('./games/farm/client.js').then(mod => {
     farmLoading = null;
     if (st.view !== 'farm') return;
-    st.farm = mountWithCss('farm', () => mod.mount($app, { send: a => send({ t: 'farm', a }), toast, me: () => st.me, home: () => { closeFarm(); go('hub'); }, account: mode => openAccount(mode), friends: () => openFriends() }));
+    st.farm = mountWithCss('farm', () => mod.mount($app, { send: a => send({ t: 'farm', a }), toast, me: () => st.me, home: () => { closeFarm(); go('hub'); }, account: mode => openAccount(mode), friends: () => openFriends(),
+      arenaOn: () => arenaOn(), arenaGot: ar => { if (st.me?.ar && ar?.m) st.me.ar[ar.m] = { ...(st.me.ar[ar.m] || { w: 0, top: ar.t }), r: ar.r, n: ar.n, t: ar.t, w: (st.me.ar[ar.m]?.w || 0) + (ar.d > 0 ? 1 : 0), top: Math.max(st.me.ar[ar.m]?.top || 0, ar.t) }; } }));
     st.farm.reopen(); placeGameSwitch();
     if (farmVisit) { st.farm.visit(farmVisit); farmVisit = null; }
     if (farmInvite) { st.farm.msg(farmInvite); farmInvite = null; }
-    if (farmArena) { st.farm.arena(); farmArena = false; }
+    if (farmArena) { st.farm.arena(farmArena === true ? null : farmArena); farmArena = false; }
   }).catch(err => { console.error(err); farmLoading = null; toast(L('Could not load Pet Farm. Refresh?', 'Nie udało się wczytać Farmy zwierzaków. Odświeżyć stronę?'), true); go('hub'); });
 }
 function closeFarm() { if (!st.farm) return; st.farm.destroy(); st.farm = null; gameCss(null); }
@@ -1716,13 +1721,17 @@ const leftText = ms => { const m = Math.max(1, Math.ceil(ms / 60000)), h = Math.
 const hid = id => !!st.hide?.has(id === 'daily' ? 'mp' : id);
 const testing = id => !!st.test?.has(id === 'daily' ? 'mp' : id);
 const hubGames = () => HUB_GAMES.filter(g => !hid(g[0]));
-const rkTabs = () => RK_TABS.filter(([id]) => !hid(id));
+const rkTabs = () => RK_TABS.filter(([id]) => id.startsWith('ar-') ? arenaOn() : !hid(id));
+// The Arena (public/arena.js): the hub's competitive band, with Beacon Brawl and Pet Battles and their ranked seasons.
+// It rides on the hidden-games list as the entry 'arena': while that is hidden, only hosts and its testers get the band;
+// everyone else keeps the hub as it was (Beacon as a game card, Pet Battles as a Today tile).
+const arenaOn = () => !!st.hide && !st.hide.has('arena');
 const testTag = id => testing(id) ? `<span class="gtest" title="${L('Hidden: only hosts and invited players see this game', 'Ukryta: tę grę widzą tylko gospodarze i zaproszeni gracze')}">🔒 ${L('Testing', 'Testy')}</span>` : '';
 function setHidden(m) {
   const key = [...(m.hide || [])].sort().join() + '|' + [...(m.test || [])].sort().join();
   if (key === (st.hideKey ?? '|')) return; // nothing hidden is what the page starts with
   st.hideKey = key; st.hide = new Set(m.hide || []); st.test = new Set(m.test || []);
-  if (hid(st.rkTab)) st.rkTab = 'overall';
+  if (hid(st.rkTab) || (st.rkTab.startsWith('ar-') && !arenaOn())) st.rkTab = 'overall';
   if (st.view === 'hub') { renderHub(); if (wantGame) requestAnimationFrame(showWanted); }
 }
 const todayTile = (cls, pic, name, sub, act, btn, quiet, mins) => hid(act) ? '' : `<button type="button" class="ttile ${cls}" data-act="${act}" title="${esc(btn)}">
@@ -1748,7 +1757,7 @@ function todayLeft() {
   for (const k of ['hay', 'pop', 'mj']) if (fresh || !(me[k]?.paid > 0)) t[k] = 1;
   for (const k of ['daily', 'word', 'hay', 'pop', 'mj']) if (hid(k)) delete t[k];
   if (plazaTodo()) t.plaza = 1;
-  if (st.farmBrief?.fights?.arena > 0) t.battle = 1; // Pet Battles: Arena matches that still pay today
+  if (st.farmBrief?.fights?.arena > 0 && !arenaOn()) t.battle = 1; // Pet Battles: Arena matches that still pay today
   return t;
 }
 // The plaza's own list (server/plaza.js todoOf): a first visit today, the present under the tree, your ornament.
@@ -1770,6 +1779,7 @@ function todayCount() {
 // Pet Battles (Kuba, 2026-11-27: battles on the main site): today's Arena matches, straight into the Arena of Pet Farm.
 const BATTLE_MINS = [3, 10];
 function battleTile(todo) {
+  if (arenaOn()) return ''; // Pet Battles live in the Arena band
   const me = st.me, b = st.farmBrief, fx = b?.fights;
   const sub = !me?.user ? L('Needs an account', 'Wymaga konta') : !b ? L('Start a Pet Farm to battle', 'Załóż Farmę zwierzaków, żeby walczyć')
     : !fx ? L('Put up an Arena Flag on your farm', 'Postaw Flagę areny na farmie')
@@ -2420,6 +2430,70 @@ const partyBanHtml = () => !GAMES[PARTY_GAME] || hid(PARTY_GAME) ? '' : `<sectio
   <div class="pb-minis"><span class="pb-mh">${L(`Minigames on the trail · ${PARTY_POOL.filter(g => !hid(g.id)).length}`, `Minigry na szlaku · ${PARTY_POOL.filter(g => !hid(g.id)).length}`)}</span>
     <div class="pb-grid">${PARTY_POOL.filter(g => !hid(g.id)).map(g => `<span title="${esc(g.name)} · ${esc(g.cut)}"><img src="/gamepics/${g.id}-s.jpg" alt="${esc(g.name)}" loading="lazy" decoding="async"><b>${esc(g.name)}</b></span>`).join('')}</div></div>
 </div></section>`;
+// ---------- the Arena band (beside the party banner) ----------
+const ARENA_MODES = { b: { game: 'beacon', size: '3v3' }, p: { size: '1v1' } };
+const PB_NAME = L('Pet Battles', 'Bitwy zwierzaków');
+const arenaName = m => m === 'b' ? GAMES.beacon?.name || 'Beacon Brawl' : PB_NAME;
+const tierGem = (t, cls = '') => `<i class="tgem ${cls}" style="--c:${tierCol(t)}" aria-hidden="true"></i>`;
+function arenaBadgeHtml(m) {
+  const a = st.me?.ar, x = a?.[m], season = a ? seasonLabel(a.s, PL) : '';
+  if (!st.me?.user) return `<div class="ab-badge none"><div><b>${L('Ranked needs an account', 'Rankingowe wymagają konta')}</b><span>${season}</span></div></div>`;
+  if (!x?.n) return `<div class="ab-badge none">${tierGem(1, 'off')}<div><b>${L('No rank yet', 'Jeszcze bez rangi')}</b><span>${L(`${season} · play ${BADGE_MIN} ranked games for a badge`, `${season} · zagraj ${BADGE_MIN} gier rankingowych po odznakę`)}</span></div></div>`;
+  return `<div class="ab-badge">${tierGem(x.t)}<div><b>${tierName(x.t, PL)} · ${num(x.r)}</b><span>${season} · ${L(`${x.w} won of ${x.n}`, `wygrane: ${x.w} z ${x.n}`)}${x.n < BADGE_MIN ? L(` · badge after ${BADGE_MIN - x.n} more`, ` · odznaka za ${BADGE_MIN - x.n}`) : ''}</span></div></div>`;
+}
+function arenaOpenHtml(m) {
+  if (m === 'b') {
+    const rooms = (st.rooms || []).filter(r => r.game === 'beacon').sort((a, b) => !!b.ranked - !!a.ranked || tableOpen(b) - tableOpen(a)).slice(0, 3);
+    if (!rooms.length) return `<span class="pb-none">${L('No open tables yet. Start one and call your team.', 'Nie ma jeszcze stołów. Załóż własny i zwołaj drużynę.')}</span>`;
+    return rooms.map(r => `<button type="button" class="pb-row" data-act="join" data-code="${esc(r.code)}" title="${esc(r.code)}">
+      <span class="nm">${r.ranked ? '⚔️ ' : ''}${esc(r.host)}</span><small>${r.n}/${tableSeats(r)}${r.ranked ? ` · ${L('ranked', 'rankingowy')}` : ''}${tableOpen(r) ? '' : ` · ${L('playing', 'gra trwa')}`}</small><em class="${tableOpen(r) ? 'go' : ''}">${tableOpen(r) ? L('Join', 'Dołącz') : L('Watch', 'Oglądaj')}</em></button>`).join('');
+  }
+  const f = st.farmBrief;
+  if (!st.me?.user) return `<span class="pb-none">${L('Pet Battles need an account and a Pet Farm.', 'Bitwy zwierzaków wymagają konta i Farmy zwierzaków.')}</span>`;
+  if (!f) return `<span class="pb-none">${L('Start a Pet Farm to raise your battle team.', 'Załóż Farmę zwierzaków, żeby wychować drużynę.')}</span>`;
+  return `<span class="pb-none">${f.looking ? L(`${f.looking} looking for a battle now · `, `Szukają bitwy teraz: ${f.looking} · `) : ''}${f.live > 0 ? L(`${f.live} of ${f.liveOf} live battles with coins left today`, `Bitwy na żywo z monetami dziś: ${f.live} z ${f.liveOf}`) : L('Coins earned for today. Battles still count for rank and experience.', 'Monety na dziś zdobyte. Bitwy dalej liczą się do rangi i doświadczenia.')}</span>`;
+}
+const arenaTeamHtml = () => { const t = st.farmBrief?.team; return t?.length ? `<button type="button" class="ab-team" data-act="away" data-mode="p" data-way="team" title="${L('Change your battle team', 'Zmień drużynę bitewną')}"><small>${L('Your team', 'Twoja drużyna')}</small><span>${t.map(x => `<span class="ab-pet">${petImg(x, 34, 'palpic')}<b>${x.lv | 0}</b></span>`).join('')}</span></button>` : ''; };
+function arenaBodyHtml() {
+  const m = st.atab === 'p' ? 'p' : 'b';
+  const way = (k, cls, name, sub) => `<button type="button" class="ab-way${cls}" data-act="away" data-mode="${m}" data-way="${k}"><b>${name}</b><span>${sub}</span></button>`;
+  const head = m === 'b' ? `<div class="ab-art"><div class="pic beaconpic">${beaconArt()}</div></div><div class="ab-txt"><div class="pb-title"><h2>${esc(arenaName('b'))}</h2><button type="button" class="ghelp" data-act="rules" data-game="beacon" aria-label="${L('How to play', 'Jak grać:')} ${esc(arenaName('b'))}" title="${L('How to play', 'Jak grać')}">?</button></div>
+      <p>${L('Three against three with your Pet Farm pets on the lighthouse island. Light the lamp web, cut their light, snuff their Beacon.', 'Trzech na trzech zwierzakami z twojej farmy na wyspie latarni. Zapal sieć lamp, przetnij ich światło i zgaś ich Latarnię.')}</p></div>`
+    : `<div class="ab-art"><div class="pic ab-battle">${BATTLE_ICON}</div></div><div class="ab-txt"><div class="pb-title"><h2>${PB_NAME}</h2></div>
+      <p>${L('One on one, turn by turn, with three pets from your farm. Elements beat each other, so the team you raise matters.', 'Jeden na jednego, turowo, z trójką zwierzaków z twojej farmy. Żywioły biją się nawzajem, więc liczy się drużyna, którą wychowasz.')}</p></div>`;
+  const ways = m === 'b'
+    ? way('ranked', ' rk', L('Ranked', 'Rankingowa'), L('A table for 6 players, no bots', 'Stół dla 6 graczy, bez botów')) + way('casual', '', L('Casual', 'Zwykła'), L('Bots fill the free seats', 'Boty zajmą wolne miejsca')) + way('friend', '', L('Friends', 'Ze znajomymi'), L('Invite to your own table', 'Zaproś do swojego stołu')) + way('practice', '', L('Practice', 'Trening'), L('You and the bots', 'Ty i boty'))
+    : way('ranked', ' rk', L('Ranked', 'Rankingowa'), L('Live, teams near your level', 'Na żywo, bliski poziom')) + way('quick', '', L('Quick match', 'Szybka'), L('Live, or a farm team', 'Na żywo albo drużyna z farmy')) + way('friend', '', L('Friends', 'Ze znajomymi'), L('Challenge a friend', 'Wyzwij znajomego')) + way('practice', '', L('Practice', 'Trening'), L('Against the game', 'Zwierzaki komputera'));
+  return `<div class="ab-head">${head}</div><div class="ab-ways">${ways}</div>
+    <div class="ab-status">${arenaBadgeHtml(m)}<div class="pb-open ab-open"><b>${m === 'b' ? L('Open tables', 'Otwarte stoły') : L('Today', 'Dziś')}</b><div>${arenaOpenHtml(m)}</div></div>${m === 'p' ? arenaTeamHtml() : ''}</div>`;
+}
+const arenaBanHtml = () => { const a = st.me?.ar, left = a?.end && st.me?.today ? daysLeft(st.me.today, a.end) : 0;
+  return `<section class="arenaban" id="arenaban" aria-label="Arena"><div class="ab-in">
+  <div class="ab-top"><span class="pb-kick ab-kick">⚔️ ${L('Arena · competitive', 'Arena · rywalizacja')}</span>${testTag('arena')}${a ? `<span class="ab-season">${seasonLabel(a.s, PL)} · ${L(`${cnt(left, 'day', 'days')} left`, `do końca: ${cnt(left, '', '', 'dzień', 'dni', 'dni')}`)}</span>` : ''}</div>
+  <div class="ab-tabs" role="tablist">${['b', 'p'].map(m => `<button type="button" role="tab" data-act="atab" data-tab="${m}" aria-selected="${(st.atab === 'p' ? 'p' : 'b') === m}">${esc(arenaName(m))} <small>${ARENA_MODES[m].size}</small></button>`).join('')}</div>
+  <div class="ab-body" id="arena-body">${arenaBodyHtml()}</div>
+</div></section>`; };
+function paintArena() { const el = document.getElementById('arena-body'); if (!el || st.view !== 'hub') return; morph(el, arenaBodyHtml()); petPics(el);
+  document.querySelectorAll('.ab-tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === (st.atab === 'p' ? 'p' : 'b'))); }
+function arenaToast(ar) {
+  const up = ar.t > ar.was, down = ar.t < ar.was;
+  toast(`${tierGem(ar.t)} ${L(`Season rating ${ar.d >= 0 ? '+' : ''}${ar.d}`, `Ranking sezonu ${ar.d >= 0 ? '+' : ''}${ar.d}`)} · ${tierName(ar.t, PL)} ${num(ar.r)}${up ? L(' · new tier!', ' · nowa ranga!') : down ? L(' · tier lost', ' · spadek rangi') : ''}`);
+  if (up) sfx.win?.();
+}
+let wantInvite = false; // the Arena's "Friends" table: its invite window opens once the waiting room is up
+function arenaWay(mode, way) {
+  if (!st.name) return openProfile(true);
+  if (mode === 'b') {
+    const g = 'beacon'; if (!GAMES[g]) return;
+    if (way === 'ranked') { if (!st.me?.user) { toast(L('Ranked matches need an account.', 'Mecze rankingowe wymagają konta.'), true); return openAccount('register'); } return send({ t: 'create', game: g, ranked: true }); }
+    if (way === 'practice') return send({ t: 'create', game: g, priv: true, solo: true, opts: GAMES[g].solo });
+    if (way === 'friend') { wantInvite = true; return send({ t: 'create', game: g, priv: true, opts: GAMES[g].host }); }
+    return send({ t: 'create', game: g, opts: GAMES[g].host });
+  }
+  if (!st.me?.user) { toast(L('Pet Battles need an account.', 'Bitwy zwierzaków wymagają konta.'), true); return openAccount('register'); }
+  if (!st.farmBrief?.pets) { toast(L('Start a Pet Farm first: your battle team grows up there.', 'Najpierw załóż Farmę zwierzaków: tam wychowasz drużynę.'), true); return openFarm(); }
+  farmArena = way; openFarm();
+}
 const partyRowsHtml = () => {
   const rooms = (st.rooms || []).filter(r => r.game === PARTY_GAME).sort((a, b) => tableOpen(b) - tableOpen(a)).slice(0, PARTY_SHORT);
   if (!rooms.length) return `<span class="pb-none">${L('None yet. Host one and share the code.', 'Jeszcze żadnej. Zorganizuj i podaj kod.')}</span>`;
@@ -2469,7 +2543,8 @@ function setHubTab(tab) {
 // The short line under the hero heading (shown on wide screens only). Outside renderHub, whose own cnt() counts games per filter.
 const heroSub = () => L(`${cnt(hubGames().length, 'game')} for you and your friends. Host a table and share its code, or join your friends.`, `${cnt(hubGames().length, '', '', 'gra', 'gry', 'gier')} dla ciebie i znajomych. Załóż stół i podaj kod albo dołącz do znajomych.`);
 function renderHub() {
-  const cards = hubGames().filter(g => g[0] !== PARTY_GAME); // the party game has its own banner above the cards
+  const inBand = id => id === PARTY_GAME || (id === 'beacon' && arenaOn()); // the party game and (with the Arena) Beacon Brawl have their own banners above the cards
+  const cards = hubGames().filter(g => !inBand(g[0]));
   const cnt = c => c === 'all' ? cards.length : cards.filter(g => g[3].split(' ').includes(c)).length;
   const tab = (id, ico, label, extra = '') => `<button type="button" data-act="htab" data-tab="${id}" aria-selected="${id === st.htab}"><span aria-hidden="true">${ico}</span>${label}${extra}</button>`;
   $app.innerHTML = `${topbar()}
@@ -2493,7 +2568,7 @@ function renderHub() {
     <div class="hubmid">
     <section id="games">
       <div id="tourban-slot">${tourBanHtml()}</div>
-      ${partyBanHtml()}
+      ${arenaOn() ? `<div class="hubduo-c"><div class="hubduo">${partyBanHtml()}${arenaBanHtml()}</div></div>` : partyBanHtml()}
       <div class="ghead">
         <h2>${L('Games', 'Gry')}</h2>
         <div class="gfilt" role="group" aria-label="${L('Kind of game', 'Rodzaj gry')}">${HUB_CATS.map(([id, n]) => `<button type="button" data-act="gfilt" data-cat="${id}" aria-pressed="${id === st.gFilt}">${n} <i>${cnt(id)}</i></button>`).join('')}</div>
@@ -2501,7 +2576,7 @@ function renderHub() {
         <input id="gfind" class="field gfind" type="search" placeholder="${L('Find a game', 'Szukaj gry')}" aria-label="${L('Find a game', 'Szukaj gry')}" autocomplete="off" spellcheck="false">
         <select id="gsort" class="field gsort" aria-label="${L('Sort games', 'Sortuj gry')}">${G_SORTS.map(([id, n]) => `<option value="${id}"${id === st.gSort ? ' selected' : ''}>${n}</option>`).join('')}</select>
       </div>
-      <div class="games mini">${hubGames().map((g, i) => g[0] === PARTY_GAME ? '' : gameCard(g, i)).join('')}</div>
+      <div class="games mini">${hubGames().map((g, i) => inBand(g[0]) ? '' : gameCard(g, i)).join('')}</div>
       <div class="empty" id="gnone" hidden>${L('No game with that name. Try another word, or pick “All”.', 'Nie ma gry o takiej nazwie. Spróbuj innego słowa albo wybierz „Wszystkie”.')}</div>
     </section>
     </div>
@@ -2554,7 +2629,7 @@ $app.addEventListener('change', e => {
 
 // ---------- global rankings ----------
 // One leaderboard per minigame across every player on the site (bots never count), plus an overall one by XP.
-const RK_TABS = [['overall', L('Overall', 'Ogólny')], ['tour', `🏆 ${L('Tournaments', 'Turnieje')}`], ...Object.entries(GAMES).map(([id, g]) => [id, g.name]), ['hay', SOLO.hay.name], ['pop', SOLO.pop.name], ['mj', SOLO.mj.name], ['farm', FARM_NAME]];
+const RK_TABS = [['overall', L('Overall', 'Ogólny')], ['tour', `🏆 ${L('Tournaments', 'Turnieje')}`], ...Object.entries(GAMES).map(([id, g]) => [id, g.name]), ['hay', SOLO.hay.name], ['pop', SOLO.pop.name], ['mj', SOLO.mj.name], ['farm', FARM_NAME], ['ar-b', `⚔️ ${GAMES.beacon?.name || 'Beacon Brawl'} · ${L('ranked', 'ranking')}`], ['ar-p', `⚔️ ${L('Pet Battles', 'Bitwy zwierzaków')} · ${L('ranked', 'ranking')}`]];
 const RK_NOTE = {
   overall: L('Ranked by XP from every game. Wins earn the most.', 'Ranking według XP ze wszystkich gier. Najwięcej dają wygrane.'),
   marbles: L('Ranked by races your colour won.', 'Ranking według wyścigów wygranych przez twój kolor.'),
@@ -2567,6 +2642,7 @@ const RK_NOTE = {
 };
 const cWins = n => cnt(n, 'win', 'wins', 'wygrana', 'wygrane', 'wygranych'), cGames = n => cnt(n, 'game', 'games', 'gra', 'gry', 'gier');
 function rkStat(game, r) {
+  if (game.startsWith('ar-')) return [`${tierGem(r.at)} ${num(r.ar)}`, `${tierName(r.at, PL)} · ${cWins(r.wins)} · ${cGames(r.games)}`];
   if (game === 'overall') return [`${num(r.xp)} XP`, `${cWins(r.wins)} · ${cGames(r.games)}`];
   if (game === 'tour') return [cnt(r.pts, 'pt', 'pts', 'pkt'), `🏆 ${r.wins} · 🥈 ${r.t2 | 0} · 🥉 ${r.t3 | 0} · ${L(`${r.games} played`, `rozegrane: ${r.games}`)}`];
   if (game === 'farm') return [cnt(r.pts, 'pt', 'pts', 'pkt'), `${cnt(r.pets, 'pet', 'pets', 'zwierzak', 'zwierzaki', 'zwierzaków')} · ${L('best Lv', 'najwyższy poz.')} ${r.top}`];
@@ -2590,7 +2666,7 @@ function rankingsHtml(all = false) {
   const g = st.rkTab, d = st.rk[g];
   if (!d) return `<p class="rknote">${L('Loading…', 'Wczytywanie…')}</p>`;
   const rows = all ? d.rows : d.rows.slice(0, RK_SHORT), mine = d.mine || (!all && d.rows.slice(RK_SHORT).find(r => r.me));
-  const note = `<p class="rknote">${RK_NOTE[g] || RK_NOTE.default}${all && d.total > d.rows.length ? L(` Top ${d.rows.length} of ${num(d.total)} players.`, ` Najlepsze ${d.rows.length} z ${num(d.total)} graczy.`) : ''}</p>`;
+  const note = `<p class="rknote">${g.startsWith('ar-') ? L(`Season rating, ${seasonLabel(d.season || st.me?.ar?.s || '', false)}. It starts again when the season ends; the best tier you reached stays on your profile.`, `Ranking sezonu: ${seasonLabel(d.season || st.me?.ar?.s || '', true)}. Po sezonie zaczyna się od nowa, a najwyższa zdobyta ranga zostaje na twoim profilu.`) : RK_NOTE[g] || RK_NOTE.default}${all && d.total > d.rows.length ? L(` Top ${d.rows.length} of ${num(d.total)} players.`, ` Najlepsze ${d.rows.length} z ${num(d.total)} graczy.`) : ''}</p>`;
   if (!d.rows.length) return note + `<div class="empty">${g === 'tour' ? L('No tournaments finished yet. Sign up for the next one!', 'Żaden turniej jeszcze się nie skończył. Zapisz się na najbliższy!') : g === 'farm' ? L('No farms with pets yet. Visit your farm to be the first!', 'Nie ma jeszcze farm ze zwierzakami. Zajrzyj na swoją farmę i zajmij pierwsze miejsce!') : L('Nobody has finished a game here yet. Play one to take first place!', 'Nikt jeszcze nie skończył tu gry. Zagraj i zajmij pierwsze miejsce!')}</div>`;
   return note + `<ol class="rk">${rows.map(r => rkRow(g, r)).join('')}${mine ? `<li class="gap" aria-hidden="true">…</li>${rkRow(g, mine)}` : ''}</ol>`
     + (d.rows.some(r => r.me) || d.mine ? '' : `<p class="rknote">${g === 'tour' ? L('Play in a tournament to join this ranking.', 'Zagraj w turnieju, żeby trafić do tego rankingu.') : g === 'farm' ? L('Raise a pet on your farm to join this ladder.', 'Wychowaj zwierzaka na swojej farmie, żeby dołączyć do tej drabinki.') : L('Finish a game to get on this board.', 'Dokończ grę, żeby trafić do tego rankingu.')}</p>`)
@@ -2725,7 +2801,7 @@ const tableOpen = r => r.state === 'lobby' && r.n < r.max;
 const tableSeats = r => Math.max(r.size || r.max, r.n);
 const tableRow = r => `<div class="trow">
     ${avatarHtml(r.hostColor, r.hostAv, 46)}
-    <div class="who"><b>${L(`${esc(r.host)}'s table`, `Stół gracza ${esc(r.host)}`)}</b><span>${esc(GAMES[r.game]?.name || r.gameName)} · ${r.state === 'lobby' ? L('Waiting for players', 'Czeka na graczy') : r.state === 'play' ? L('Playing', 'Gra trwa') : L('Just finished', 'Właśnie skończona')}${r.state !== 'lobby' && r.n < tableSeats(r) ? L(' · watch and take over a bot', ' · oglądaj i przejmij bota') : ''}${r.w ? ` · ${L(`${r.w} watching`, `ogląda: ${r.w}`)}` : ''}</span></div>
+    <div class="who"><b>${L(`${esc(r.host)}'s table`, `Stół gracza ${esc(r.host)}`)}</b><span>${esc(GAMES[r.game]?.name || r.gameName)}${r.ranked ? ` · ⚔️ ${L('ranked', 'rankingowy')}` : ''} · ${r.state === 'lobby' ? L('Waiting for players', 'Czeka na graczy') : r.state === 'play' ? L('Playing', 'Gra trwa') : L('Just finished', 'Właśnie skończona')}${r.state !== 'lobby' && r.n < tableSeats(r) ? L(' · watch and take over a bot', ' · oglądaj i przejmij bota') : ''}${r.w ? ` · ${L(`${r.w} watching`, `ogląda: ${r.w}`)}` : ''}</span></div>
     <div class="dots" aria-label="${L(`${r.n} of ${tableSeats(r)} seats taken`, `Zajęte miejsca: ${r.n} z ${tableSeats(r)}`)}">${Array.from({ length: tableSeats(r) }, (_, i) => `<i class="${i < r.n ? 'on' : ''}"></i>`).join('')}</div>
     <span class="tcode">${esc(r.code)}</span>
     <button type="button" class="btn ${tableOpen(r) ? 'm' : 'w'}" data-act="join" data-code="${esc(r.code)}">${tableOpen(r) ? L('Join', 'Dołącz') : L('Watch', 'Oglądaj')}</button>
@@ -2742,7 +2818,7 @@ let tablesSheet = null;
 function renderTables() {
   const rooms = [...st.rooms].sort((a, b) => tableOpen(b) - tableOpen(a));
   for (const id of ['tables-count', 'tabs-count']) { const cnt = document.getElementById(id); if (cnt) cnt.textContent = rooms.length || ''; }
-  paintParties();
+  paintParties(); paintArena();
   document.querySelectorAll('.gopen').forEach(b => { const n = rooms.filter(r => r.game === b.dataset.g && tableOpen(r)).length; b.hidden = !n; b.textContent = n ? L(`${n} open`, `otwarte: ${n}`) : ''; });
   const all = document.getElementById('tables-all');
   if (all) { if (rooms.length) tablePage(all, document.getElementById('tables-all-pager'), rooms); else tablesSheet?.close(); }
@@ -2807,11 +2883,12 @@ function renderLobby() {
   const watchers = [...seated.slice(max), ...r.players.filter(p => p.watch)];
   const meWatch = r.players.find(p => p.id === st.id)?.watch, saving = (r.sit || []).includes(st.id);
   const tourMissing = T ? T.p.map(x => x.name).filter(n => !seated.some(p => p.name === n)) : []; // match players not at the table yet
-  const pill = (opt, val, label) => `<button type="button" aria-pressed="${String(r.opts[opt]) === String(val)}" data-act="opt" data-opt="${opt}" data-val="${val}" ${host ? '' : 'disabled'}>${optText(String(label), r.game).replace(/^(\d+) hands$/, '$1 rozdań')}</button>`;
+  const pill = (opt, val, label) => `<button type="button" aria-pressed="${String(r.opts[opt]) === String(val)}" data-act="opt" data-opt="${opt}" data-val="${val}" ${host && !r.ranked ? '' : 'disabled'}>${optText(String(label), r.game).replace(/^(\d+) hands$/, '$1 rozdań')}</button>`;
   const html = `${topbar()}
   <main class="wrap lobby">
     <div class="main">
       <div class="crumb">${siteLogo(34)} ${esc(gm.name || r.gameName)} · ${L('waiting room', 'poczekalnia')}</div>
+      ${r.ranked ? `<p class="chip rkchip">⚔️ ${L('Ranked match: 6 signed-in players, no bots. Teams are made fair by rating when the host starts, and leaving counts as a loss.', 'Mecz rankingowy: 6 zalogowanych graczy, bez botów. Drużyny dobierze ranking, gdy gospodarz zacznie, a wyjście liczy się jak porażka.')}</p>` : ''}
       ${T ? tourLobbyHtml(r) : ''}<div class="row" style="gap:22px"${T ? ' hidden' : ''}>
         <div><div style="font-size:15px;color:var(--muted);margin-bottom:6px">${L('Table code', 'Kod stołu')}</div>
           <div class="codetiles" aria-label="${L('Table code', 'Kod stołu')} ${esc(r.code)}">${[...r.code].map(ch => `<span>${esc(ch)}</span>`).join('')}</div></div>
@@ -2824,12 +2901,12 @@ function renderLobby() {
       <div class="seats">${seats.map((p, i) => p ? `<div class="seat full ${p.online ? '' : 'offline'}${cardBgCls(p.fl)}" data-pid="${esc(p.id)}"${prof(p)}>
           ${cardBg(p.fl)}${avatarHtml(p.color, p.av, 64, frameCls(p.fl))}${petImg(p.pet, 52)}
           <div><b>${nameHtml(p.name, p.fl)} ${p.lv ? lvChip(p.lv, p.cn) : ''}</b>${titleHtml(p.fl)}<span>${p.id === r.host ? L('Host', 'Gospodarz') : L('Ready', 'W gotowości')}${p.id === st.id ? L(' · you', ' · ty') : ''}${p.online ? '' : L(' · reconnecting', ' · łączy się ponownie')}</span></div></div>`
-        : `<div class="seat open">${backSvg('width="56" height="56"')}<div><b>${T ? L(`Waiting for ${esc(tourMissing[i - seated.length] || '…')}`, `Czekamy: ${esc(tourMissing[i - seated.length] || '…')}`) : L(`Seat ${i + 1} is open`, `Miejsce ${i + 1} wolne`)}</b><span>${T ? L('No bots in tournaments: the match starts when everyone is here.', 'W turniejach nie ma botów: mecz zacznie się, gdy wszyscy przyjdą.') : gm.openSeat}</span></div></div>`).join('')}</div>
-      ${T ? '' : botSeatsHtml(r, gm, host, Math.min(seated.length, max))}
+        : `<div class="seat open">${backSvg('width="56" height="56"')}<div><b>${T ? L(`Waiting for ${esc(tourMissing[i - seated.length] || '…')}`, `Czekamy: ${esc(tourMissing[i - seated.length] || '…')}`) : L(`Seat ${i + 1} is open`, `Miejsce ${i + 1} wolne`)}</b><span>${T ? L('No bots in tournaments: the match starts when everyone is here.', 'W turniejach nie ma botów: mecz zacznie się, gdy wszyscy przyjdą.') : r.ranked ? L('No bots in ranked matches. Share the code or wait for players from the open tables list.', 'W meczach rankingowych nie ma botów. Podaj kod albo poczekaj na graczy z listy otwartych stołów.') : gm.openSeat}</span></div></div>`).join('')}</div>
+      ${T || r.ranked ? '' : botSeatsHtml(r, gm, host, Math.min(seated.length, max))}
       ${watchers.length ? `<p style="margin:0;color:var(--muted)">${L('Watching', 'Oglądają')}: ${watchers.map(p => nameHtml(p.name, p.fl)).join(', ')}</p>` : ''}
       ${meWatch && !T ? `<div class="row"><button type="button" class="btn m" data-act="sit" aria-pressed="${saving}">${saving ? L('✓ Next free seat is yours', '✓ Następne wolne miejsce jest twoje') : L('Take a seat', 'Zajmij miejsce')}</button></div>` : ''}
       <div class="row" style="margin-top:6px">
-        ${T ? '' : host && seated.length < (gm.min || 1) ? `<span class="chip">${L(`You need ${gm.min} players to start. Send the invite link to a friend.`, `Do startu potrzeba ${gm.min} graczy. Wyślij znajomemu link z zaproszeniem.`)}</span>`
+        ${r.ranked && seated.length < 6 ? `<span class="chip">${L(`Waiting for players: ${seated.length} of 6.`, `Czekamy na graczy: ${seated.length} z 6.`)}</span>` : T ? '' : host && seated.length < (gm.min || 1) ? `<span class="chip">${L(`You need ${gm.min} players to start. Send the invite link to a friend.`, `Do startu potrzeba ${gm.min} graczy. Wyślij znajomemu link z zaproszeniem.`)}</span>`
           : host ? `<button type="button" class="btn big r" data-act="start">${gm.start}</button>` : `<span class="chip">${L('Waiting for the host to start…', 'Czekamy, aż gospodarz zacznie…')}</span>`}
         <button type="button" class="btn big ghost" data-act="leave">${L('Leave', 'Wyjdź')}</button>
       </div>
@@ -2838,10 +2915,11 @@ function renderLobby() {
       <h2 style="font-size:26px;margin:0">${L('Table scoreboard', 'Wyniki stołu')}</h2>
       ${boardHtml(r)}
       <h2 style="font-size:26px;margin:0">${L('Table settings', 'Ustawienia stołu')}</h2>
+      ${r.ranked ? `<p style="margin:0;font-size:14px;color:var(--muted)">${L('A ranked table: 3 against 3, always with the same settings, and always on the open tables list.', 'Stół rankingowy: 3 na 3, zawsze z tymi samymi ustawieniami i zawsze na liście otwartych stołów.')}</p>` : `
       ${T ? '' : seatOptHtml(r, gm, host, Math.min(seated.length, max))}
       ${T ? tourSettingsHtml(r.game, r.opts, true) : gm.settings(pill, r).replace(/<b>([^<]+)<\/b>/g, (m, s) => `<b>${optText(s)}</b>`)}
-      ${T ? `<p style="margin:0;font-size:14px;color:var(--muted)">${L('A tournament table: every match is played with the same settings.', 'Stół turniejowy: każdy mecz ma te same ustawienia.')}</p>` : `<label class="toggle">${L('Show in open tables', 'Pokaż wśród otwartych stołów')}<input type="checkbox" data-act="priv" ${r.priv ? '' : 'checked'} ${host ? '' : 'disabled'}></label>`}
-      ${host || T ? '' : `<p style="margin:0;font-size:14px;color:var(--muted)">${L('Only the host can change settings.', 'Ustawienia może zmieniać tylko gospodarz.')}</p>`}
+      ${T ? `<p style="margin:0;font-size:14px;color:var(--muted)">${L('A tournament table: every match is played with the same settings.', 'Stół turniejowy: każdy mecz ma te same ustawienia.')}</p>` : `<label class="toggle">${L('Show in open tables', 'Pokaż wśród otwartych stołów')}<input type="checkbox" data-act="priv" ${r.priv ? '' : 'checked'} ${host ? '' : 'disabled'}></label>`}`}
+      ${host || T || r.ranked ? '' : `<p style="margin:0;font-size:14px;color:var(--muted)">${L('Only the host can change settings.', 'Ustawienia może zmieniać tylko gospodarz.')}</p>`}
       <div class="howto"><b>${L('How to win', 'Jak wygrać')}</b><br>${gm.howto} <a href="#" data-act="rules">${L('Full rules', 'Pełne zasady')}</a></div>
     </aside>
   </main>`;
@@ -3455,6 +3533,13 @@ function trophyShelf(p) {
     ${w ? `<div class="pt-shelf" aria-hidden="true">${'🏆'.repeat(Math.min(12, w))}${w > 12 ? `<small>+${w - 12}</small>` : ''}</div>` : ''}
     <div class="pt-row"><span title="${L('Cups won', 'Zdobyte puchary')}">🏆 ${w}</span><span class="s2" title="${L('2nd places', '2. miejsca')}">🥈 ${p.t2 | 0}</span><span class="s3" title="${L('3rd places', '3. miejsca')}">🥉 ${p.t3 | 0}</span><span class="pl">${L(`${p.tp} played`, `rozegrane: ${p.tp}`)} · ${cnt(p.tpts | 0, 'pt', 'pts', 'pkt')}</span></div></div>`;
 }
+// A profile's Arena row: this season's tier in each mode, then the permanent badges of seasons past (best tier reached).
+function arenaShelf(a) {
+  if (!a) return '';
+  const now = ['b', 'p'].filter(m => a[m]?.n).map(m => `<span class="arb" title="${esc(arenaName(m))} · ${seasonLabel(a.s, PL)}">${tierGem(a[m].t)}<b>${tierName(a[m].t, PL)} ${num(a[m].r)}</b><small>${esc(arenaName(m))}</small></span>`).join('');
+  const old = [...(a.hist || [])].reverse().map(h => `<span class="arb old" title="${esc(arenaName(h.m))}">${tierGem(h.t)}<b>${tierName(h.t, PL)}</b><small>${esc(arenaName(h.m))} · ${seasonLabel(h.s, PL)}</small></span>`).join('');
+  return now || old ? `<h3>Arena</h3><div class="arshelf">${now}${old}</div>` : '';
+}
 function openPlayer(p) {
   if (!p) return; playerSheet?.close();
   const rate = p.games ? Math.round(100 * p.wins / p.games) : 0, kit = ['cb', 'dc', 'gb', 'kp', 'cu', 'cs', 'dm', 'ck', 'rt', 'ln', 'bs', 'ht', 'sl', 'dt', 'bb', 'bt'];
@@ -3465,6 +3550,7 @@ function openPlayer(p) {
         <div class="phead${cardBgCls(p.fl)}">${cardBg(p.fl)}${avatarHtml(p.color, p.av, 72, frameCls(p.fl))}<div><h2><span class="pname" ${fitw(p.name, '700 100px Rubik, sans-serif')}>${nameHtml(p.name, p.fl)}</span> ${p.lv ? lvChip(p.lv, p.cn) : ''}</h2>
           ${titleHtml(p.fl)}<small>${p.me ? L('This is you', 'To ty') : p.online ? `<i class="dot on"></i>${L('Online now', 'Teraz online')}` : L('Not online', 'Offline')}${p.guest ? L(' · guest', ' · gość') : ''} · ${esc(p.lv ? rankOf(p.lv).name : p.rank || '')}${conOf(p.cn) ? ` · ${L('constellation', 'gwiazdozbiór')}: ${esc(conOf(p.cn).n)}` : ''}</small></div></div>
         <div class="pstats"><span><b>${num(p.games)}</b>${L('games', 'gry')}</span><span><b>${num(p.wins)}</b>${L('wins', 'wygrane')}</span><span><b>${rate}%</b>${L('win rate', 'skuteczność')}</span><span><b>${num(p.xp)}</b>XP</span></div>
+        ${arenaShelf(p.ar)}
         ${trophyShelf(p)}
         ${skyStrip(p)}
         ${p.top.length ? `<h3>${L('Best games', 'Najlepsze gry')}</h3><ul class="ptop">${p.top.map(g => `<li><b>${esc(GAMES[g.g]?.name || SOLO[g.g]?.name || g.g)}</b><span>${cWins(g.wins)} · ${cGames(g.games)}</span></li>`).join('')}</ul>` : `<p>${L('No finished games yet.', 'Nie ma jeszcze skończonych gier.')}</p>`}
@@ -3709,6 +3795,8 @@ $app.addEventListener('click', e => {
   if (b.tagName === 'BUTTON') sfx.click();
   if (act === 'home') { if (st.room) send({ t: 'leave' }); else go('hub'); }
   else if (act === 'htab') setHubTab(b.dataset.tab);
+  else if (act === 'atab') { st.atab = b.dataset.tab === 'p' ? 'p' : 'b'; LS.set('ct_atab', st.atab); sfx.click(); paintArena(); }
+  else if (act === 'away') { sfx.click(); arenaWay(b.dataset.mode, b.dataset.way); }
   else if (act === 'gfilt') { st.gFilt = b.dataset.cat; LS.set('ct_gf', st.gFilt); filterGames(); }
   else if (act === 'acct') openAcct();
   else if (act === 'lang') setLang(b.dataset.lang);
@@ -3797,8 +3885,8 @@ initNotice({ send, modal, toast, sfx, me: () => st.me, inGame: () => !!st.game }
 initTour({ send, modal, toast, sfx, srvText, setStrip, avatarHtml, me: () => st.me, room: () => st.room, gameName: id => GAMES[id]?.name || id,
   join: code => { if (st.room?.code === code) { if (st.view !== 'game') go(st.game ? 'game' : 'lobby'); return; } send({ t: 'join', code }); },
   openPlayer: pt => send({ t: 'player', pt }), needAccount: () => openAccount('register'), settingsHtml: tourSettingsHtml });
-initAdmin({ send, modal, toast, sfx, srvText, me: () => st.me, avatarHtml, gameName: id => GAMES[id]?.name || SOLO[id]?.name || (id === 'mp' ? MP_NAME : id === 'word' ? WORD_NAME : id), whoMount,
-  hideable: () => [...HUB_GAMES.map(g => g[0]).filter(id => GAMES[id]), 'mp', 'word', 'hay', 'pop', 'mj'],
+initAdmin({ send, modal, toast, sfx, srvText, me: () => st.me, avatarHtml, gameName: id => GAMES[id]?.name || SOLO[id]?.name || (id === 'mp' ? MP_NAME : id === 'word' ? WORD_NAME : id === 'arena' ? L('Arena (ranked band on the hub)', 'Arena (pas rankingowy na stronie głównej)') : id), whoMount,
+  hideable: () => [...HUB_GAMES.map(g => g[0]).filter(id => GAMES[id]), 'mp', 'word', 'hay', 'pop', 'mj', 'arena'],
   onCount: () => { for (const b of document.querySelectorAll('.admcount')) { const n = modOpenCount(); b.hidden = !n; b.textContent = n || ''; } },
   onPeek: k => { if (k === 'sky') { paintSkyWx(); heroMod?.then(m => m.setHeroSky?.(skyPhase(skyHour()))).catch(() => {}); import('./scenery3d.js').then(m => m.setScenesNight()).catch(() => {}); } else if (k === 'weather') { paintSkyWx(); import('./weather3d.js').then(m => m.wxRecheck()).catch(() => {}); } else toast(`${L('Island season', 'Pora roku wysp')}: ${esc(peekLabel())}. ${L('Games opened from now on use it.', 'Obowiązuje w grach otwartych od teraz.')}`); } });
 connect();
