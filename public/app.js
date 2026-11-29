@@ -12,7 +12,7 @@ import { COS, WORN, decorOf, DECOR_SLOTS, PIECES, PIECE_SLOTS, piecesOf, cosItem
 import { playWinFx, setSeatFx, setMyFx, winPic } from './winfx.js';
 import { petImg, petPics } from './petpic.js';
 import { tierIcon } from './arenaicons.js';
-import { seasonLabel, daysLeft, tierName, tierCol, tierPart, TIERS, START, BADGE_MIN } from './arena.js';
+import { seasonLabel, tierName, tierCol, tierPart, TIERS, START, BADGE_MIN } from './arena.js';
 import { skinPic, skinPicNow } from './skinpic.js';
 import { progress, rankOf, nextRankOf, RANKS, STAR_EVERY } from './ranks.js';
 import { srvText } from './lang/server.js';
@@ -2484,9 +2484,9 @@ function arenaBodyHtml() {
   return `<div class="ab-head">${head}</div><div class="ab-ways">${ways}</div>
     <div class="ab-status">${arenaBadgeHtml(m)}<div class="pb-open ab-open"><b>${m === 'b' ? L('Open tables', 'Otwarte stoły') : L('Today', 'Dziś')}</b><div>${arenaOpenHtml(m)}</div></div>${m === 'p' ? arenaTeamHtml() : ''}</div>`;
 }
-const arenaBanHtml = () => { const a = st.me?.ar, left = a?.end && st.me?.today ? daysLeft(st.me.today, a.end) : 0;
+const arenaBanHtml = () => {
   return `<section class="arenaban" id="arenaban" aria-label="Arena"><div class="ab-in">
-  <div class="ab-top"><span class="pb-kick ab-kick">⚔️ ${L('Arena · competitive', 'Arena · rywalizacja')}</span>${testTag('arena')}${a ? `<span class="ab-season">${seasonLabel(a.s, PL)} · ${L(`${cnt(left, 'day', 'days')} left`, `do końca: ${cnt(left, '', '', 'dzień', 'dni', 'dni')}`)}</span>` : ''}</div>
+  <div class="ab-top"><span class="pb-kick ab-kick">⚔️ ${L('Arena · competitive', 'Arena · rywalizacja')}</span>${testTag('arena')}</div>
   <div class="ab-tabs" role="tablist">${['b', 'p'].map(m => `<button type="button" role="tab" data-act="atab" data-tab="${m}" aria-selected="${(st.atab === 'p' ? 'p' : 'b') === m}">${esc(arenaName(m))} <small>${ARENA_MODES[m].size}</small></button>`).join('')}</div>
   <div class="ab-body" id="arena-body">${arenaBodyHtml()}</div>
 </div></section>`; };

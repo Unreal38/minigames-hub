@@ -9,7 +9,7 @@ export const SIZES = [3, 5];            // 3v3 on two lanes, 5v5 on three
 export const PICK_MS = 30000, TEAM_MS = 45000, LOAD_MS = 2200;
 // Snake pick (Kuba, 2026-11-29, like LoL): teams take turns, Blue 1, Red 2, Blue 2, ... Red 1; locked heroes show to
 // everyone at once (hovers stay hidden from the other team). PICK_TURN ms a pick.
-export const PICK_TURN = 15000;
+export const PICK_TURN = 60000;
 export const pickTeams = n => Array.from({ length: n }, (_, i) => ((i + 1) >> 1) % 2 ? 'r' : 'b'); // b r r b b r r b b r
 export const MATCH = { storm: 15 * 60, cap: 25 * 60 };   // storm tide at 15:00 (structures take double), hard end at 25:00
 export const ECON = { start: 60, glade: 4, last: 3, rainbow: 1, buffCamp: 14, camp: 10, tower: 30, bop: 20, whale: 30, assist: 6 };
@@ -269,7 +269,7 @@ const ISLE3 = {
     ['fluffcoon', -29, -15, 'cozy', [['W1', 'C1'], ['Q1', 'HEART']]], ['buzzlet', 15, 29, 'buzz', [['W2', 'C2'], ['Q2', 'HEART']]]],
 };
 // woods knobs (3v3): how far the woods keep from road and trail middles (road 3.4 = a 6.8 m corridor), glades, groves and homes
-export const WOODS = { road: 3.4, trail: 1.6, glade: 2.5, heart: 10.5, grove: 5, groveBuff: 5.5, home: 12, river: 5.5, grass: 7.5, pillarR: 8.5 };
+export const WOODS = { road: 3.4, trail: 1.6, glade: 2.5, heart: 10.5, grove: 5, groveBuff: 5.5, home: 12, river: 8.5, yard: 3.4, lane: 1.7, grass: 7.5, pillarR: 8.5 };
 const MAPS = {};
 
 export function mapOf(size) {
@@ -355,9 +355,14 @@ function isle3() {
     if (nearLane(M, x, z) < W.road || trailD(x, z) < W.trail) continue;
     if (M.glades.some(q => Math.hypot(q.x - x, q.z - z) < (q.k === 'heart' ? W.heart : q.k === 'home' ? W.home : q.r + W.glade))) continue;
     if (M.groves.some(g => Math.hypot(g.x - x, g.z - z) < g.r)) continue;
-    if (M.builds.some(b => Math.hypot(b.x - x, b.z - z) < 2.8)) continue;
+    // a structure stands in a clearing of its own, joined to its glade by an open lane (you can always walk up to it)
+    if (M.builds.some(b => Math.hypot(b.x - x, b.z - z) < W.yard || segDist(x, z, b, M.glades[b.g]) < W.lane)) continue;
     M.wood.push([x, z]);
   }
+  // no slivers: a tree spot with fewer than three wooded neighbours is dropped, so the woods have clean edges and what
+  // looks like a gap is a gap
+  for (let pass = 0; pass < 2; pass++) { const has = new Set(M.wood.map(([x, z]) => x + ',' + z));
+    M.wood = M.wood.filter(([x, z]) => { let n = 0; for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) if ((dx || dz) && has.has((x + dx) + ',' + (z + dz))) n++; return n >= 3; }); }
   return finish(M);
 }
 // where each lamp structure stands: just outside its glade, in the direction furthest from every road (and on dry land),
