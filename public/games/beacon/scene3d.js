@@ -378,8 +378,10 @@ export function createScene(canvas, opts = {}) {
       const mine = id === meId, col = mine ? ME_COL : TEAM_COL[team];
       e.ring = new THREE.Mesh(ringGeo, ringMat(col)); e.ring.scale.setScalar(mine ? .95 : .85); e.ring.position.y = .14; e.ring.renderOrder = 2; e.g.add(e.ring);
     } else if (k === 'm') {
-      const sp = SPS[a] || 'mossbun'; e.body = liteOf(sp, 0, b ? .7 : .78); e.H = .75; e.R = .45;
-      const sc = new THREE.Mesh(scarfGeo, flat(TEAM_COL[team])); sc.position.y = .36; e.body.add(sc); e.scarf = sc;
+      const sp = SPS[a] || 'mossbun'; e.body = liteOf(sp, 0, b ? .82 : .92); e.H = .9; e.R = .45; // a little bigger than at first: pale babies vanished on the ground
+      const sc = new THREE.Mesh(scarfGeo, flat(TEAM_COL[team])); sc.position.y = .42; sc.scale.setScalar(1.25); e.body.add(sc); e.scarf = sc;
+      // a team-coloured patch under every little one, so a parade reads as blue or red at a glance (cream pets have no dark edge)
+      e.ring = new THREE.Mesh(blobGeo, ringMat(TEAM_COL[team])); e.ring.scale.setScalar(.5); e.ring.position.y = .12; e.ring.renderOrder = 2; e.g.add(e.ring);
     } else if (k === 'c') {
       const sp = SPS[a] || 'acornip', buff = b; e.body = liteOf(sp, 2, buff ? 1.6 : 1.15); e.H = buff ? 1.6 : 1.15; e.R = 1.2;
       if (buff) { e.ring = new THREE.Mesh(ringGeo, ringMat(buff === 1 ? '#ff9fd0' : '#ffd34d')); e.ring.scale.setScalar(1.5); e.ring.position.y = .14; e.g.add(e.ring); }
@@ -430,7 +432,7 @@ export function createScene(canvas, opts = {}) {
     bm4.compose(v3, bq, v4.set(w, h, 1)); barMesh.setMatrixAt(nb, bm4); barMesh.setColorAt(nb, bcol.set(c)); nb++;
   }
   function hpBar(e, y) {
-    const w = e.k === 'h' ? 1.6 : e.k === 'm' ? .8 : e.k === 'c' ? 1.4 : e.k === 'w' ? 3 : 2.4, h = e.k === 'h' ? .2 : e.k === 'm' ? .11 : .2, fr = Math.max(0, Math.min(1, e.hp / e.max)), lg = Math.max(fr, Math.min(1, e.lag / e.max));
+    const w = e.k === 'h' ? 1.6 : e.k === 'm' ? .62 : e.k === 'c' ? 1.4 : e.k === 'w' ? 3 : 2.4, h = e.k === 'h' ? .2 : e.k === 'm' ? .09 : .2, fr = Math.max(0, Math.min(1, e.hp / e.max)), lg = Math.max(fr, Math.min(1, e.lag / e.max));
     const col = e.id === meId ? ME_COL : e.team === 'n' ? '#ffb547' : e.team === myTeam ? '#4fa8ff' : '#ff5a4a';
     bar(e.x, y, e.z, w + .1, h + .08, '#2a2336');
     if (lg > fr) bar(e.x, y, e.z, w * lg, h, '#fff3c4', -w / 2 + w * lg / 2);
@@ -803,7 +805,7 @@ export function createScene(canvas, opts = {}) {
       }
       // health bars over everything still standing
       const top = (e.fly || 0) + e.H + (e.k === 'h' ? .45 : e.k === 'm' ? .3 : .5);
-      if (!(struct && e.hp <= 0) && e.k !== 'w' || (e.k === 'w' && e.hp < e.max)) { if (e.k !== 'd' && e.k !== 'B' && (e.k !== 'c' || e.hp < e.max)) hpBar(e, top); }
+      if (!(struct && e.hp <= 0) && e.k !== 'w' || (e.k === 'w' && e.hp < e.max)) { if (e.k !== 'd' && e.k !== 'B' && ((e.k !== 'c' && e.k !== 'm') || e.hp < e.max)) hpBar(e, top); } // camps and parade babies show a bar only once hurt: a full parade was a pile of bars
       e.sy = top;
     }
     barMesh.count = nb; barMesh.instanceMatrix.needsUpdate = true; if (barMesh.instanceColor) barMesh.instanceColor.needsUpdate = true;
