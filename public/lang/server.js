@@ -57,6 +57,14 @@ const TEXT = {
   'Hosts can’t be muted, warned or banned.': 'Gospodarzy nie da się wyciszyć, ostrzec ani zablokować.',
   'Write the reason: the player is shown it.': 'Wpisz powód: gracz go zobaczy.',
   'Pick how long first.': 'Najpierw wybierz, na jak długo.',
+  // hidden games (hidden.js)
+  'That game is not open yet.': 'Ta gra nie jest jeszcze otwarta.',
+  'That friend can’t see this game yet.': 'Ten znajomy jeszcze nie widzi tej gry.',
+  'No such game.': 'Nie ma takiej gry.',
+  'Hide the game first.': 'Najpierw ukryj grę.',
+  'No account with that username.': 'Nie ma konta o takiej nazwie użytkownika.',
+  'That list is full.': 'Ta lista jest pełna.',
+  'No such change.': 'Nie ma takiej zmiany.',
   // tables
   'That table is full.': 'Ten stół jest pełny.',
   'This game needs at least two players. Invite a friend first.': 'Do tej gry potrzeba co najmniej dwóch graczy. Najpierw zaproś znajomego.',
