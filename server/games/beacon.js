@@ -9,7 +9,7 @@
 //
 // Stages: teams (pick a side, ready) -> pick (30 s blind pet pick) -> load (both teams shown) -> play -> end.
 import {
-  Q, SIZES, PICK_MS, TEAM_MS, LOAD_MS, MATCH, ECON, WAVE, RESPAWN, MAX_LV, VR, HOME_R, BEATS, HEROES, HERO_KEYS, AB, CDS, MOVES, abOf, ITEMS,
+  Q, SIZES, PICK_MS, TEAM_MS, LOAD_MS, MATCH, ECON, WAVE, RESPAWN, MAX_LV, XP_NEED, VR, HOME_R, BEATS, HEROES, HERO_KEYS, AB, CDS, MOVES, abOf, ITEMS,
   STARTER, BAG, SEEDS_MAX, WARDS_MAX, SELL, BELL, BUFF_S, stat, costFor, bagAfter, mapOf, laneAt, laneDir, laneNear, grassAt, blocked, los, sight,
   findPath, stepTo, nearestFree, moveEnd, DASH_SPD,
 } from '../../public/games/beacon/rules.js';
@@ -96,8 +96,8 @@ function addE(G, e) { e.id = ++G.id; e.face = e.face || 0; G.E.push(e); return e
 function startPlay(G, now) {
   const M = G.map; G.E = []; G.shots = []; G.heroOf = [];
   G.stage = 'play'; G.stageAt = now; G.playAt = now; G.endsAt = 0; G.waveAt = now + WAVE.first * 1000; G.wave = 0; G.dirty = true;
-  M.towers.forEach(t => addE(G, { k: 't', team: t.team, x: t.x, z: t.z, hp: 1000, max: 1000, r: 1.4, range: 8.5, dmg: 42, rate: 1.25, cd: 0, lane: t.lane, tier: t.tier, ls: t.s }));
-  ['b', 'r'].forEach(t => addE(G, { k: 'B', team: t, x: M.base[t].x, z: M.base[t].z, hp: 2400, max: 2400, r: 3.3, range: 9, dmg: 70, rate: 1.1, cd: 0 }));
+  M.towers.forEach(t => addE(G, { k: 't', team: t.team, x: t.x, z: t.z, hp: 1000, max: 1000, r: 1.4, range: 8.5, dmg: 60, rate: 1.25, cd: 0, lane: t.lane, tier: t.tier, ls: t.s }));
+  ['b', 'r'].forEach(t => addE(G, { k: 'B', team: t, x: M.base[t].x, z: M.base[t].z, hp: 2400, max: 2400, r: 3.3, range: 9, dmg: 95, rate: 1.1, cd: 0 }));
   M.camps.forEach(c => addE(G, { k: 'c', team: 'n', sp: c.sp, buff: c.buff, side: c.side, x: c.x, z: c.z, hx: c.x, hz: c.z, hp: c.buff ? 520 : 300, max: c.buff ? 520 : 300, r: 1.2, range: 2.6, dmg: 24, rate: 1.4, cd: 0, aggro: 0, dead: 0 }));
   addE(G, { k: 'w', team: 'n', x: M.whale.x, z: M.whale.z, hp: 1800, max: 1800, r: 3, range: 0, dead: 0 });
   ['b', 'r'].forEach(t => { let lane = 0;
@@ -210,8 +210,8 @@ function giveXp(G, dead, n) {
   for (const h of G.E) {
     if (h.k !== 'h' || !alive(h) || h.team === dead.team || dist(h, dead) > 11) continue;
     h.xp += n;
-    while (h.xp >= 100 && h.lv < MAX_LV) { h.xp -= 100; h.lv++; h.max += 40; h.hp += 40; h.dmg += 3; pushEv(G, { t: 'lv', b: h.id, lv: h.lv, x: h.x, z: h.z }); }
-    if (h.lv >= MAX_LV) h.xp = Math.min(h.xp, 100);
+    while (h.xp >= XP_NEED(h.lv) && h.lv < MAX_LV) { h.xp -= XP_NEED(h.lv); h.lv++; h.max += 60; h.hp += 60; h.dmg += 2; pushEv(G, { t: 'lv', b: h.id, lv: h.lv, x: h.x, z: h.z }); }
+    if (h.lv >= MAX_LV) h.xp = 0;
   }
 }
 function kill(G, src, dst, now) {

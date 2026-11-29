@@ -16,6 +16,7 @@ import { icon, rIcon } from './icons.js';
 import {
   Q, MATCH, HEROES, HERO_KEYS, ROLES, RN, STARTER, AB, CDS, MOVES, abOf, ITEMS, ITEM_KEYS, BAG, SEEDS_MAX, BELL, ELS, BEATS, EL_COL, TEAM_COL, HOME_R,
   stat, costFor, bagAfter, mapOf, findPath, stepTo, blocked, los, moveEnd, DASH_SPD, laneAt, inIsle,
+  MAX_LV, XP_NEED,
 } from './rules.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -352,7 +353,7 @@ export function mount(app, ctx) {
     setHtml($('bc-face'), petImg({ sp: hero, lv: 20 }, 54, 'bc-fpi')); petPics($('bc-face'));
     $('bc-face').style.setProperty('--el', EL_COL[HEROES[hero].el]);
     if (r) { const fr = r[5] / Math.max(1, r[6]); $('bc-hpf').style.width = (fr * 100).toFixed(1) + '%'; $('bc-hpt').textContent = `${r[5]} / ${r[6]}`; $('bc-hpf').classList.toggle('low', fr < .3); }
-    $('bc-xpf').style.width = Math.min(100, my.xp) + '%'; $('bc-lv').textContent = my.lv;
+    $('bc-xpf').style.width = (my.lv >= MAX_LV ? 100 : Math.min(100, my.xp / XP_NEED(my.lv) * 100)) + '%'; $('bc-lv').textContent = my.lv;
     $('bc-ac').textContent = my.ac;
     renderAbs(); renderItems();
     renderFx();
@@ -630,7 +631,7 @@ export function mount(app, ctx) {
     if (t === 'cast') { const a = R(e.a); if (!a || mineA) return; if (near({ x: e.x, z: e.z }, 16)) snd.cast(e.el); if (e.kind === 'stomp' || e.kind === 'ultP' || e.kind === 'ultS') { if (near({ x: e.x2, z: e.z2 }, 16)) snd.boom(.5); } return; }
     if (t === 'heal') { const p = at(e.b); const r = R(e.b); if (p && r && r[2] === myTeam) { pop(p.x, p.z, top(e.b), '+' + e.v, 'heal'); if (mineB) snd.heal(); } return; }
     if (t === 'ac') { if (e.to !== S.me) return; pop(e.x, e.z, 1.4, `${I.acorn}+${e.v}`, 'acorn', 1100, 1.8, -48); snd.acorn(); if (e.lh) guideMark('last'); return; }
-    if (t === 'lv') { if (mineB) { big(L(`Level ${e.lv}!`, `Poziom ${e.lv}!`), L('+40 hearts, +3 bite', '+40 serc, +3 gryzu'), 1400, '#ffd34d'); sfx.set(); } return; }
+    if (t === 'lv') { if (mineB) { big(L(`Level ${e.lv}!`, `Poziom ${e.lv}!`), L('+60 hearts, +2 bite', '+60 serc, +2 gryzu'), 1400, '#ffd34d'); sfx.set(); } return; }
     if (t === 'ko') {
       const b = R(e.b), a = R(e.a);
       feed(`${a ? heroLabel(a) : `<span class="bc-fn">${L('A Lookout', 'Wieża')}</span>`}<i>${I.star}</i>${heroLabel(b)}`, b && b[2] === myTeam ? 'bad' : 'good');

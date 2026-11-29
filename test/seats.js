@@ -47,7 +47,7 @@ const app = fs.readFileSync('public/app.js', 'utf8');
 const reg = app.slice(app.indexOf('  hotpot: {'), app.indexOf('  rk: {}, rkTab'));
 if (/\bseats: (?:r|\(\)) =>/.test(reg)) fail('a game in app.js still counts its own seats: the waiting room must use the server\'s room.size');
 if (/pill\('seats'/.test(reg)) fail('a game in app.js still draws its own seat pills: they come from seatOptHtml');
-if (!/max = r\.size \|\| r\.max/.test(app)) fail('the waiting room does not draw room.size seats');
+if (!/max = (?:T \? T\.p\.length : )?r\.size \|\| r\.max/.test(app)) fail('the waiting room does not draw room.size seats');
 if (!/Array\.from\(\{ length: tableSeats\(r\) \}/.test(app)) fail('the open tables row does not draw the table\'s seats');
 const hub = app.split('const HUB_GAMES = [')[1].split('].filter(')[0];
 for (const m of hub.matchAll(/^\s*\['(\w+)', '[^']*', \w+, '[^']*', '([^']*)'/gm)) {

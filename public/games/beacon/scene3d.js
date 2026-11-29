@@ -312,7 +312,7 @@ export function createScene(canvas, opts = {}) {
     bar(e.x, y, e.z, w + .1, h + .08, '#2a2336');
     if (lg > fr) bar(e.x, y, e.z, w * lg, h, '#fff3c4', -w / 2 + w * lg / 2);
     bar(e.x, y, e.z, w * fr, h, col, -w / 2 + w * fr / 2);
-    if (e.k === 'h' && e.max >= 300) for (let i = 1; i * 100 < e.max; i++) { const u = i * 100 / e.max; if (u < fr) bar(e.x, y, e.z, .025, h, '#2a2336', -w / 2 + w * u); } // a notch every 100 hearts
+    if (e.k === "h" && e.max >= 300) { const st = e.max >= 900 ? 200 : 100; for (let i = 1; i * st < e.max; i++) { const u = i * st / e.max; if (u < fr) bar(e.x, y, e.z, .025, h, "#2a2336", -w / 2 + w * u); } } // a notch every 100 (200 on big pets) hearts
     if (e.fl & 16) bar(e.x, y + h * .9, e.z, w, h * .35, '#ffffff');
   }
 
@@ -506,7 +506,7 @@ export function createScene(canvas, opts = {}) {
       if (ev.b === meId || ev.a === meId) shake.kick(.35); return; }
     if (t === 'tw') { const b = ents.get(ev.b); if (!b) return; towerFall(b); shake.kick(near(b, 22) ? .6 : .2); cheer(b.team === 'b' ? 'r' : 'b'); return; }
     if (t === 'camp') { const b = ents.get(ev.b); if (!b) return; b.dying = T; fx.burst(P(b.x, 1, b.z), { n: few ? 10 : 22, colors: ['#7ad66b', '#ffd34d', '#ffffff', '#c98f58'], shape: CONF, speed: 4, up: 4, size: .3, life: .9 }); wave(b.x, b.z, 3, '#ffd34d', .5); return; }
-    if (t === 'whale') { const w = [...ents.values()].find(e => e.k === 'w'); const x = ev.x, z = ev.z; fx.confetti(P(x, 7, z), { n: few ? 30 : 70, w: 7, h: 7 }); wave(x, z, 7, '#ffffff', .8); shake.kick(.25); if (w) w.dying = T; return; }
+    if (t === 'whale') { const w = [...ents.values()].find(e => e.k === 'w'); const x = ev.x, z = ev.z; fx.burst(P(x, 5, z), { n: few ? 24 : 60, colors: ['#8fd8ff', '#ffd34d', '#ffffff', '#ff9fd0'], shape: CONF, speed: 6, up: 5, size: .4, life: 1.4 }); wave(x, z, 7, '#ffffff', .8); shake.kick(.25); if (w) w.dying = T; return; }
     if (t === 'buff') { const b = posOf(ev.b); if (b) { wave(b.x, b.z, 2.2, ev.k === 'cozy' ? '#ff9fd0' : '#ffd34d', .6); fx.sparkle(P(b.x, 1, b.z), { n: 12, colors: ev.k === 'cozy' ? ['#ff9fd0', '#ffffff'] : ['#ffd34d', '#ffffff'], r: 1 }); } return; }
     if (t === 'back') { const b = ents.get(ev.b); if (b) { b.koT = 0; b.backT = T; fx.sparkle(P(b.tx, .8, b.tz), { n: 14, colors: [TEAM_COL[b.team], '#ffffff'], r: 1 }); wave(b.tx, b.tz, 2, TEAM_COL[b.team], .5); } return; }
     if (t === 'bell') { const a = posOf(ev.a); if (a) { wave(a.x, a.z, 2, '#ffd34d', .35); } const p = P(ev.x / 1, 1.2, ev.z / 1); fx.burst(p, { n: 14, colors: ['#ffd34d', '#ffffff', '#ff9f43'], shape: STAR, speed: 4, up: 3, size: .35, life: .5 }); flashDisc(ev.x, ev.z, 1.6, '#ffd34d', .3); return; }
@@ -523,7 +523,7 @@ export function createScene(canvas, opts = {}) {
     wave(b.x, b.z, 5, '#fff4e2', .6, .25, true);
   }
   function beaconPop(b) {
-    fx.confetti(P(b.x, 12, b.z), { n: few ? 60 : 140, w: 10, h: 10 });
+    fx.confetti(P(b.x, 12, b.z), { n: few ? 60 : 140, w: 10, h: 10, s: myTeam && myTeam !== b.team ? 'me' : ([...ents.values()].find(e => e.k === 'h' && e.team !== b.team)?.seat ?? 'me') });
     fx.burst(P(b.x, 8.5, b.z), { n: few ? 20 : 50, colors: ['#ffffff', '#ffd34d', TEAM_COL[b.team]], shape: STAR, speed: 9, up: 6, size: .5, life: 1.6, grav: 5 });
     wave(b.x, b.z, 9, '#ffffff', .9, .3, true); shake.kick(.7); b.fell = T;
   }
