@@ -1455,7 +1455,10 @@ function pathTile(g, link, kind) {
   const L = PATH_LOOK[kind], pick = () => L.bits[rnd() * L.bits.length | 0], e = d => nb >> d & 1 ? .25 : .21, j = k => (rnd() - .5) * k;
   const x0 = -e(2), x1 = e(0), z0 = -e(3), z1 = e(1);
   const bed = m => { m.userData.noInk = true; return m; };
-  bed(box(g, x1 - x0, .02, z1 - z0, L.bed, (x0 + x1) / 2, 0, (z0 + z1) / 2));
+  // Stepping stones, mossy stones and planks lie straight on the lawn with no slab under them, so a path blends into the
+  // island (Kuba, 2026-11-29: the grey square under the stones showed hard edges, worst at night). Gravel and dirt are the
+  // ground itself, so they keep a bed, with soft wavy edges where they meet the grass.
+  if (kind === 'gravel' || kind === 'dirt') bed(box(g, x1 - x0, .02, z1 - z0, L.bed, (x0 + x1) / 2, 0, (z0 + z1) / 2));
   // stones: a layout picked by the seed (one big, two, three small, or a big and a chip), pushed off centre; a stone may lean
   // over a joined side onto its neighbour, so a wide area reads as a scatter, not a grid
   const lean = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), lx0 = nb & 4 ? -.3 : -.12, lx1 = nb & 1 ? .3 : .12, lz0 = nb & 8 ? -.3 : -.12, lz1 = nb & 2 ? .3 : .12;
@@ -1463,21 +1466,27 @@ function pathTile(g, link, kind) {
     const ox = j(.24), oz = j(.24), sx = rnd() < .5 ? -1 : 1, sz = rnd() < .5 ? -1 : 1;
     return lay.map(([r, x, z]) => [r * (.8 + rnd() * .45), lean(ox + x * sx + j(.05), lx0, lx1), lean(oz + z * sz + j(.05), lz0, lz1)]); };
   const pickN = full => { const q = rnd(); return full && q < .18 ? 4 : q < .38 ? 0 : q < .62 ? 1 : q < .82 ? 2 : 3; }; // a piece in the middle of a patch may be bare
-  if (kind === 'path') for (const [r, x, z] of stones(pickN(nb === 15) % 4)) { const k = 1.4, m = cyl(g, r * k, r * k * 1.05, .04 + rnd() * .02, 6, pick(), x, .01, z); m.rotation.y = rnd() * 6; m.scale.z = .8 + rnd() * .35; }
-  else if (kind === 'gravel') for (let i = 0; i < 5; i++) ico(g, .03 + rnd() * .025, pick(), j(.36), .03, j(.36)).scale.y = .6;
+  // the bed's open sides get wavy bumps of the same colour, and now and then a grass tuft, so the edge is not a ruler line
+  const softEdge = () => { for (let d = 0; d < 4; d++) if (!(nb >> d & 1)) for (const t0 of [-.1, .1]) {
+    const t = t0 + j(.06), o = .17 + rnd() * .02, r = .06 + rnd() * .03, [x, z] = [[o, t], [t, o], [-o, t], [t, -o]][d];
+    bed(cyl(g, r, r, .02, 7, L.bed, x, 0, z));
+    if (rnd() < .3) cone(g, .025, .06 + rnd() * .04, 5, '#6dbb4f', x * 1.2, .01, z * 1.2);
+  } };
+  if (kind === 'path') for (const [r, x, z] of stones(pickN(nb === 15) % 4)) { const k = 1.4, m = cyl(g, r * k, r * k * 1.05, .04 + rnd() * .02, 6, pick(), x, 0, z); m.rotation.y = rnd() * 6; m.scale.z = .8 + rnd() * .35; }
+  else if (kind === 'gravel') { softEdge(); for (let i = 0; i < 5; i++) ico(g, .03 + rnd() * .025, pick(), j(.36), .03, j(.36)).scale.y = .6; }
   else if (kind === 'plank') { const across = nb & 10 && !(nb & 5); // a walk running along z gets boards lying across it
     for (const a0 of [-.12, .12]) { const a = a0 + j(.02), len = (across ? x1 - x0 : z1 - z0) - .03 - rnd() * .03, mid = across ? (x0 + x1) / 2 : (z0 + z1) / 2, jig = j(.03), hy = .04 + rnd() * .015;
-      if (across) box(g, len, hy, .21, pick(), mid + jig, .01, a); else box(g, .21, hy, len, pick(), a, .01, mid + jig); } }
+      if (across) box(g, len, hy, .21, pick(), mid + jig, 0, a); else box(g, .21, hy, len, pick(), a, 0, mid + jig); } }
   else if (kind === 'dirt') { // soft wavy edges where it meets the grass, a darker patch, a pebble or two, a tuft
-    for (let d = 0; d < 4; d++) if (!(nb >> d & 1)) for (const t0 of [-.1, .1]) {
-      const t = t0 + j(.06), o = .17 + rnd() * .02, r = .06 + rnd() * .03, [x, z] = [[o, t], [t, o], [-o, t], [t, -o]][d];
-      bed(cyl(g, r, r, .02, 7, L.bed, x, 0, z));
-      if (rnd() < .3) cone(g, .025, .06 + rnd() * .04, 5, '#6dbb4f', x * 1.2, .01, z * 1.2);
-    }
+    softEdge();
     { const r = .06 + rnd() * .05; bed(cyl(g, r, r, .022, 7, '#8f6a45', j(.2), 0, j(.2))).scale.z = .6 + rnd() * .6; }
     for (let i = 0, n = 1 + (rnd() * 2 | 0); i < n; i++) ico(g, .022 + rnd() * .018, pick(), j(.3), .02, j(.3)).scale.y = .6;
   }
-  else if (kind === 'moss') { for (const [r, x, z] of stones(pickN(nb === 15))) { const m = cyl(g, r, r, .05 + rnd() * .02, 8, pick(), x, .01, z); m.scale.z = .75 + rnd() * .4; m.rotation.y = rnd() * 6; }
+  else if (kind === 'moss') { const n = pickN(nb === 15), lay = stones(n);
+    if (n === 4) lay.push([.07, j(.2), j(.2)]); // a bare piece in a patch still gets a cushion, so the patch has no hole
+    lay.forEach(([r, x, z], i) => { // each stone sits in a round cushion of moss, a little wider than the stone
+      const sz = .75 + rnd() * .4, cu = bed(cyl(g, r * 1.3, r * 1.4, .02, 9, L.bed, x, 0, z)); cu.scale.z = sz; cu.rotation.y = rnd() * 6;
+      if (n === 4) return; const m = cyl(g, r, r, .05 + rnd() * .02, 8, pick(), x, .01, z); m.scale.z = sz; m.rotation.y = cu.rotation.y; });
     for (let i = 0, n = rnd() * 3 | 0; i < n; i++) ico(g, .022 + rnd() * .015, rnd() < .5 ? '#86cc5a' : '#4f9a3e', j(.36), .03, j(.36)); }
 }
 
