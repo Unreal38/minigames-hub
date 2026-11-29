@@ -410,7 +410,10 @@ export function inIsle(M, x, z) {
   const c = S - S * .35, r = S * .35 - 1.2, ex = Math.abs(x) - c, ez = Math.abs(z) - c;
   return !(ex > 0 && ez > 0 && Math.hypot(ex, ez) > r);
 }
-export function grassAt(M, x, z) { for (let i = 0; i < M.grass.length; i++) { const g = M.grass[i]; if (Math.abs(x - g.x) < g.w / 2 && Math.abs(z - g.z) < g.d / 2) return i; } return -1; }
+// a tall-grass patch hides what stands in its rounded blob: an ellipse over the patch's w x d with the same area as the old square
+export const GRASS_K = 1.27;
+export const inGrass = (g, x, z, k = GRASS_K) => ((x - g.x) / (g.w / 2)) ** 2 + ((z - g.z) / (g.d / 2)) ** 2 < k;
+export function grassAt(M, x, z) { for (let i = 0; i < M.grass.length; i++) if (inGrass(M.grass[i], x, z)) return i; return -1; }
 export function blocked(M, x, z) { const ix = Math.floor(x + M.off), iz = Math.floor(z + M.off); if (ix < 0 || iz < 0 || ix >= M.NG || iz >= M.NG) return true; return M.grid[iz * M.NG + ix] === 1; }
 export function los(M, ax, az, bx, bz) { const d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / .4); for (let i = 1; i <= n; i++) if (blocked(M, ax + (bx - ax) * i / n, az + (bz - az) * i / n)) return false; return true; }
 // can a hero at (ax, az) see (bx, bz)? walls block sight (not Lookouts)

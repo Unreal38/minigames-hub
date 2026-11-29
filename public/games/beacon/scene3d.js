@@ -13,7 +13,7 @@ import { petModel, wiggle } from '../farm/pets3d.js';
 import { itemModel } from '../farm/models.js';
 import { litePet } from '../plaza/scene3d.js';
 import { frameLoop, autoResolution, AA, gfx } from '../../frames.js';
-import { Q, mapOf, HEROES, HERO_KEYS, EL_COL, TEAM_COL, VR, sight, inIsle, mulberry, AB, abOf, HOME_R, buildOn, BUILDS, LIGHT } from './rules.js';
+import { Q, mapOf, HEROES, HERO_KEYS, EL_COL, TEAM_COL, VR, sight, inIsle, mulberry, AB, abOf, HOME_R, buildOn, BUILDS, LIGHT, GRASS_K } from './rules.js';
 
 const SPS = ['fluffcoon', 'buzzlet', 'acornip', 'mossbun', 'puddlepup', 'cindercub']; // camp + parade species, as the server numbers them
 const KINDS = ['h', 'm', 't', 'B', 'c', 'w', 'd'];
@@ -23,7 +23,7 @@ const ease = u => 1 - (1 - u) * (1 - u);
 const PATH = '#ead39b', PATH_EDGE = '#d9bd80', SAND = '#f3e2b0', WATER = '#5cc6f0';
 // The ground is flat layers stacked on the lawn (its top is at .08). Every layer has its own height here, at least a
 // centimetre from the next, so no two of them ever share a plane and flicker. Values are the TOP of each layer.
-const GY = { patchA: .09, patchB: .10, sand: .11, grove: .12, yard: .13, water: .125, shine: .137, tall: .14, islet: .145, trailEdge: .15, roadEdge: .16, trail: .17, road: .18, wear: .188, home: .19, cobble: .2,
+const GY = { patchA: .09, patchB: .10, sand: .11, grove: .12, yard: .13, water: .125, shine: .137, tall: .194, tallIn: .197, islet: .145, trailEdge: .15, roadEdge: .16, trail: .17, road: .18, wear: .188, home: .19, cobble: .2,
   light: .21, blob: .215, edge: .22, ring: .23, hover: .25 };
 const top = y => y - .03;
 
@@ -186,7 +186,6 @@ export function createScene(canvas, opts = {}) {
       const g = new THREE.Group(), k = rnd(); (k < .45 ? PROPS.tree : k < .75 ? PROPS.pine : k < .9 ? PROPS.bush : PROPS.rock)(g, 2.2 + rnd() * 1.1); g.position.set(x, 0, z); g.rotation.y = rnd() * 6.28; deco.add(g); n++;
     }
     // grass floor under the tall grass
-    for (const g of M.grass) { const m = put(deco, new THREE.BoxGeometry(g.w, .044, g.d), flat('#4d9a3e'), g.x, GY.tall - .022, g.z); }
     groundDetail(deco, isle);
     bake(deco); deco.traverse(m => { if (m.isMesh) m.userData.noInk = true; }); world.add(deco);
     // the bay's water, a little lit so it reads at night too
@@ -317,15 +316,28 @@ export function createScene(canvas, opts = {}) {
       world.add(body, line); }
   }
   let grassMesh = null, grassBase = [];
+  // Tall grass (Kuba: the square floor under it looked wrong): each patch is an uneven rounded blob of darker turf with a
+  // lighter heart, blades tall in the middle and short at the rim, and a few stray tufts just outside. The blob follows the
+  // same ellipse the rules hide you in (inGrass), so what you see is where you are hidden.
   function buildGrass() {
-    let total = 0; for (const g of M.grass) total += Math.round(g.w * g.d * (few ? 4 : 7));
-    const geo = new THREE.ConeGeometry(.13, 1, 4); geo.translate(0, .5, 0);
-    grassMesh = new THREE.InstancedMesh(geo, flat('#ffffff'), total); grassBase = [];
-    const rnd = mulberry(5), col = new THREE.Color(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(); let k = 0;
-    for (const g of M.grass) { const nb = Math.round(g.w * g.d * (few ? 4 : 7)); for (let i = 0; i < nb; i++) {
-      const x = g.x + (rnd() - .5) * g.w, z = g.z + (rnd() - .5) * g.d, h = 1.15 + rnd() * .7, rx = (rnd() - .5) * .45, rz = (rnd() - .5) * .45;
+    const rnd = mulberry(5), dens = few ? 5 : 11, spots = [];
+    const blob = (g, k, wob, y, colr) => { const n = 14, pts = [], R = Math.sqrt(GRASS_K) * k, ph = rnd() * 6.28;
+      for (let i = 0; i < n; i++) { const a = i / n * 6.28, r = R * (1 + Math.sin(a * 2 + ph) * wob + (rnd() - .5) * wob * 1.6); pts.push([Math.cos(a) * g.w / 2 * r, Math.sin(a) * g.d / 2 * r]); }
+      const sh = new THREE.Shape(), mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], m0 = mid(pts[n - 1], pts[0]); sh.moveTo(m0[0], m0[1]);
+      for (let i = 0; i < n; i++) { const m = mid(pts[i], pts[(i + 1) % n]); sh.quadraticCurveTo(pts[i][0], pts[i][1], m[0], m[1]); }
+      const mesh = new THREE.Mesh(new THREE.ShapeGeometry(sh, 5).rotateX(Math.PI / 2), flat(colr)); mesh.material.side = THREE.DoubleSide; mesh.position.set(g.x, y, g.z); world.add(mesh); };
+    for (const g of M.grass) {
+      blob(g, 1.06, .09, GY.tall, '#3f8a38'); blob(g, .66, .13, GY.tallIn, '#4f9f43');
+      const nb = Math.round(g.w * g.d * dens);
+      for (let i = 0; i < nb; i++) { const a = rnd() * 6.28, u = Math.sqrt(rnd()), R = Math.sqrt(GRASS_K) * .97 * u; spots.push([g.x + Math.cos(a) * g.w / 2 * R, g.z + Math.sin(a) * g.d / 2 * R, (1.75 - u * u * .85) * (.8 + rnd() * .4)]); }
+      for (let i = 0; i < 9; i++) { const a = rnd() * 6.28, R = Math.sqrt(GRASS_K) * (1.08 + rnd() * .22); spots.push([g.x + Math.cos(a) * g.w / 2 * R, g.z + Math.sin(a) * g.d / 2 * R, .35 + rnd() * .3]); } // strays past the rim
+    }
+    const geo = new THREE.ConeGeometry(.19, 1, 4); geo.scale(1, 1, .5); geo.translate(0, .5, 0);
+    grassMesh = new THREE.InstancedMesh(geo, flat('#ffffff'), spots.length); grassBase = [];
+    const col = new THREE.Color(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+    spots.forEach(([x, z, h], k) => { const rx = (rnd() - .5) * .5, rz = (rnd() - .5) * .5;
       e.set(rx, rnd() * 3, rz); q.setFromEuler(e); m4.compose(v3.set(x, 0, z), q, v4.set(1, h, 1)); grassMesh.setMatrixAt(k, m4);
-      grassMesh.setColorAt(k, col.set(['#3f8f3a', '#4ca043', '#5bb04c', '#377f33'][(rnd() * 4) | 0])); grassBase.push([x, z, h, rx, rz, rnd() * 6]); k++; } }
+      grassMesh.setColorAt(k, col.set(['#3f8f3a', '#4ca043', '#5bb04c', '#377f33', '#6cbf55', '#7ac95f'][(rnd() * (h > 1.3 ? 6 : 4)) | 0])); grassBase.push([x, z, h, rx, rz, rnd() * 6]); });
     grassMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); world.add(grassMesh);
   }
   // grass sways, and parts round anything walking through it
