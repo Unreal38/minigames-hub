@@ -177,6 +177,12 @@ function updVis(G) {
         if ((ix - o + .5 - q.x) ** 2 + (iz - o + .5 - q.z) ** 2 <= r * r) V[iz * N + ix] = 1; });
   }
 }
+// one glade as the view sends it: [light -50..50, owner, joined, who stands there, who can light it, hold, guarded]
+function glRow(G, i) { const g = G.gl[i]; return [Math.round(g.p * 50), g.own === 'b' ? 1 : g.own === 'r' ? 2 : 0, g.conn, g.who, G.map.glades[i].k === 'home' ? 0 : (g.own !== 'b' && canLight(G, i, 'b') ? 1 : 0) | (g.own !== 'r' && canLight(G, i, 'r') ? 2 : 0), g.own && g.hold > 0 ? Math.ceil(g.hold) : 0, guarded(G, i) ? 1 : 0]; }
+// what team t knows of glade i: the live row while it can see the lamp (or holds it), else the last row it saw
+function glMemo(G, t, i, row) { const q = G.map.glades[i], mem = (G.glMem = G.glMem || { b: [], r: [] })[t];
+  if (q.k === 'home' || G.gl[i].own === t || visAt(G, t, q.x, q.z) || !mem[i]) { mem[i] = row; return row; }
+  return mem[i]; }
 function visAt(G, t, x, z) { const M = G.map, ix = Math.floor(x + M.off), iz = Math.floor(z + M.off); if (ix < 0 || iz < 0 || ix >= M.NG || iz >= M.NG) return false; return !!G.vis?.[t][iz * M.NG + ix]; }
 // can team t see e? (structures and the whale always; heroes in tall grass only up close or when they attack)
 export function seen(G, e, t) {
@@ -852,7 +858,9 @@ export function view(G, s) {
       buffs: Object.fromEntries(Object.entries(me.buffs).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v)])), rooted: me.rooted > 0 ? 1 : 0, slow: me.slow > 0 ? 1 : 0, fx: Object.fromEntries(Object.entries({ root: me.rooted, slow: me.slow, burn: me.burn, cut: me.cutT, shield: me.absorb > 0 ? (me.absorbT || 1) : 0 }).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.ceil(v)])),
       spd: Math.round(heroSpeed({ ...me, rooted: 0 }) * 100) / 100, reach: Math.round(reachOf(me) * 10) / 10, home: atHome(G, me) ? 1 : 0, fly: me.homeAt ? Math.max(0, me.homeAt - now) : 0, dash: me.dash ? [qn(me.dash.tx), qn(me.dash.tz)] : null };
     // the glades (everyone sees the whole map of light): [light -50..50, owner 0/1 blue/2 red, joined to home, who stands there, who can light it 1 blue 2 red, seconds it can't be taken yet, a wild pet guards it]
-    out.gl = G.gl.map((g, i) => [Math.round(g.p * 50), g.own === 'b' ? 1 : g.own === 'r' ? 2 : 0, g.conn, g.who, G.map.glades[i].k === 'home' ? 0 : (g.own !== 'b' && canLight(G, i, 'b') ? 1 : 0) | (g.own !== 'r' && canLight(G, i, 'r') ? 2 : 0), g.own && g.hold > 0 ? Math.ceil(g.hold) : 0, guarded(G, i) ? 1 : 0]);
+    // fog of war: a team only knows the glades it can see now; the rest show what it saw there last
+    const live = G.gl.map((_, i) => glRow(G, i));
+    out.gl = !team || G.stage === 'end' ? live : live.map((r, i) => { const m = glMemo(G, team, i, r); if (m === r) return r; const k = team === 'b' ? 1 : 2; return [m[0], m[1], m[2], m[3], (m[4] & ~k) | (r[4] & k), m[5], m[6]]; });
     out.lit = G.lit; out.sn = { b: Math.round(G.sn.b * 100), r: Math.round(G.sn.r * 100) };
     // projectiles in the air that this team can see either end of
     out.sh = G.shots.filter(x => { const a = byId(G, x.a), b = byId(G, x.b); return a && b && (seen(G, a, team) || seen(G, b, team)); }).length;
@@ -864,7 +872,8 @@ export function view(G, s) {
 function evSeen(G, e, s, team) {
   if (e.to != null) return e.to === s;
   if (e.tm && (e.t === 'ping')) return !team || e.tm === team;
-  if (!team || e.x == null || ['ko', 'tw', 'whale', 'end', 'storm', 'wave', 'go', 'load', 'pick', 'lk', 'sw', 'gl', 'gd', 'sn', 'out', 'jarU'].includes(e.t)) return true;
+  if ((e.t === 'gl' || e.t === 'gd') && e.tm === team) return true; // your own lamps lit or lost, even in the mist
+  if (!team || e.x == null || ['ko', 'tw', 'whale', 'end', 'storm', 'wave', 'go', 'load', 'pick', 'lk', 'sw', 'gd', 'sn', 'out'].includes(e.t)) return true;
   return visAt(G, team, e.x, e.z) || (e.x2 != null && visAt(G, team, e.x2, e.z2));
 }
 
