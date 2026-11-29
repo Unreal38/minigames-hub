@@ -283,19 +283,20 @@ export function createScene(canvas, opts = {}) {
       const col = TEAM_COL[own === 1 ? 'b' : own === 2 ? 'r' : lead];
       tcol.set(col);
       G2.patch.material.color.copy(ncol).lerp(tcol, own ? 1 : a * .7);
-      G2.patch.material.opacity = own ? (conn ? .26 : .12 + .08 * Math.sin(T * 6)) : a * .2;
+      const dim = own ? Math.max(.25, Math.min(1, a)) : 1; // being taken back: the owner's light shrinks on the ground too (Kuba)
+      G2.patch.material.opacity = own ? (conn ? .26 : .12 + .08 * Math.sin(T * 6)) * dim : a * .2;
       const myBit = myTeam === 'b' ? 1 : 2, canMe = (st[4] || 0) & myBit, hold = st[5] || 0, mineOwn = own === myBit;
       // where to go next: glades you can light pulse white, glades out of your reach stay faint
       const guard = st[6]; // a wild pet sits on this lamp: beat it first
       G2.edge.material.color.set(guard ? '#ffb547' : own ? col : canMe ? '#ffffff' : '#d8d2c4');
-      G2.edge.material.opacity = guard ? .8 : own ? .85 : canMe ? .55 + .4 * Math.sin(T * 4 + i) : .12;
+      G2.edge.material.opacity = guard ? .8 : own ? .85 * (.4 + .6 * dim) : canMe ? .55 + .4 * Math.sin(T * 4 + i) : .12;
       G2.edge.scale.setScalar(canMe && !own ? 1 + .03 * Math.sin(T * 4 + i) : 1);
       G2.glass.material.color.copy(ncol).lerp(tcol, a);
       if (G2.bld) { G2.bld.cloth.material.color.set(own ? col : '#e9e2d0'); G2.bld.cloth.rotation.y = Math.sin(T * 2.2 + i) * .25; if (own && G2.bld.tick) G2.bld.tick(T); }
-      const glowK = own ? (conn ? 1 : .5 + .3 * Math.sin(T * 6)) : a * .6;
+      const glowK = own ? (conn ? 1 : .5 + .3 * Math.sin(T * 6)) * dim : a * .6;
       G2.glow.material.color.set(col); G2.glow.scale.setScalar((night ? 3.2 : 2.2) * glowK + G2.pulse * 3); G2.glow.material.opacity = (night ? .95 : .6) * Math.min(1, glowK + G2.pulse);
       // the ring fills while it is being lit (half-lit glades show how far they got); a freshly lit glade shows its hold running down
-      const th = own ? (hold ? hold / 20 * Math.PI * 2 : 0) : a * Math.PI * 2; void mineOwn;
+      const th = own ? (hold ? hold / 20 * Math.PI * 2 : a < .98 ? a * Math.PI * 2 : 0) : a * Math.PI * 2; void mineOwn; // owned and losing light: the ring shows the light left
       if (Math.abs(th - G2.theta) > .05) { G2.theta = th; G2.fill.geometry.dispose(); G2.fill.geometry = new THREE.RingGeometry(G2.r - .5, G2.r - .2, 48, 1, Math.PI / 2, Math.max(.01, th)).rotateX(-Math.PI / 2); }
       G2.fill.visible = th > .05; G2.fill.material.color.set(own && hold ? '#ffffff' : col); G2.fill.material.opacity = own && hold ? .55 : .9;
       G2.edge.material.opacity *= st[3] === 3 ? .5 + .5 * Math.sin(T * 14) : 1;
