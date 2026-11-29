@@ -12,7 +12,7 @@
 //
 // Stages: teams (pick a side, ready) -> pick (30 s blind pet pick) -> load (both teams shown) -> play -> end.
 import {
-  Q, SIZES, PICK_MS, PICK_TURN, pickTeams, TEAM_MS, LOAD_MS, MATCH, ECON, WAVE, RESPAWN, MAX_LV, XP_NEED, VR, HOME_R, BEATS, HEROES, HERO_KEYS, AB, CDS, MOVES, abOf, ITEMS,
+  Q, SIZES, PICK_MS, PICK_TURN, pickTeams, TEAM_MS, LOAD_MS, MATCH, ECON, WAVE, PACKS, PACK_KEYS, CAMP_R, RESPAWN, MAX_LV, XP_NEED, VR, HOME_R, BEATS, HEROES, HERO_KEYS, AB, CDS, MOVES, abOf, ITEMS,
   STARTER, BAG, SEEDS_MAX, WARDS_MAX, SELL, BELL, BUFF_S, stat, costFor, bagAfter, mapOf, grassAt, blocked, los, sight,
   findPath, stepTo, nearestFree, moveEnd, DASH_SPD, LIGHT, LIGHT_ROLE, CAMP, JAR, WEB, STARTERS, freeOn, AB_LV, RECALL, BUILDS, buildOn,
 } from '../../public/games/beacon/rules.js';
@@ -117,12 +117,23 @@ function pickTick(G, now) {
 
 // ---------- the match ----------
 function addE(G, e) { e.id = ++G.id; e.face = e.face || 0; G.E.push(e); return e; }
+// (re)fills camp ci: a buff camp is always its one keeper, a plain camp rolls its pack anew
+function spawnCamp(G, ci, now, pack = '') {
+  const c = G.camps[ci], g = 1 + CAMP.grow * Math.max(0, (now - G.playAt) / 60000), base = c.buff ? CAMP.buffHp : CAMP.hp;
+  G.E = G.E.filter(e => !(e.k === 'c' && e.cg === ci));
+  c.pack = c.buff ? 'keeper' : pack || PACK_KEYS[rnd() * PACK_KEYS.length | 0]; c.dead = 0;
+  const mem = c.buff ? [[1, 1, 3]] : PACKS[c.pack], a0 = rnd() * 6.28;
+  mem.forEach(([hs, ds, sz], k) => { const lead = k === 0 && sz > 0, a = a0 + k / mem.length * 6.28, R = mem.length < 2 ? 0 : lead ? .7 : 2, x = c.x + Math.cos(a) * R, z = c.z + Math.sin(a) * R, hp = Math.round(base * hs * g);
+    addE(G, { k: 'c', team: 'n', sp: c.sp, buff: c.buff, side: c.side, cg: ci, sz, share: hs, x, z, hx: x, hz: z, hp, max: hp, r: CAMP_R[sz], range: sz ? 2.6 : 2.1, dmg: Math.round(CAMP.dmg * ds * g), rate: CAMP.rate * (sz ? 1 : .85), cd: rnd() * .6, aggro: 0, dead: 0, face: Math.atan2(c.x - x, c.z - z) + Math.PI }); });
+  G.dirty = true;
+}
+const wake = (G, c, id) => { for (const o of G.E) if (o.k === 'c' && o.cg === c.cg && !(o.dead > 0)) o.aggro = id; };
 function startPlay(G, now) {
   const M = G.map; G.E = []; G.shots = []; G.heroOf = [];
   G.stage = 'play'; G.stageAt = now; G.playAt = now; G.endsAt = 0; G.waveAt = now + WAVE.first * 1000; G.wave = 0; G.dirty = true;
   M.towers.forEach(t => addE(G, { k: 't', team: t.team, x: t.x, z: t.z, hp: WEB.tower, max: WEB.tower, r: 1.4, range: 8.5, dmg: 60, rate: 1.25, cd: 0, lane: t.lane, tier: 0, g: t.g }));
   ['b', 'r'].forEach(t => addE(G, { k: 'B', team: t, x: M.base[t].x, z: M.base[t].z, hp: 2400, max: 2400, r: 3.3, range: 9, dmg: 95, rate: 1.1, cd: 0 }));
-  M.camps.forEach(c => addE(G, { k: 'c', team: 'n', sp: c.sp, buff: c.buff, side: c.side, x: c.x, z: c.z, hx: c.x, hz: c.z, hp: c.buff ? CAMP.buffHp : CAMP.hp, max: c.buff ? CAMP.buffHp : CAMP.hp, r: 1.2, range: 2.6, dmg: CAMP.dmg, rate: CAMP.rate, cd: 0, aggro: 0, dead: 0 }));
+  G.camps = M.camps.map(c => ({ ...c, dead: 0, pack: '' })); G.camps.forEach((c, ci) => { const tw = G.camps[ci - 1]; spawnCamp(G, ci, now, ci % 2 && tw && tw.sp === c.sp ? tw.pack : ''); }); // mirrored camps start as the same pack
   addE(G, { k: 'w', team: 'n', x: M.whale.x, z: M.whale.z, hp: 1800, max: 1800, r: 3, range: 0, dead: WEB.whaleAt }); // the Nimbowhale comes to the Heart a few minutes in
   ['b', 'r'].forEach(t => { let lane = 0;
     teamSeats(G, t).forEach((s, j) => {
@@ -316,7 +327,7 @@ function hit(G, src, dst, dmg, c = 0, now = Date.now()) {
     G.stats[src.s].dmg += dmg;
     if (!src.pw && dst.k === 'h' && heroSt(dst, 'prickly')) { src.hp -= Math.round(dmg * .15); src.cutT = 3; if (src.hp <= 0) kill(G, dst, src, now); }
   }
-  if (dst.k === 'c' && sh) dst.aggro = src.id;
+  if (dst.k === 'c' && sh) wake(G, dst, src.id);
   pushEv(G, { t: 'hit', a: src ? src.id : 0, b: dst.id, d: dmg, c, x: dst.x, z: dst.z });
   if (dst.hp <= 0) kill(G, src, dst, now);
   return dmg;
@@ -344,15 +355,17 @@ function kill(G, src, dst, now) {
     giveXp(G, dst, 60);
     pushEv(G, { t: 'tw', b: dst.id, tm: dst.team, x: dst.x, z: dst.z });
   } else if (dst.k === 'c') {
-    dst.dead = dst.buff ? 90 : 60; dst.aggro = 0;
-    if (src && src.k === 'h') {
-      give(G, src, dst.buff ? ECON.buffCamp : ECON.camp, dst.x, dst.z);
+    dst.dead = 1e9; dst.aggro = 0; // the pack comes back together, a while after its last one falls
+    const last = !G.E.some(o => o.k === 'c' && o.cg === dst.cg && !(o.dead > 0));
+    if (last) G.camps[dst.cg].dead = dst.buff ? 90 : 60;
+    if (src && src.k === 'h') give(G, src, Math.max(1, Math.round((dst.buff ? ECON.buffCamp : ECON.camp) * dst.share)), dst.x, dst.z);
+    if (last && src && src.k === 'h') {
       if (dst.buff) { src.buffs[dst.buff] = BUFF_S[dst.buff]; pushEv(G, { t: 'buff', to: src.s, k: dst.buff, b: src.id }); }
       if (heroSt(src, 'jung')) heal(src, 50);
       src.buffs.jar = JAR.life; pushEv(G, { t: 'jar', to: src.s, b: src.id });
     }
-    giveXp(G, dst, 50);
-    pushEv(G, { t: 'camp', b: dst.id, x: dst.x, z: dst.z, by: src?.id || 0 });
+    giveXp(G, dst, Math.round(50 * dst.share));
+    pushEv(G, { t: 'camp', b: dst.id, x: dst.x, z: dst.z, by: last ? src?.id || 0 : 0 });
   } else if (dst.k === 'w') {
     dst.dead = WEB.whaleBack;
     if (src && src.team && src.team !== 'n') {
@@ -517,7 +530,7 @@ function ringBell(G, a, now) {
   if (!best) return false;
   a.cdd = BELL.cd; pushEv(G, { t: 'bell', a: a.id, b: best.id, x: best.x, z: best.z });
   best.hp -= BELL.dmg; pushEv(G, { t: 'hit', a: a.id, b: best.id, d: BELL.dmg, c: 2, x: best.x, z: best.z });
-  if (best.k === 'c') best.aggro = a.id;
+  if (best.k === 'c') wake(G, best, a.id);
   if (best.hp <= 0) kill(G, a, best, now);
   return true;
 }
@@ -585,6 +598,7 @@ function play(G, now, dt) {
     if (G.ph !== 'play') return;
   }
   G.E = G.E.filter(e => !((e.k === 'm' || e.k === 'd') && e.hp <= 0));
+  G.camps.forEach((c, ci) => { if (c.dead > 0 && (c.dead -= dt) <= 0) spawnCamp(G, ci, now); });
   // projectiles land
   for (let i = G.shots.length - 1; i >= 0; i--) { const s = G.shots[i]; if (now < s.at) continue; G.shots.splice(i, 1);
     const a = byId(G, s.a), b = byId(G, s.b); if (!b || !alive(b)) continue;
@@ -646,11 +660,11 @@ function minionMove(G, e, dt, now) {
   stepTo(M, e, wx / wd, wz / wd, Math.min(wd, sp * dt)); e.face = Math.atan2(wx, wz);
 }
 function campStep(G, e, dt, now) {
-  if (e.dead > 0) { e.dead -= dt; if (e.dead <= 0) { const g = 1 + CAMP.grow * Math.max(0, (now - G.playAt) / 60000); e.max = Math.round((e.buff ? CAMP.buffHp : CAMP.hp) * g); e.dmg = Math.round(CAMP.dmg * g); e.hp = e.max; e.x = e.hx; e.z = e.hz; G.dirty = true; } return; }
+  if (e.dead > 0) return;
   let ag = e.aggro ? byId(G, e.aggro) : null;
-  if (ag && (!alive(ag) || Math.hypot(ag.x - e.hx, ag.z - e.hz) > 10)) { e.aggro = 0; ag = null; }
+  if (ag && (!alive(ag) || Math.hypot(ag.x - e.hx, ag.z - e.hz) > 11)) { e.aggro = 0; ag = null; }
   if (ag) { e.face = Math.atan2(ag.x - e.x, ag.z - e.z); if (dist(e, ag) - ag.r > e.range) { const dx = ag.x - e.x, dz = ag.z - e.z, d = Math.hypot(dx, dz) || 1; stepTo(G.map, e, dx / d, dz / d, 3 * dt); } else attackOn(G, e, ag, now); }
-  else { e.hp = Math.min(e.max, e.hp + 40 * dt); const dx = e.hx - e.x, dz = e.hz - e.z, d = Math.hypot(dx, dz); if (d > .3) stepTo(G.map, e, dx / d, dz / d, 3 * dt); }
+  else { e.hp = Math.min(e.max, e.hp + 40 * e.share * dt); const dx = e.hx - e.x, dz = e.hz - e.z, d = Math.hypot(dx, dz); if (d > .3) stepTo(G.map, e, dx / d, dz / d, 3 * dt); }
 }
 function heroSpeed(e) { return 5.2 * (1 + heroSt(e, 'zip')) * (e.slow > 0 ? .55 : 1) * (e.rooted > 0 ? 0 : 1); }
 function heroStep(G, e, dt, now) {
@@ -877,7 +891,7 @@ export function view(G, s) {
       if (!seen(G, e, team) && !(e.k === 'h' && e.down > 0)) continue;
       const f = (e.down > 0 ? 1 : 0) | (e.gp >= 0 ? 2 : 0) | (e.rooted > 0 ? 4 : 0) | (e.slow > 0 ? 8 : 0) | (e.absorb > 0 ? 16 : 0) | (e.burn > 0 ? 32 : 0) | (e.dash ? 64 : 0) | ((e.k === 'B' ? snuffOpen(G, other(e.team)) : targetable(G, e)) ? 128 : 0) | (e.buffs?.nimbus > 0 ? 256 : 0) | (e.buffs?.jar > 0 ? 512 : 0) | (e.homeAt ? 1024 : 0) | (e.drum > 0 ? 2048 : 0) | ((e.dead > 0) ? 1 : 0);
       const a = e.k === 'h' ? HERO_KEYS.indexOf(e.hero) : e.k === 'm' || e.k === 'c' ? SPS.indexOf(e.sp) : e.k === 't' ? e.lane : e.k === 'd' ? e.s : 0;
-      const b = e.k === 'h' ? e.s * 100 + e.lv : e.k === 'm' ? (e.ranged ? 1 : 0) : e.k === 't' ? e.tier : e.k === 'c' ? (e.buff === 'cozy' ? 1 : e.buff === 'buzz' ? 2 : 0) : e.k === 'd' ? Math.round(e.life) : 0;
+      const b = e.k === 'h' ? e.s * 100 + e.lv : e.k === 'm' ? (e.ranged ? 1 : 0) : e.k === 't' ? e.tier : e.k === 'c' ? (e.buff === 'cozy' ? 1 : e.buff === 'buzz' ? 2 : 0) + e.sz * 10 : e.k === 'd' ? Math.round(e.life) : 0;
       out.e.push([e.id, KC[e.k], e.team, qn(e.x), qn(e.z), Math.max(0, Math.round(e.hp)), e.max, Math.round(e.face * 100), f, a, b]);
     }
     if (me) out.my = { id: me.id, ac: me.ac, items: me.items, seeds: me.seeds, charm: me.charm, lv: me.lv, xp: Math.round(me.xp), down: Math.max(0, me.down), snap: me.snap,
