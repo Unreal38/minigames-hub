@@ -334,7 +334,7 @@ export function createScene(canvas, { onFrame, onCue, canAim, onShot, onAim } = 
     const now = performance.now(), T = now / 1000;
     if (!H) { renderer.render(scene, camera); return; }
     const ht = frozen ? 0 : (now - clockBase) / 1000; // seconds since the hole started, as the server counts them
-    let moving = spinMeshes.length > 0;
+    let moving = spinMeshes.length > 0, acting = false; // acting: a ball in play or a golfer on the move (results wait for it)
     for (const m of spinMeshes) m.g.rotation.y = -spinAngle(m.s, ht);
     for (const b of blades) b.rotation.z = T * 1.1;
     if (flag) flag.rotation.y = Math.sin(T * 2.2) * .35 - .2;
@@ -372,6 +372,7 @@ export function createScene(canvas, { onFrame, onCue, canAim, onShot, onAim } = 
         }
       }
       if (flying) moving = true;
+      if (p.shot || (p.sunk && p.phase === 'in' && sh)) acting = true;
       const gy = hAt(bx, bz);
       p.cur.set(bx, gy + BALL_R + by, bz);
       p.ball.position.copy(p.cur); p.ball.visible = show && !(stage === 'done' && (p.sunk || p.out));
@@ -404,7 +405,7 @@ export function createScene(canvas, { onFrame, onCue, canAim, onShot, onAim } = 
       let walking = false;
       if (dist > .02) {
         const stepLen = Math.min(dist, dt * (2.6 + dist * .9)); p.pos.x += ddx / dist * stepLen; p.pos.z += ddz / dist * stepLen;
-        if (dist > .25) { walking = true; face = Math.atan2(ddx, ddz); moving = true; p.walk += stepLen * 9; }
+        if (dist > .25) { walking = true; face = Math.atan2(ddx, ddz); moving = true; acting = true; p.walk += stepLen * 9; }
       }
       p.moodT = Math.max(0, p.moodT - dt); p.spin = Math.max(0, p.spin - dt * 1.3);
       const glad = p.moodT > 0 && p.mood > 0 && !walking, sad = p.moodT > 0 && p.mood < 0 && !walking;
@@ -480,13 +481,17 @@ export function createScene(canvas, { onFrame, onCue, canAim, onShot, onAim } = 
       p.tag.show = proj.z < 1 && Math.abs(proj.x) < 1.1 && Math.abs(proj.y) < 1.1;
       p.tag.x = (proj.x + 1) / 2 * W; p.tag.y = (1 - proj.y) / 2 * Hh;
     }
+    busyNow = acting;
     onFrame?.({ tags: players.map(p => p.tag), busy: players.map(p => !!p.shot) });
   }
+  let busyNow = false;
   const ticker = frameLoop(loop, { onSlow: () => res.lower() });
 
   return {
     setHole, setSeats, setState,
     aiming: () => aim.on,
+    rolling: () => players.some(p => p.shot), // a ball still in play (or dropping into the cup / splashing)
+    busy: () => busyNow, // a putt still rolling or a golfer still walking off: the hole card and results wait (again.js afterFx)
     dispose() {
       ticker.stop();
       canvas.removeEventListener('pointerdown', down); canvas.removeEventListener('pointermove', move);

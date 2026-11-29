@@ -4,7 +4,7 @@ import { myBurst } from '../../winfx.js';
 import { sfx } from '../../sfx.js';
 import { L, cnt, word } from '../../i18n.js';
 import { avatarHtml } from '../../avatar.js';
-import { againHtml, paidHtml, paintPaid } from '../../again.js';
+import { againHtml, paidHtml, paintPaid, afterFx } from '../../again.js';
 import { reactHtml } from '../../react.js';
 import { PTS, TRAP } from './rules.js';
 import { nameHtml, titleHtml, frameCls, pbRowCls, pbRows, rowBg } from '../../cosmetics.js';
@@ -60,7 +60,7 @@ export function mount(app, ctx) {
   canvas.tileScreen = i => scene?.tileScreen(i) || null; // where a tile is on screen (used by browser tests)
   let S = null, Rm = ctx.room(), scene = null, destroyed = false, gid = null, lastEv = 0, live = null;
   let tagEls = [], tagKey = '', resultsTimer = 0, bigTimer = 0, endsAt = 0, lastTick = -1, sent = 0, digN = 0, revealTimer = 0;
-  let cursor = -1, touchPick = -1, revealed = true;
+  let cursor = -1, touchPick = -1, revealed = true, boomAt = 0; // boomAt: a dug-up trap goes off a moment after it shows
 
   import('./scene3d.js').then(m => {
     if (destroyed) return;
@@ -105,7 +105,10 @@ export function mount(app, ctx) {
   }
   // points as the screen shows them: the latest dig only counts once its tile has been dug open
   const shownFinds = i => gemsOf(S.seats[i].st) - (!revealed && S.dig?.s === i && S.dig.kind >= 1 && S.dig.kind <= 3 ? 1 : 0);
-  const shownPts = i => S.seats[i].pts - (!revealed && S.dig?.s === i ? S.dig.pts : 0);
+  const shownPts = i => S.seats[i].pts - ((!revealed || performance.now() < boomAt) && S.dig?.s === i ? S.dig.pts : 0);
+  // what is still buried, as the screen shows it: a find (or trap) only leaves the count once its tile is dug open (Kuba,
+  // 2026-11-29: the count dropping as the digger set off gave the find away and broke the tension)
+  const shownLeft = () => { const lf = { ...S.left }, k = !revealed && S.dig ? S.dig.kind : 0; if (k) lf[['', 'gem', 'big', 'chest', 'trap'][k]]++; return lf; };
 
   function renderList() {
     const order = S.seats.map((_, i) => i);
@@ -119,7 +122,7 @@ export function mount(app, ctx) {
   function renderDock() {
     const el = $('td-dock');
     if (!S || S.ph !== 'play') { setHtml(el, ''); return; }
-    const lf = S.left;
+    const lf = shownLeft();
     const stock = `<span class="td-stock" aria-label="${L(`Still buried`, `Wciąż zakopane`)}">${gemSvg(1)}${lf.gem}${gemSvg(2)}${lf.big}${lf.chest ? gemSvg(3) + lf.chest : ''}<em>${bombSvg}${lf.trap}</em></span>`;
     if (myTurn() && Date.now() - sent > 1200) {
       const touch = touchPick >= 0;
@@ -146,7 +149,7 @@ export function mount(app, ctx) {
 
   function render() {
     if (!S) return;
-    const lf2 = S.left, gems = lf2.gem + lf2.big + lf2.chest;
+    const lf2 = shownLeft(), gems = lf2.gem + lf2.big + lf2.chest;
     $('td-info').textContent = S.ph === 'end' ? L('All the treasure is dug up', 'Wszystkie skarby wykopane') : L(`${gems} treasure${gems === 1 ? '' : 's'} left`, `Zostało skarbów: ${gems}`);
     $('td-code').textContent = Rm?.code || '';
     buildTags(); renderList(); renderDock(); renderBanner();
@@ -178,14 +181,15 @@ export function mount(app, ctx) {
       big(what, L(`${who} ${mine ? 'find' : 'finds'} ${d.pts} point${d.pts === 1 ? '' : 's'}${d.chain > 1 ? ` · ${d.chain} in a row` : ''} · dig again`, `${mine ? 'Zdobywasz' : who + ' zdobywa'} ${cnt(d.pts, 'point', 'points', 'punkt', 'punkty', 'punktów')}${d.chain > 1 ? ` · ${d.chain} z rzędu` : ''} · kopanie trwa`), d.kind === 3 ? 2200 : 1400, 'k' + d.kind);
       if (d.kind === 3) { sfx.win(); if (mine) confetti(); } else sfx.set();
     } else if (d.kind === 4) {
-      setTimeout(() => { if (destroyed) return; sfx.lose(); floatAt(d.i, d.pts ? `${d.pts}` : '0', true); big(L('Trap!', 'Pułapka!'), L(`${who} ${mine ? 'lose' : 'loses'} ${-d.pts || 0} point${d.pts === -1 ? '' : 's'}`, `${mine ? 'Tracisz' : who + ' traci'} ${cnt(-d.pts || 0, 'point', 'points', 'punkt', 'punkty', 'punktów')}`), 1600, 'k4'); }, 750);
+      boomAt = performance.now() + 740;
+      setTimeout(() => { if (destroyed) return; render(); sfx.lose(); floatAt(d.i, d.pts ? `${d.pts}` : '0', true); big(L('Trap!', 'Pułapka!'), L(`${who} ${mine ? 'lose' : 'loses'} ${-d.pts || 0} point${d.pts === -1 ? '' : 's'}`, `${mine ? 'Tracisz' : who + ' traci'} ${cnt(-d.pts || 0, 'point', 'points', 'punkt', 'punkty', 'punktów')}`), 1600, 'k4'); }, 750);
       sfx.warn();
     } else { sfx.plop(); if (d.late && d.s === S.me) ctx.toast(L('Out of time: the game dug a tile for you', 'Koniec czasu: gra rozkopała pole za ciebie')); }
   }
 
   function playEv(e) {
     if (e.t === 'sit') { sfx.join?.(); ctx.toast(e.s === S.me ? L('You took over a bot. Good luck!', 'Przejmujesz miejsce bota. Powodzenia!') : L(`${nameOf(e.s)} took over a bot`, `${nameOf(e.s)} przejmuje miejsce bota`)); }
-    else if (e.t === 'end') { clearTimeout(resultsTimer); resultsTimer = setTimeout(() => { showResults(); if (S?.win === S?.me) { sfx.win(); confetti(); } }, 2600); }
+    else if (e.t === 'end') { clearTimeout(resultsTimer); resultsTimer = afterFx(() => { showResults(); if (S?.win === S?.me) { sfx.win(); confetti(); } }, 2600, () => scene?.busy?.()); }
   }
 
   function update(s) {

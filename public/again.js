@@ -52,3 +52,24 @@ export function paintPaid(root, room) {
     if (el.outerHTML !== html) el.outerHTML = html;
   }
 }
+
+// Results wait for the table to settle (Kuba, 2026-11-29: the results screen came up while Treasure Dig's last dig and
+// Mini Golf's last putt were still playing). A game calls this instead of a plain setTimeout when its match ends:
+//   resultsTimer = afterFx(showResults, 1800, () => scene?.busy?.());
+// showResults runs once `min` ms have passed AND busy() has said "nothing is moving" for CALM ms in a row, so the last
+// move, roll, flip or reveal always finishes first and gets a short beat on screen. A scene reports its own animations
+// through busy() (balls rolling, a digger walking, cards flying). Never waits more than MAX ms past `min`, so a stuck
+// animation can't hide the results. Returns an interval id: clearTimeout(id) cancels it like the old timeout (timeouts
+// and intervals share one list of ids in every browser).
+export const FX_CALM = 700, FX_MAX = 15_000;
+export function afterFx(fn, min = 0, busy = null) {
+  const t0 = performance.now(); let calm = t0; // when things last went still (t0: nothing was moving to begin with)
+  const id = setInterval(() => {
+    const t = performance.now();
+    let b = false; try { b = !!busy?.(); } catch { b = false; }
+    if (b) calm = -1; else if (calm < 0) calm = t;
+    const ready = t - t0 >= min && calm >= 0 && (calm === t0 || t - calm >= FX_CALM);
+    if (ready || t - t0 >= min + FX_MAX) { clearInterval(id); fn(); }
+  }, 100);
+  return id;
+}
