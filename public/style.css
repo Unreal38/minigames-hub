@@ -2751,3 +2751,7 @@ body:has(.modal) #sitebar .sb.tsb:not(.hot) { display: none; }
 .hidsug button:hover, .hidsug button:focus-visible { background: var(--lantern); color: var(--ink); outline: none; }
 .hidsug button b, .hidsug button small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hidsug .nthint { margin: 4px 6px; }
+
+/* the waiting room Leave button: a real paper button, readable over any sky or game scene, day and night (Kuba, 2026-11-29) */
+.lobby .btn.ghost[data-act="leave"] { background: var(--card); color: var(--on-paper); border-color: var(--card-edge); box-shadow: 0 3px 0 #160a1233; }
+.lobby .btn.ghost[data-act="leave"]:hover:not(:disabled) { background: var(--card); filter: brightness(1.04); }
