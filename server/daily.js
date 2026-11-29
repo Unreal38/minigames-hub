@@ -83,12 +83,14 @@ export const COLS = [['el', 'Element'], ['home', 'Home'], ['rare', 'Rarity'], ['
 export function clues(guess, secret) {
   const a = traits(guess), b = traits(secret), shared = a.els.filter(e => b.els.includes(e)).length;
   const both = a.moves.filter(m => b.moves.includes(m)).length;
+  // Both coat colours are shown (main first), like the elements, so a close colour always shows which one matched.
+  const cols = t => [...new Set([t.col, t.col2])], ac = cols(a), bc = cols(b);
   return [
     { k: 'el', v: a.els.join(' + '), s: shared === a.els.length && shared === b.els.length ? 'ok' : shared ? 'near' : 'no' },
     { k: 'home', v: a.home, s: a.home === b.home ? 'ok' : 'no' },
     { k: 'rare', v: RARITY[a.rare], s: a.rare === b.rare ? 'ok' : 'no', dir: a.rare === b.rare ? null : a.rare < b.rare ? 'up' : 'down' },
     { k: 'role', v: ROLE_NAME[a.role] || a.role, s: a.role === b.role ? 'ok' : 'no' },
-    { k: 'col', v: a.col, s: a.col === b.col ? 'ok' : a.col === b.col2 || a.col2 === b.col ? 'near' : 'no' },
+    { k: 'col', v: ac.join(' + '), s: ac.length === bc.length && ac.every(c => bc.includes(c)) ? 'ok' : ac.some(c => bc.includes(c)) ? 'near' : 'no' },
     { k: 'moves', v: `${both} of ${b.moves.length}`, s: both === b.moves.length ? 'ok' : both ? 'near' : 'no' },
   ];
 }

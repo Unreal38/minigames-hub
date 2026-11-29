@@ -417,7 +417,7 @@ const TRADE_MS = 7 * 24 * HOUR, TRADE_OPEN = 5, TRADE_PETS = 3;
 const cuddling = (f, id) => SLOTS.some(s => f[s] && nestView(f, s).stage === 'cuddle' && (f[s].a === id || f[s].b === id));
 const tradable = (f, x) => !SPECIES[x.sp]?.wheel && !x.held && f.pets.length > 1 && !away(f, x.id) && !cuddling(f, x.id) && !(f.def || []).includes(x.id);
 const cleanMats = m => { const out = {}; for (const [k, n] of Object.entries(m && typeof m === 'object' ? m : {})) if (own(MATS, k) && TRADE_MATS.includes(k) && Number.isInteger(n) && n > 0 && n <= 9999) out[k] = n; return out; };
-const cleanIds = a => Array.isArray(a) ? [...new Set(a.map(String))].slice(0, TRADE_PETS) : [];
+const cleanIds = (a, max = TRADE_PETS) => Array.isArray(a) ? [...new Set(a.map(String))].slice(0, max) : [];
 function release(f, o) { // hand back what an offer was holding
   pay(f.inv, o.give.mats, 1);
   for (const x of f.pets) if (x.held === o.id) delete x.held;
@@ -432,7 +432,7 @@ function sweep(f) {
     else if (Date.now() - o.at > TRADE_MS || !farms.has(o.to)) release(f, o);
   }
 }
-const FREE_GIFT = 3, FREE_GIFT_LV = 12; // berries a pet leaves when it is let go: 3 plus one per level, up to 15
+const FREE_GIFT = 3, FREE_GIFT_LV = 12, FREE_MAX = 400; // berries a pet leaves when it is let go: 3 plus one per level, up to 15
 const tiny = x => x ? { id: x.id, sp: x.sp, name: x.name, lv: x.lv, look: lookOf(x) } : null;
 // For the rest of the site: a player's pets (to pick a companion from) and one of them by id, or null once it has moved on.
 export const petsOf = pid => (farms.get(pid)?.pets || []).map(tiny);
@@ -1201,7 +1201,7 @@ export function handle(p, a, reply) {
     return ok({ did: 'work', type: a.type, pet: pet.id });
   }
   if (a.t === 'lodge') { // pets go into storage in the Pet Lodge (into one of its collections), or back out to beds on the island
-    const ids = cleanIds(a.ids || [a.id]).slice(0, 400), pets = ids.map(id => f.pets.find(x => x.id === id));
+    const ids = cleanIds(a.ids || [a.id], 400), pets = ids.map(id => f.pets.find(x => x.id === id));
     if (!ids.length || pets.some(x => !x)) return no('That pet is not here any more.');
     if (a.on) {
       if (!countOf(f, 'lodge')) return no('Build a Pet Lodge first.');
@@ -1235,7 +1235,7 @@ export function handle(p, a, reply) {
     }
     const sh = f.shelves.find(x => x.id === a.id);
     if (a.op === 'put') { // a.id may be empty: out of every collection
-      const ids = cleanIds(a.ids).slice(0, 400), pets = ids.map(id => f.pets.find(x => x.id === id));
+      const ids = cleanIds(a.ids, 400), pets = ids.map(id => f.pets.find(x => x.id === id));
       if (a.id && !sh) return no('That collection is gone.');
       if (!pets.length || pets.some(x => !x || !x.lodge)) return no('Only pets stored in the Lodge go into its collections.');
       for (const x of pets) { if (sh) x.shelf = sh.id; else delete x.shelf; }
@@ -1263,6 +1263,24 @@ export function handle(p, a, reply) {
     if (!g) return no('That group is gone.');
     if (a.op === 'del') { f.groups.splice(f.groups.indexOf(g), 1); return ok({ did: 'group', op: 'del' }); }
     return;
+  }
+  if (a.t === 'free' && Array.isArray(a.ids)) { // let many picked pets go at once (from the Pet Lodge): the same checks and the same berries per pet as one at a time
+    const ids = cleanIds(a.ids, FREE_MAX), pets = ids.map(id => f.pets.find(x => x.id === id));
+    if (!ids.length || pets.some(x => !x)) return no('That pet is not here any more.');
+    if (battles.has(p.pid) || lives.has(p.pid)) return no('Finish the battle first.');
+    if (pets.some(x => x.fav)) return no('Favourites are never let go in a group. Take the heart off first, or let it go from its own card.');
+    if (pets.some(x => x.held)) return no('One of them is promised in a trade.');
+    if (pets.some(x => away(f, x.id, true))) return no('One of them is out exploring. Welcome it home first.');
+    if (pets.some(x => cuddling(f, x.id))) return no('One of them is busy in the Nest.');
+    if (f.pets.filter(x => !x.lodge && !ids.includes(x.id)).length < 1) return no('Keep at least one pet out on the island.');
+    album(f); // their pages and growth forms stay in the album
+    if (f.train?.ids.some(id => ids.includes(id))) { trainTick(f); f.train.ids = f.train.ids.filter(id => !ids.includes(id)); }
+    unwork(f, ids);
+    if (f.def) f.def = f.def.filter(id => !ids.includes(id));
+    for (const x of pets) f.pets.splice(f.pets.indexOf(x), 1);
+    const got = pets.reduce((n, x) => n + FREE_GIFT + Math.min(x.lv, FREE_GIFT_LV), 0);
+    f.inv.berries = (f.inv.berries || 0) + got;
+    return ok({ did: 'free', gone: tiny(pets[0]), many: pets.slice(0, 12).map(tiny), n: pets.length, got });
   }
   if (a.t === 'free') { // let a pet go for good: it leaves a few berries as a thank-you, and the album keeps its page
     const pet = f.pets.find(x => x.id === a.id); if (!pet) return no('That pet is not here any more.');
