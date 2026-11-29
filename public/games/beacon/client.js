@@ -63,7 +63,10 @@ function powerText(hero, k) {
 const pName = (hero, k) => k === 'q' ? ln(HEROES[hero].qn) : k === 'e' ? ln(HEROES[hero].en) : ln(RN[HEROES[hero].el]);
 const TIPS = [['Hit a baby pet just as it faints for acorns.', 'Dobij małego zwierzaka, gdy mdleje: dostaniesz żołędzie.'], ['Tall grass hides you until you attack.', 'Wysoka trawa ukrywa cię, dopóki nie zaatakujesz.'],
   ['Walk home to heal and shop (B).', 'Wróć do domu, żeby się wyleczyć i coś kupić (B).'], ['Lookouts hit hard. Let your parade walk in first.', 'Wieże biją mocno. Niech parada wejdzie pierwsza.'],
-  ['Every element beats one other: Tide > Ember > Leaf > Stone > Spark > Tide.', 'Każdy żywioł bije jeden inny: Fala > Żar > Liść > Kamień > Iskra > Fala.'], ['A Beacon opens once one of its lanes has no Lookouts left.', 'Latarnia otwiera się, gdy na jednej z jej ścieżek nie zostanie żadna wieża.']];
+  ['Every element beats one other: Tide > Ember > Leaf > Stone > Spark > Tide.', 'Każdy żywioł bije jeden inny: Fala > Żar > Liść > Kamień > Iskra > Fala.'], ['Stand by a lantern post to light its glade. It must touch your light.', 'Stań przy latarni, żeby rozświetlić polanę. Musi stykać się z waszym światłem.'],
+  ['Lit glades pay your whole team acorns and heal you when you rest in them.', 'Rozświetlone polany dają drużynie żołędzie i leczą, gdy w nich odpoczywasz.'],
+  ['Cut their chain of light: glades cut off from home slowly go dark.', 'Przetnij ich łańcuch światła: polany odcięte od domu powoli gasną.'],
+  ['Light the glade next to their home, then stand at their Beacon to snuff it.', 'Rozświetl polanę obok ich domu, potem stań przy ich Latarni, żeby ją zgasić.']];
 
 let cssLoaded = false;
 function loadCss() {
@@ -118,7 +121,7 @@ export function mount(app, ctx) {
     <div class="bc-pops" aria-hidden="true"></div>
     <div class="bc-hurt" aria-hidden="true"></div>
     <div class="hud">
-      <div class="tl"><span class="chip bc-score" id="bc-score"></span><span class="chip" id="bc-clock"></span></div>
+      <div class="tl"><span class="chip bc-score" id="bc-score"></span><span class="chip" id="bc-clock"></span></div><div class="bc-snuff" id="bc-snuff" hidden></div>
       <div class="tr"><span class="tcode" id="bc-code"></span>
         <button type="button" class="round" data-a="mute" aria-label="${L('Toggle sound', 'Włącz lub wyłącz dźwięk')}">${sfx.muted ? I.mute : I.sound}</button>
         <button type="button" class="round" data-a="rules" aria-label="${L('How to play', 'Jak grać')}">?</button>
@@ -180,6 +183,7 @@ export function mount(app, ctx) {
     scene.setSeats(info, S.tm);
     scene.setMeId(myId, myTeam || 'b');
     if (S.e) scene.setEnts(S.e);
+    if (S.gl) scene.setGlades(S.gl);
   }
 
   // ---------- your own walking, every frame ----------
@@ -310,7 +314,13 @@ export function mount(app, ctx) {
   // ---------- HUD ----------
   function renderTop() {
     const ko = S.ko || { b: 0, r: 0 }, mine = myTeam || 'b', other = mine === 'b' ? 'r' : 'b';
-    setHtml($('bc-score'), inPlay() || S.stage === 'end' ? `<b class="bc-sb">${ko[mine]}</b><i>${L('bops', 'bęcki')}</i><b class="bc-sr">${ko[other]}</b>` : '');
+    const lit = S.lit || { b: 0, r: 0 }, tot = Math.max(1, (M?.glades?.length || 2) - 2);
+    setHtml($('bc-score'), inPlay() || S.stage === 'end' ? `<b class="bc-sb">${Math.max(0, lit[mine] - 1)}</b><span class="bc-terr" title="${L('Glades lit by each team', 'Polany rozświetlone przez drużyny')}"><i style="width:${(Math.max(0, lit[mine] - 1) / tot * 100).toFixed(1)}%;background:var(--us)"></i><i style="width:${(Math.max(0, lit[other] - 1) / tot * 100).toFixed(1)}%;background:var(--them)"></i></span><b class="bc-sr">${Math.max(0, lit[other] - 1)}</b>` : '');
+    // snuffing: a bar while either Beacon is being put out
+    const sn = S.sn || { b: 0, r: 0 }, us = sn[mine], them = sn[other], snEl = $('bc-snuff');
+    if (inPlay() && (us > 0 || them > 0)) { const ours = them >= us, v = ours ? them : us;
+      setHtml(snEl, `<b>${ours ? L('They are snuffing our Beacon!', 'Gaszą naszą Latarnię!') : L('Snuffing their Beacon…', 'Gasimy ich Latarnię…')}</b><span><i style="width:${v}%;background:${TEAM_COL[ours ? other : mine]}"></i></span>`);
+      snEl.classList.toggle('bad', ours); if (snEl.hidden) snEl.hidden = false; } else if (!snEl.hidden) snEl.hidden = true;
     $('bc-score').style.setProperty('--us', TEAM_COL[mine]); $('bc-score').style.setProperty('--them', TEAM_COL[other]);
     $('bc-code').textContent = Rm?.code || '';
   }
@@ -439,6 +449,16 @@ export function mount(app, ctx) {
     for (const tm of ['b', 'r']) { mc.fillStyle = TEAM_COL[tm] + '55'; mc.beginPath(); mc.arc(X(M.base[tm].x), Z(M.base[tm].z), HOME_R * k, 0, 7); mc.fill(); }
     // the same fog as the match: dark where your team can't see (its canvas is the map grid, one pixel a metre)
     const fogC = scene?.fogCanvas?.(); if (fogC) { mc.save(); mc.beginPath(); mc.roundRect(0, 0, W, W, r); mc.clip(); mc.imageSmoothingEnabled = true; mc.drawImage(fogC, 0, 0, W, W); mc.restore(); }
+    // the light: links and glades, seen by everyone
+    if (S?.gl && M.glades) {
+      for (const [i, j] of M.links) { const a = M.glades[i], b = M.glades[j], oa = a.k === 'home' ? (a.t === 'b' ? 1 : 2) : S.gl[i][1], ob = b.k === 'home' ? (b.t === 'b' ? 1 : 2) : S.gl[j][1];
+        const on = oa && oa === ob && (a.k === 'home' || S.gl[i][2]) && (b.k === 'home' || S.gl[j][2]); mc.strokeStyle = on ? TEAM_COL[oa === 1 ? 'b' : 'r'] : 'rgba(255,255,255,.35)'; mc.lineWidth = on ? 2 : 1; mc.setLineDash(on ? [] : [2, 3]);
+        mc.beginPath(); mc.moveTo(X(a.x), Z(a.z)); mc.lineTo(X(b.x), Z(b.z)); mc.stroke(); }
+      mc.setLineDash([]);
+      M.glades.forEach((q, i) => { if (q.k === 'home') return; const [p, own, conn] = S.gl[i], col = own ? TEAM_COL[own === 1 ? 'b' : 'r'] : '#f4efe2';
+        mc.globalAlpha = own ? (conn ? .9 : .5) : 1; mc.fillStyle = col; mc.strokeStyle = '#1d2433'; mc.lineWidth = 1; mc.beginPath(); mc.arc(X(q.x), Z(q.z), 4.2, 0, 7); mc.fill(); mc.stroke(); mc.globalAlpha = 1;
+        if (!own && p) { mc.strokeStyle = TEAM_COL[p > 0 ? 'b' : 'r']; mc.lineWidth = 2; mc.beginPath(); mc.arc(X(q.x), Z(q.z), 6, -Math.PI / 2, -Math.PI / 2 + Math.abs(p) / 50 * Math.PI * 2); mc.stroke(); } });
+    }
     // what your team can see
     for (const r2 of rows) {
       const kd = KINDS[r2[1]], x = X(r2[3] / Q), z = Z(r2[4] / Q), col = r2[2] === 'n' ? '#ffb547' : TEAM_COL[r2[2]], gone = r2[5] <= 0;
@@ -529,9 +549,10 @@ export function mount(app, ctx) {
       basket: touch ? L("At home, tap Shop and buy Forager's Basket", 'W domu dotknij Sklep i kup Koszyk zbieracza') : L("At home, press B and buy Forager's Basket", 'W domu naciśnij B i kup Koszyk zbieracza'),
       camp: L('Clear a wild camp for acorns and buffs', 'Wyczyść dziki obóz: żołędzie i wzmocnienia'), bell: L('Ring the Snack Bell on a camp', 'Użyj Dzwonka przy obozie'),
       shop: touch ? L('Walk home and tap Shop', 'Wróć do domu i dotknij Sklep') : L('Walk home and press B to shop', 'Wróć do domu i naciśnij B, żeby kupić'),
+      light: L('Stand by a lantern post until its glade lights up', 'Stań przy latarni, aż polana się rozświetli'),
     };
-    const ROLE = { Guardian: ['walk', 'lane', 'gE', 'last', 'shop'], Bruiser: ['walk', 'lane', 'bQ', 'last', 'shop'], Sharpshooter: ['walk', 'lane', 'last3', 'power', 'shop'],
-      Caster: ['walk', 'lane', 'cE', 'last', 'shop'], Helper: ['walk', 'near', 'hQ', 'last', 'shop'], Prowler: ['basket', 'woods', 'camp', 'bell', 'power'] };
+    const ROLE = { Guardian: ['walk', 'lane', 'light', 'gE', 'shop'], Bruiser: ['walk', 'lane', 'light', 'bQ', 'shop'], Sharpshooter: ['walk', 'lane', 'light', 'last3', 'shop'],
+      Caster: ['walk', 'lane', 'light', 'cE', 'shop'], Helper: ['walk', 'near', 'light', 'hQ', 'shop'], Prowler: ['basket', 'woods', 'light', 'camp', 'bell'] };
     return ROLE[T.role].map(k => [k, G[k]]);
   }
   function guideMark(k) { if (!guideOn) return; if (k === 'last') { gLast++; if (gLast >= 3) guideMark('last3'); } if (gDone[k]) { drawCoach(); return; } gDone[k] = 1; drawCoach(); }
@@ -553,7 +574,7 @@ export function mount(app, ctx) {
     setHtml(el, `<div class="bc-chead"><b>${L('First match', 'Pierwszy mecz')}</b><span>${done}/${G.length}</span><button type="button" class="bc-cx" data-a="guide" aria-label="${L('Hide the guide', 'Ukryj przewodnik')}">×</button></div>
       <p class="bc-crole">${esc(ln(ROLE_N[role]))}: ${esc(ln(ROLE_TIP[role]))}</p>
       <ol>${G.map(([k, txt]) => `<li class="${gDone[k] ? 'done' : ''}">${esc(txt)}</li>`).join('')}</ol>
-      ${done === G.length ? `<p class="bc-cdone">${L('All done! Now knock over their Lookouts and pop the Beacon.', 'Gotowe! Teraz przewróć ich wieże i zgaś Latarnię.')}</p>` : ''}`);
+      ${done === G.length ? `<p class="bc-cdone">${L('All done! Now spread your light to their home and snuff their Beacon.', 'Gotowe! Teraz zanieś światło pod ich dom i zgaś ich Latarnię.')}</p>` : ''}`);
     if (el.hidden) el.hidden = false;
   }
 
@@ -577,7 +598,7 @@ export function mount(app, ctx) {
     const ready = S.me >= 0 && S.ready?.[S.me];
     return `<div class="bc-pin bc-teams"><h2>${L('Pick your side', 'Wybierz drużynę')}</h2><p class="bc-sub">${L(`${S.size} against ${S.size}. Friends on the same team can talk tactics; bots fill the empty spots.`, `${S.size} na ${S.size}. Przyjaciele w jednej drużynie mogą się naradzać; boty zajmą wolne miejsca.`)}</p>
       <div class="bc-tcols">${col('b')}<div class="bc-vs">VS</div>${col('r')}</div>
-      <ol class="bc-steps"><li>🐾 <b>${L('Pick a pet', 'Wybierz zwierzaka')}</b><span>${L('Each one plays differently', 'Każdy gra inaczej')}</span></li><li>🗼 <b>${L('Knock over Lookouts', 'Przewracaj wieże')}</b><span>${L('Walk in behind your parade', 'Idź za swoją paradą')}</span></li><li>💡 <b>${L('Pop their Beacon', 'Zgaś ich Latarnię')}</b><span>${L('That wins the match', 'To wygrywa mecz')}</span></li></ol>
+      <ol class="bc-steps"><li>🐾 <b>${L('Pick a pet', 'Wybierz zwierzaka')}</b><span>${L('Each one plays differently', 'Każdy gra inaczej')}</span></li><li>🏮 <b>${L('Light the isle', 'Rozświetl wyspę')}</b><span>${L('Stand by lantern posts, push the mist back', 'Stań przy latarniach, odpędź mgłę')}</span></li><li>💡 <b>${L('Snuff their Beacon', 'Zgaś ich Latarnię')}</b><span>${L('Once your light reaches their home', 'Gdy wasze światło dojdzie pod ich dom')}</span></li></ol>
       ${S.me >= 0 ? `<button type="button" class="btn big bc-go${ready ? ' on' : ''}" data-a="ready">${ready ? L('Ready! Waiting for the others…', 'Gotowe! Czekamy na resztę…') : L('Ready', 'Gotowe')}</button>` : ''}
       <p class="bc-fine">${L('Pet pick starts when everyone is ready, or in', 'Wybór zwierzaków zaczyna się, gdy wszyscy są gotowi, albo za')} <b id="bc-teamt"></b></p></div>`;
   }
@@ -647,8 +668,12 @@ export function mount(app, ctx) {
     if (t === 'bell') { if (mineA) snd.crit(); return; }
     if (t === 'ping') { const col = e.k === 'go' ? '#7be36a' : e.k === 'care' ? '#ffd34d' : '#ff5a4a'; pings.push({ x: e.x, z: e.z, c: col, t: performance.now() }); sfx.tick(); if (e.s !== S.me) ctx.toast(`${nameOf(e.s)}: ${e.k === 'go' ? L('Go!', 'Naprzód!') : e.k === 'care' ? L('Careful!', 'Uwaga!') : L('Help!', 'Pomocy!')}`); return; }
     if (t === 'wave') { if (e.v === 1) { big(L('The parades set off!', 'Parady ruszają!'), L('Walk out with yours', 'Wyjdź ze swoją'), 1800); sfx.turn(); } return; }
-    if (t === 'storm') { big(L('Storm tide!', 'Sztorm!'), L('Lookouts and Beacons take double damage', 'Wieże i Latarnie dostają podwójne obrażenia'), 2400, '#ffb547'); sfx.warn(); return; }
-    if (t === 'go') { big(L('Go!', 'Start!'), L('Pop the other team’s Beacon', 'Zgaś Latarnię drugiej drużyny'), 1600); sfx.turn(); return; }
+    if (t === 'storm') { big(L('Storm tide!', 'Sztorm!'), L('Lookouts take double damage, Beacons go out faster', 'Wieże dostają podwójne obrażenia, Latarnie gasną szybciej'), 2400, '#ffb547'); sfx.warn(); return; }
+    if (t === 'go') { big(L('Light the isle!', 'Rozświetl wyspę!'), L('Stand by lantern posts to push the mist back', 'Stań przy latarniach, żeby odpędzić mgłę'), 1800); sfx.turn(); return; }
+    if (t === 'gl') { const ours = e.tm === myTeam, q = M?.glades?.[e.g]; if (ours && q && me.on && Math.hypot(me.x - q.x, me.z - q.z) <= q.r + .5) { guideMark('light'); snd.heal(); } else if (ours) sfx.tick();
+      feed(`<span class="bc-fn bc-t${e.tm}">🏮</span>${ours ? L('We lit a glade', 'Rozświetliliśmy polanę') : L('They lit a glade', 'Oni rozświetlili polanę')}`, ours ? 'good' : 'bad'); return; }
+    if (t === 'gd') { if (e.tm === myTeam) feed(`<span class="bc-fn bc-t${e.tm}">🌫️</span>${L('One of our glades went dark', 'Jedna z naszych polan zgasła')}`, 'bad'); return; }
+    if (t === 'sn') { const ours = e.tm !== myTeam; big(ours ? L('They are at our Beacon!', 'Są przy naszej Latarni!') : L('Snuff the Beacon!', 'Gaście Latarnię!'), ours ? L('Get home and stand by it to stop them', 'Wracaj i stań przy niej, żeby ich zatrzymać') : L('Stay close to it. A defender nearby stops you', 'Stójcie blisko. Obrońca obok was zatrzymuje'), 2000, ours ? '#ff7a6a' : '#ffd34d'); sfx.warn(); return; }
     if (t === 'pick') { sfx.turn(); return; }
     if (t === 'lk') { if (e.tm === myTeam) sfx.place(); return; }
     if (t === 'load') { loadT0 = performance.now(); sfx.draw(); return; }
@@ -686,10 +711,10 @@ export function mount(app, ctx) {
     const team = tm => R.order.filter(i => S.tm[i] === tm).map((i, j) => { const p = info[i], st = R.stats[i], k = R.heroes[i];
       return `<li class="${pbRowCls(p.fl)} ${i === S.me ? 'bc-meh' : ''}${R.place[i] === 1 ? ' won' : ''}" style="animation-delay:${j * 80}ms">${avatarHtml(p.color, p.av, 34, frameCls(p.fl))}<b>${nameHtml(p.name, p.fl)}${i === S.me ? L(' (you)', ' (ty)') : ''}</b>
         <span class="bc-rpet">${k ? petImg({ sp: k, lv: 20 }, 34, 'bc-rpi') : ''}<small>${esc(petN(k))} · ${L('Lv', 'Poz.')} ${R.lv[i]}</small></span>
-        <span class="bc-rst"><em title="${L('Bops', 'Bęcki')}">⭐ ${st.bops}</em><em title="${L('Helps', 'Asysty')}">🤝 ${st.helps}</em><em title="${L('Times bopped', 'Razy oberwane')}">💫 ${st.outs}</em><em title="${L('Last hits', 'Dobicia')}">🌰 ${st.last}</em></span>${paidHtml(Rm, i)}${rowBg(p.fl)}</li>`; }).join('');
+        <span class="bc-rst"><em title="${L('Bops', 'Bęcki')}">⭐ ${st.bops}</em><em title="${L('Helps', 'Asysty')}">🤝 ${st.helps}</em><em title="${L('Times bopped', 'Razy oberwane')}">💫 ${st.outs}</em><em title="${L('Last hits', 'Dobicia')}">🌰 ${st.last}</em><em title="${L('Glades lit', 'Rozświetlone polany')}">🏮 ${st.lit || 0}</em></span>${paidHtml(Rm, i)}${rowBg(p.fl)}</li>`; }).join('');
     el.innerHTML = `<div class="sheet bc-res">
       <h2>${I.star}${S.me < 0 ? (R.win === 'b' ? L('Blue team wins!', 'Wygrywają Niebiescy!') : L('Red team wins!', 'Wygrywają Czerwoni!')) : won ? L('Your team wins Beacon Brawl!', 'Twoja drużyna wygrywa Bitwę o Latarnię!') : L('The other team wins this time', 'Tym razem wygrywa druga drużyna')}</h2>
-      <p>${L(`Match time ${clock(R.t)}`, `Czas meczu ${clock(R.t)}`)} · ${L('bops', 'bęcki')} ${S.ko.b} : ${S.ko.r}</p>
+      <p>${L(`Match time ${clock(R.t)}`, `Czas meczu ${clock(R.t)}`)} · ${L('glades lit', 'polany')} ${Math.max(0, (S.lit?.b || 1) - 1)} : ${Math.max(0, (S.lit?.r || 1) - 1)} · ${L('bops', 'bęcki')} ${S.ko.b} : ${S.ko.r}</p>
       <div class="bc-rcols"><section class="bc-t${R.win}"><h3>${R.win === 'b' ? L('Blue', 'Niebiescy') : L('Red', 'Czerwoni')} · ${L('1st', '1.')}</h3><ol>${team(R.win)}</ol></section>
         <section class="bc-t${R.win === 'b' ? 'r' : 'b'}"><h3>${R.win === 'b' ? L('Red', 'Czerwoni') : L('Blue', 'Niebiescy')} · ${L('2nd', '2.')}</h3><ol>${team(R.win === 'b' ? 'r' : 'b')}</ol></section></div>
       <div class="againbox">${againHtml(ctx, Rm, L('Play again', 'Zagraj jeszcze raz'))}</div></div>`;

@@ -943,14 +943,16 @@ const GAMES = {
     openSeat: 'A bot pet joins a team here if nobody sits down', seatWord: 'Players in the brawl',
     settings: pill => `
       <div class="opt"><b>Bots</b><div class="pills">${pill('bots', 'chill', 'Chill')}${pill('bots', 'sharp', 'Sharp')}</div></div>`,
-    howto: `Two teams of Pet Farm pets battle across a foggy bay island. Pick a hero pet, walk the lanes with your little helper pets, knock down the enemy Lookouts and pop their Beacon first. Pick 6 seats for 3 against 3 or 10 seats for 5 against 5.`,
+    howto: `Two teams of Pet Farm pets battle for the light on a misty bay island. Stand by lantern posts to light glades in your team's colour, spread your light all the way to their home and snuff their Beacon. Pick 6 seats for 3 against 3 or 10 seats for 5 against 5.`,
     rules: `<ol>
       <li>Players are split into <b>Blue</b> and <b>Red</b>, 3 against 3 on two lanes (6 seats) or 5 against 5 on three lanes (10 seats). Empty seats are bot pets. Everyone then picks a <b>hero pet</b> in secret; each pet can be picked once per team.</li>
       <li><b>Click the ground</b> (or right-click) to walk, and click an enemy to attack it. Your pet has three powers: <b>Q</b> and <b>E</b> come from its species and <b>R</b> from its element. Press the key, aim, and click. On phones, drag from a power button to aim.</li>
       <li>Elements beat each other in a circle: <b>Tide</b> beats Ember, <b>Ember</b> beats Leaf, <b>Leaf</b> beats Stone, <b>Stone</b> beats Spark and <b>Spark</b> beats Tide. A power against the element it beats hits harder.</li>
       <li>Little <b>helper pets</b> walk each lane in waves. Clear them and wild pet <b>camps</b> for acorns, and spend acorns in the shop at your home pad (<b>B</b>). Small items build into big ones; the star shows a good next buy for your role.</li>
       <li>The island is foggy: you only see what your team sees. Tall grass hides pets. <b>F</b> plants a Lantern Seed that lights the fog, and <b>1–3</b> ping your team (Go, Careful, Help). A knocked-out pet floats home in a balloon and comes back after a few seconds.</li>
-      <li>Each lane has <b>Lookouts</b> that shoot at enemies close by. Knock them down to reach the enemy <b>Beacon</b>. Pop it and your team wins. At <b>15:00</b> the storm tide comes and structures take double damage. At <b>25:00</b> the team whose Lookouts and Beacon have more hearts left wins.</li>
+      <li>The island is split into <b>glades</b>, each with a lantern post. Stand by a post to light its glade in your team's colour (more pets light it faster, an enemy close by holds it). You can only light a glade that touches your light, so your light grows out from home like a front line.</li>
+      <li>Lit glades pay your whole team <b>acorns</b>, push the mist back, heal pets resting in them and show enemies there, even in grass. A glade cut off from home slowly goes dark, so cut the other team's chain of light.</li>
+      <li>Lanes have <b>Lookouts</b>: they shoot at enemies and keep their glade lit while they stand. Once you light the glade next to the enemy home, stand at their <b>Beacon</b> to snuff it. A defender close by stops you, and the Beacon shoots whoever snuffs it. Snuff it and your team wins. At <b>15:00</b> the storm comes: Lookouts take double damage and Beacons go out faster. At <b>25:00</b> the team with more glades lit wins.</li>
       <li>Winners get the coins for <b>1st place</b>, the other team the coins for 2nd. Matches with bots don't count for rankings.</li>
     </ol>`,
   },
@@ -2370,7 +2372,7 @@ const HUB_GAMES = [
   ['pips', 'pipspic', pipsArt, 'board', '1–4 players', 'Five dice, three rolls a turn and a score sheet to fill. Chase runs, full houses and five of a kind.'],
   ['darts', 'dartspic', dartsArt, 'action', '1–6 players', 'Classic 301 darts on a sky island. Steady your hand, hit the trebles and finish on a double.'],
   ['parade', 'paradepic', paradeArt, 'cards', '1–6 players', 'Match the colour or the number with Pet Farm pet cards. Nap, Turnabout, Gift +2 and wild Rockslides. Don\'t forget “Last one!”'],
-  ['beacon', 'beaconpic', beaconArt, 'action party', '1–10 players', 'Two teams of Pet Farm pets battle across a foggy bay island. Push the lanes with your helper pets, topple the Lookouts and pop the other team\'s Beacon.'],
+  ['beacon', 'beaconpic', beaconArt, 'action party', '1–10 players', 'Two teams of Pet Farm pets battle for the light on a misty bay island. Light the lantern glades, push the mist back and snuff the other team\'s Beacon.'],
   ['siege', 'siegepic', siegeArt, 'action party', '1–4 players', 'Teams of Pet Farm pets lob pies, jelly and cake across a blocky island. Overfeed the other pets until they doze off in a sugar rush.'],
   ['pairs', 'pairspic', pairsArt, 'cards party', '1–6 players', 'A memory game with Pet Farm pets. Flip two cards, find the twins and go again. Golden, Spyglass and Whirlwind pairs shake things up.'],
   ['herd', 'herdpic', herdArt, 'board', '1–4 players', 'Our own number-tile game with Pet Farm pets. Lay herds and lines, rebuild the table to fit more in, and empty your tray first.'],

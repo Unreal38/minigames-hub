@@ -82,6 +82,32 @@ const toPlay = G => { for (let t = 0; t < PICK_MS + 60000 && G.stage !== 'play';
   if (bc.act(G, a, { t: 'c', k: 'q', x: (me.x + 3) * Q, z: me.z * Q })) fail('Q cast twice without cooldown');
 }
 
+// ----- Light the isle: light a glade that touches ours, not one that doesn't; a cut-off glade dims; no snuffing at the start -----
+{
+  const G = bc.create(ppl(1), { seats: 6 }); toPlay(G);
+  const M = G.map, me = G.heroOf[0], t = G.tm[0], o = t === 'b' ? 'r' : 'b';
+  const v = bc.view(G, 0); if (!v.gl || v.gl.length !== M.glades.length) fail('view should carry every glade');
+  const home = M.glades.findIndex(q => q.k === 'home' && q.t === t);
+  if (v.gl.filter(g => g[1] === (t === 'b' ? 1 : 2)).length < 4) fail('our Lookouts should hold their glades lit at the start');
+  // a glade next to one we hold, with no Lookout on it
+  const ok = M.glades.findIndex((q, i) => q.k !== 'home' && G.gl[i].own === '' && M.adj[i].some(j => G.gl[j].own === t));
+  const far = M.glades.findIndex((q, i) => q.k !== 'home' && G.gl[i].own === '' && !M.adj[i].some(j => G.gl[j].own === t));
+  if (ok < 0 || far < 0) fail('map should have glades next to our light and far from it');
+  const standAt = i => { me.x = M.glades[i].x + .5; me.z = M.glades[i].z; me.moving = false; };
+  const ac0 = me.ac; standAt(far); step(G, 6000); if (G.gl[far].own === t) fail('lit a glade that does not touch our light');
+  standAt(ok); step(G, 6000); if (G.gl[ok].own !== t) fail('standing 6 s at a post next to our light should light it, p=' + G.gl[ok].p);
+  if (me.ac <= ac0) fail('light should pay acorns');
+  if (bc.view(G, 0).lit[t] < 5) fail('lit count should grow');
+  // cut it off (take away its neighbours' light) and it dims
+  for (const j of M.adj[ok]) if (M.glades[j].k !== 'home') { G.gl[j].own = ''; G.gl[j].p = 0; }
+  for (const e of G.E) if (e.k === 't') e.hp = 0;                       // no Lookouts holding glades
+  me.x = M.base[t].x; me.z = M.base[t].z;
+  step(G, 1000); if (G.gl[ok].conn) fail('a glade cut off from home should show it'); 
+  step(G, 30000); if (G.gl[ok].own === t) fail('a glade cut off from home should go dark');
+  if (bc.view(G, 0).sn[t] !== 0) fail('no snuffing without light next to their home');
+  void home; void o;
+}
+
 // ----- whole bot matches: must end with a winner before the hard cap, quickly enough per tick -----
 for (const [seats, bots] of [[6, 'chill'], [6, 'sharp'], [10, 'chill']]) {
   const G = bc.create(ppl(1), { seats, bots });

@@ -149,7 +149,7 @@ export function createScene(canvas, opts = {}) {
     const wl = Math.hypot(e * 2, e * 2), water = new THREE.Mesh(new THREE.BoxGeometry(8, .06, wl), waterM); water.position.set(0, .06, 0); water.rotation.y = Math.atan2(2 * e, 2 * e); world.add(water);
     const shineM = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .25, depthWrite: false });
     for (let i = 0; i < 18; i++) { const u = (i + .5) / 18 * 2 - 1, m = new THREE.Mesh(new THREE.PlaneGeometry(.9 + (i % 3) * .4, .14), shineM); m.rotation.x = -Math.PI / 2; m.rotation.z = Math.PI / 4; m.position.set(u * e + ((i * 37) % 5 - 2) * .6, .1, u * e - ((i * 37) % 5 - 2) * .6); m.userData.shine = i; world.add(m); }
-    buildWalls(); buildGrass(); buildFog();
+    buildWalls(); buildGrass(); buildFog(); buildGlades();
     // the folk at home, cheering their team on
     placeFolk();
     lastCam = null;
@@ -194,6 +194,75 @@ export function createScene(canvas, opts = {}) {
     grassMesh.instanceMatrix.needsUpdate = true;
   }
 
+  // ---------- Light the isle: glades, lantern posts and the light that joins them ----------
+  // Each glade: a coloured patch of ground (its light), a lantern post whose lamp takes the team colour, a ring that fills
+  // while someone lights it, and a soft glow over the lamp. Links between joined glades of a team glow on the ground.
+  let glades = [], links = [], glState = null;
+  const NEUTRAL = '#e9e2d0', gladeGlowMat = c => new THREE.SpriteMaterial({ map: glowTexture(), color: c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  function postModel() {
+    const g = new THREE.Group(), wood = '#7a5236';
+    put(g, new THREE.CylinderGeometry(.13, .17, 2.6, 6), flat(wood), 0, 1.3, 0);
+    put(g, new THREE.BoxGeometry(.9, .12, .12), flat(wood), .3, 2.45, 0);
+    put(g, new THREE.CylinderGeometry(.5, .6, .18, 8), flat('#5a3d2a'), 0, .09, 0);
+    const lamp = new THREE.Group(); lamp.position.set(.68, 2.05, 0); g.add(lamp);
+    put(lamp, new THREE.CylinderGeometry(.06, .06, .3, 4), flat('#3a2a20'), 0, .27, 0);
+    put(lamp, new THREE.ConeGeometry(.32, .22, 6), flat('#3a2a20'), 0, .1, 0);
+    const glass = new THREE.Mesh(new THREE.CylinderGeometry(.24, .2, .42, 8), new THREE.MeshBasicMaterial({ color: NEUTRAL })); glass.position.y = -.16; lamp.add(glass);
+    return { g, glass, lamp };
+  }
+  function buildGlades() {
+    glades = []; links = []; glState = null;
+    M.glades.forEach((q, i) => {
+      if (q.k === 'home') { glades.push(null); return; }
+      const grp = new THREE.Group(); grp.position.set(q.x, 0, q.z); world.add(grp);
+      const patch = new THREE.Mesh(new THREE.CircleGeometry(q.r, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: NEUTRAL, transparent: true, opacity: 0, depthWrite: false }));
+      patch.position.y = .13; patch.renderOrder = 1; grp.add(patch);
+      const edge = new THREE.Mesh(new THREE.RingGeometry(q.r - .18, q.r, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .35, depthWrite: false }));
+      edge.position.y = .15; edge.renderOrder = 1; grp.add(edge);
+      const fill = new THREE.Mesh(new THREE.RingGeometry(q.r - .5, q.r - .2, 48, 1, 0, .01).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .9, depthWrite: false, side: THREE.DoubleSide }));
+      fill.position.y = .62; fill.renderOrder = 4; grp.add(fill);
+      const post = postModel(); post.g.scale.setScalar(1.35); post.g.rotation.y = (i * 1.7) % 6.28; grp.add(post.g);
+      const glow = new THREE.Sprite(gladeGlowMat('#ffffff')); glow.scale.setScalar(0); const wp = new THREE.Vector3(); post.lamp.getWorldPosition(wp); grp.updateMatrixWorld(true); post.lamp.getWorldPosition(wp); glow.position.copy(wp).sub(grp.position); glow.position.y -= .15; glow.renderOrder = 6; grp.add(glow);
+      glades.push({ grp, patch, edge, fill, glass: post.glass, glow, theta: 0, p: 0, own: 0, pulse: 0, r: q.r });
+    });
+    for (const [i, j] of M.links) { const a = M.glades[i], b = M.glades[j], d = Math.hypot(b.x - a.x, b.z - a.z), ra = a.k === 'home' ? a.r : a.r, rb = b.r;
+      if (d <= ra + rb) { links.push(null); continue; }
+      const ux = (b.x - a.x) / d, uz = (b.z - a.z) / d, ax = a.x + ux * ra, az = a.z + uz * ra, bx = b.x - ux * rb, bz = b.z - uz * rb;
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(.5, d - ra - rb).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false }));
+      m.position.set((ax + bx) / 2, .14, (az + bz) / 2); m.rotation.y = Math.atan2(bx - ax, bz - az); m.renderOrder = 1; world.add(m); links.push({ m, i, j }); }
+  }
+  const tcol = new THREE.Color(), ncol = new THREE.Color(NEUTRAL);
+  // gl: [light -50..50, owner 0/1/2, joined to home, who stands there] per glade
+  function setGlades(gl) { glState = gl; }
+  function stepGlades(dt) {
+    if (!glState || !glades.length) return;
+    for (let i = 0; i < glades.length; i++) {
+      const G2 = glades[i], st = glState[i]; if (!G2 || !st) continue;
+      const p = st[0] / 50, own = st[1], conn = st[2], lead = p > 0 ? 'b' : 'r', a = Math.abs(p);
+      G2.p += (p - G2.p) * Math.min(1, dt * 6);
+      if (own && !G2.own) G2.pulse = 1; G2.own = own;
+      const col = TEAM_COL[own === 1 ? 'b' : own === 2 ? 'r' : lead];
+      tcol.set(col);
+      G2.patch.material.color.copy(ncol).lerp(tcol, own ? 1 : a * .7);
+      G2.patch.material.opacity = own ? (conn ? .26 : .12 + .08 * Math.sin(T * 6)) : a * .2;
+      G2.edge.material.color.set(own ? col : '#ffffff'); G2.edge.material.opacity = own ? .85 : .35;
+      G2.glass.material.color.copy(ncol).lerp(tcol, own ? 1 : a);
+      const glowK = own ? (conn ? 1 : .5 + .3 * Math.sin(T * 6)) : a * .6;
+      G2.glow.material.color.set(col); G2.glow.scale.setScalar((night ? 3.2 : 2.2) * glowK + G2.pulse * 3); G2.glow.material.opacity = (night ? .95 : .6) * Math.min(1, glowK + G2.pulse);
+      // the ring fills while it is being lit (half-lit glades show how far they got)
+      const th = own ? 0 : a * Math.PI * 2;
+      if (Math.abs(th - G2.theta) > .05) { G2.theta = th; G2.fill.geometry.dispose(); G2.fill.geometry = new THREE.RingGeometry(G2.r - .5, G2.r - .2, 48, 1, Math.PI / 2, Math.max(.01, th)).rotateX(-Math.PI / 2); }
+      G2.fill.visible = th > .05; G2.fill.material.color.set(col);
+      G2.edge.material.opacity *= st[3] === 3 ? .5 + .5 * Math.sin(T * 14) : 1;
+      if (G2.pulse > 0) G2.pulse = Math.max(0, G2.pulse - dt * 1.5);
+    }
+    for (const L of links) { if (!L) continue; const a = glState[L.i], b = glState[L.j], ownA = L.i < 2 ? L.i + 1 : a?.[1], ownB = L.j < 2 ? L.j + 1 : b?.[1];
+      const on = ownA && ownA === ownB && (L.i < 2 || a[2]) && (L.j < 2 || b[2]);
+      L.m.material.opacity = on ? .55 + .15 * Math.sin(T * 3 + L.i) : 0; if (on) L.m.material.color.set(TEAM_COL[ownA === 1 ? 'b' : 'r']); }
+  }
+  let night = false; // kept up to date by the frame loop
+  function glowGlade(i) { const G2 = glades[i]; if (G2) G2.pulse = 1; }
+
   // ---------- fog of war ----------
   // The server never sends what your team cannot see; this paints the same sight on the ground so you know where it ends.
   function buildFog() {
@@ -211,11 +280,14 @@ export function createScene(canvas, opts = {}) {
       for (let iz = Math.max(0, Math.floor(cz - r + o)); iz <= Math.min(N - 1, Math.ceil(cz + r + o)); iz++) for (let ix = Math.max(0, Math.floor(cx - r + o)); ix <= Math.min(N - 1, Math.ceil(cx + r + o)); ix++) {
         const j = iz * N + ix; if (vis[j]) continue; const x = ix - o + .5, z = iz - o + .5; if ((x - cx) ** 2 + (z - cz) ** 2 > r * r) continue; if (e.k === 'h' && !sight(M, cx, cz, x, z)) continue; vis[j] = 1; }
     }
+    if (glState) M.glades.forEach((q, gi) => { const st = glState[gi], own = q.k === 'home' ? (q.t === 'b' ? 1 : 2) : st?.[1]; if (!own || (own === 1 ? 'b' : 'r') !== myTeam) return; const r = Math.max(q.r, VR.glade || 7);
+      for (let iz = Math.max(0, Math.floor(q.z - r + o)); iz <= Math.min(N - 1, Math.ceil(q.z + r + o)); iz++) for (let ix = Math.max(0, Math.floor(q.x - r + o)); ix <= Math.min(N - 1, Math.ceil(q.x + r + o)); ix++)
+        if ((ix - o + .5 - q.x) ** 2 + (iz - o + .5 - q.z) ** 2 <= r * r) vis[iz * N + ix] = 1; });
     const x = fogCv.getContext('2d'), img = x.createImageData(N, N), night = isNight(), k = Math.min(1, dt * 7);
     for (let i = 0; i < N * N; i++) {
       const ix = i % N, iz = (i / N) | 0, t = vis[i] ? 0 : 1; fogA[i] += (t - fogA[i]) * k;
-      const p = i * 4; img.data[p] = night ? 6 : 18; img.data[p + 1] = night ? 10 : 30; img.data[p + 2] = night ? 28 : 58;
-      img.data[p + 3] = inIsle(M, ix - o + .5, iz - o + .5) || inIsle(M, ix - o + .5 + (ix < N / 2 ? 1.5 : -1.5), iz - o + .5 + (iz < N / 2 ? 1.5 : -1.5)) ? fogA[i] * (night ? 215 : 195) : 0;
+      const p = i * 4; img.data[p] = night ? 10 : 196; img.data[p + 1] = night ? 18 : 208; img.data[p + 2] = night ? 46 : 222;
+      img.data[p + 3] = inIsle(M, ix - o + .5, iz - o + .5) || inIsle(M, ix - o + .5 + (ix < N / 2 ? 1.5 : -1.5), iz - o + .5 + (iz < N / 2 ? 1.5 : -1.5)) ? fogA[i] * (night ? 215 : 222) : 0;
     }
     x.putImageData(img, 0, 0); fogTex.needsUpdate = true;
   }
@@ -606,7 +678,7 @@ export function createScene(canvas, opts = {}) {
     if (!M) { renderer.render(scene, camera); return; }
     camera.getWorldQuaternion(bq); right.set(1, 0, 0).applyQuaternion(bq); upv.set(0, 1, 0).applyQuaternion(bq); nb = 0;
     walkers.length = 0;
-    const night = isNight();
+    night = isNight();
     for (const [id, e] of ents) {
       // where it is drawn: yours where your page walks it, a power's dash along its exact line, others eased to the server's spot
       if (id === meId && mine && !(e.fl & 1)) { e.x = mine.x; e.z = mine.z; e.tf = mine.f; e.walking = mine.moving; }
@@ -664,7 +736,7 @@ export function createScene(canvas, opts = {}) {
       }
       // health bars over everything still standing
       const top = (e.fly || 0) + e.H + (e.k === 'h' ? .45 : e.k === 'm' ? .3 : .5);
-      if (!(struct && e.hp <= 0) && e.k !== 'w' || (e.k === 'w' && e.hp < e.max)) { if (e.k !== 'd' && (e.k !== 'c' || e.hp < e.max)) hpBar(e, top); }
+      if (!(struct && e.hp <= 0) && e.k !== 'w' || (e.k === 'w' && e.hp < e.max)) { if (e.k !== 'd' && e.k !== 'B' && (e.k !== 'c' || e.hp < e.max)) hpBar(e, top); }
       e.sy = top;
     }
     barMesh.count = nb; barMesh.instanceMatrix.needsUpdate = true; if (barMesh.instanceColor) barMesh.instanceColor.needsUpdate = true;
@@ -684,6 +756,7 @@ export function createScene(canvas, opts = {}) {
     for (const f of folk) { f.hop = Math.max(0, f.hop - dt); const h = f.hop > 0 ? Math.abs(Math.sin(T * 10 + f.ph)) * .5 : 0; f.wrap.position.y = .1 + h; animateAvatar(f.av, T, { seed: f.i, hop: h, active: f.hop > 0 }); }
     if (preview) { preview.rotation.y = Math.sin(T * .7) * .6 + .4 * (previewTeam === 'b' ? 1 : -1); const u = T - preview.userData.t0; preview.position.y = .1 + Math.abs(Math.sin(T * 3)) * .12; preview.scale.setScalar(1.25 * Math.min(1, ease(Math.min(1, u * 4)) * 1.08)); if (preview.children[0]) wiggle(preview.children[0], T, 3, .8); }
     if ((fogT -= dt) <= 0) { fogT = .1; paintFog(.1); }
+    stepGlades(dt);
     if (fogMesh) fogMesh.visible = !preview;
     // camera: over your pet (or the home pad on the pick screen), eased
     let tx = 0, tz = 0;
@@ -721,7 +794,7 @@ export function createScene(canvas, opts = {}) {
   function entInfo(id) { const e = ents.get(id); return e && !e.gone ? { x: e.x, z: e.z, top: e.sy || e.H + .5, k: e.k, team: e.team, vis: e.g.visible } : null; }
 
   return {
-    build, setEnts, setMine, setMeId, setSeats, onEv, aim, mark, hover, target, setPreview, lookAt, setZoom, toScreen, ground, pick, entInfo, cheer,
+    build, setEnts, setGlades, glowGlade, setMine, setMeId, setSeats, onEv, aim, mark, hover, target, setPreview, lookAt, setZoom, toScreen, ground, pick, entInfo, cheer,
     shake: a => shake.kick(a),
     fogCanvas: () => fogCv, heroes: () => [...ents.values()].filter(e => e.k === 'h' && !e.gone && e.g.visible && !(e.fl & 1)).map(e => ({ id: e.id, seat: e.seat, x: e.x, z: e.z, top: e.sy || 2, team: e.team })),
     built: () => M?.size,
