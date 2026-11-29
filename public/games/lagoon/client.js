@@ -166,6 +166,38 @@ export function mount(app, ctx) {
       }
     }
     renderClock();
+    placeToasts(fr);
+  }
+
+  // Site notices (toasts: "Maple sent you 2 eggs!", someone joining...) never sit on anyone's bubbles: each time they
+  // change, or a few times a second, they move to the free spot nearest the top middle, away from the lagoons and the HUD.
+  const toastBox = document.getElementById('toasts');
+  let toastAt = 0, toastKey = '', toastSpot = null;
+  function placeToasts(fr) {
+    if (!toastBox || !fr.zones) return;
+    const n = toastBox.children.length;
+    if (!n || !root.querySelector('.results')?.hidden) { if (toastSpot) { toastSpot = null; toastBox.style.left = toastBox.style.top = toastBox.style.bottom = toastBox.style.transform = ''; } return; }
+    const t = performance.now(), key = n + '|' + toastBox.lastElementChild.dataset.html + '|' + innerWidth + 'x' + innerHeight;
+    if (key === toastKey && t - toastAt < 600) return; toastKey = key; toastAt = t;
+    const z = parseFloat(getComputedStyle(toastBox).zoom) || 1, cr = canvas.getBoundingClientRect();
+    const box = toastBox.getBoundingClientRect(), W = box.width, H = box.height; if (!W || !H) return;
+    const hard = [], soft = [], ui = [];
+    for (const q of fr.zones) { hard.push([q.l + cr.left, q.t + cr.top, q.r + cr.left, q.b + cr.top]); if (q.ab > q.at) soft.push([q.al + cr.left, q.at + cr.top, q.ar + cr.left, q.ab + cr.top]); }
+    for (const el of root.querySelectorAll('.tl, .tr, .banner:not(:empty), .keys, .bl-tag:not([hidden]), .bl-lab:not([hidden])')) { const r = el.getBoundingClientRect(); if (r.width) ui.push([r.left, r.top, r.right, r.bottom]); }
+    for (const el of document.querySelectorAll('#chat, #chat > *')) { const r = el.getBoundingClientRect(); if (r.width) ui.push([r.left, r.top, r.right, r.bottom]); }
+    const over = (list, l, tp, r, b) => { let a = 0; for (const q of list) { const w = Math.min(r, q[2]) - Math.max(l, q[0]), h = Math.min(b, q[3]) - Math.max(tp, q[1]); if (w > 0 && h > 0) a += w * h; } return a; };
+    const pad = 6, vw = innerWidth, vh = innerHeight, topMin = Math.max(8, root.querySelector('.tl')?.getBoundingClientRect().bottom + 8 || 8);
+    let best = null, bestS = Infinity;
+    for (let y = 8; y + H <= vh - 4; y += 10) for (let cx = W / 2 + 8; cx <= vw - W / 2 - 8; cx += 16) {
+      const l = cx - W / 2 - pad, r = cx + W / 2 + pad, tp = y - pad, b = y + H + pad;
+      // bubbles count far more than an avatar's head or a HUD chip; after that, the nearer the top middle the better
+      const sc = over(hard, l, tp, r, b) * 50 + over(ui, l, tp, r, b) * 8 + over(soft, l, tp, r, b) * 2 + Math.abs(cx - vw / 2) * .4 + Math.abs(y - topMin) * .6;
+      if (sc < bestS) { bestS = sc; best = { x: cx, y }; }
+    }
+    if (!best) return;
+    if (toastSpot && Math.abs(toastSpot.x - best.x) < 2 && Math.abs(toastSpot.y - best.y) < 2) return;
+    toastSpot = best;
+    toastBox.style.left = (best.x / z).toFixed(1) + 'px'; toastBox.style.top = (best.y / z).toFixed(1) + 'px'; toastBox.style.bottom = 'auto'; toastBox.style.transform = 'translateX(-50%)';
   }
 
   function buildTags() {
@@ -382,6 +414,7 @@ export function mount(app, ctx) {
     react,
     destroy() {
       destroyed = true; document.body.classList.remove('in-game');
+      if (toastBox) toastBox.style.left = toastBox.style.top = toastBox.style.bottom = toastBox.style.transform = '';
       removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); removeEventListener('blur', onBlur);
       clearTimeout(resultsTimer); clearTimeout(bigTimer); scene?.dispose();
     },

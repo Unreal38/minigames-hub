@@ -265,6 +265,7 @@ export function createScene(canvas, { onFrame, step } = {}) {
   // ---------- loop ----------
   let T = 0, dead = false, last = 0;
   const tv = new THREE.Vector3(), info = { tags: [], next: { x: 0, y: 0 }, px: 30 };
+  const za = { x: 0, y: 0 }, zb = { x: 0, y: 0 };
   const toScreen = (v, o) => { tv.copy(v).project(camera); o.x = (tv.x + 1) / 2 * cw; o.y = (1 - tv.y) / 2 * ch; return o; };
   const NEXT_X = LX + 2.1, NEXT_Y = LY + .25;
   function drawBoard(w, b, par, slide, gone, local) {
@@ -352,6 +353,15 @@ export function createScene(canvas, { onFrame, step } = {}) {
     wells.forEach((w, i) => { const tg = info.tags[i] ||= { x: 0, y: 0, show: false }; tg.show = w.seat !== focus; toScreen(tv.set(w.x, w.y - .25 * w.s, 1 * w.s), tg); tg.w = (WIDTH + 2) * w.s / unit; });
     info.tags.length = wells.length;
     if (fw) { toScreen(at(fw, NEXT_X, NEXT_Y, .7), info.next); toScreen(at(fw, LX, LY, .6), info.raft ||= { x: 0, y: 0 }); }
+    // where the lagoons are on screen (water, bubbles, launcher), and the small lagoons' avatars:
+    // the client keeps notices off these (PR: notices never cover anyone's bubbles)
+    const zs = info.zones ||= [];
+    wells.forEach((w, i) => { const z = zs[i] ||= { l: 0, t: 0, r: 0, b: 0, al: 0, at: 0, ar: 0, ab: 0 };
+      toScreen(at(w, -.45, -1.2, .9), za); toScreen(at(w, WIDTH + .45, FH + .2, .9), zb); // the whole lagoon: bubbles, line and launcher
+      z.l = Math.min(za.x, zb.x); z.r = Math.max(za.x, zb.x); z.t = Math.min(za.y, zb.y); z.b = Math.max(za.y, zb.y);
+      if (w.seat === focus) { z.at = z.ab = 0; return; }
+      toScreen(tv.set(w.x, w.g.position.y + (FH + 1.9 + AV_H * AV_MINI + .3) * w.s, w.s), za); z.at = za.y; z.ab = z.t; z.al = z.l; z.ar = z.r; });
+    zs.length = wells.length;
     info.px = 1 / unit; info.tall = tall;
     onFrame?.(info);
   }
