@@ -3,8 +3,11 @@
 // there at all: no hub card or Today tile, not on the Game wheel, the rankings, the table lists, the plaza signs or
 // the game pages for search engines, and its tables can't be made, joined or invited to. Tables already open when a
 // game is hidden carry on for the people at them.
-// Kept in DATA_DIR/hidden.json as { v: 1, games: { id: [pid, ...] } }: a game is hidden while it has an entry; the
-// array is who else may see it. Profile ids never leave the server: the hosts' tab names people by their public tag.
+// Kept in DATA_DIR/hidden.json as { v: 1, games: { id: [pid, ...] }, known: [id, ...] }: a game is hidden while it has
+// an entry; the array is who else may see it.
+// New games start hidden (Kuba, 2026-11-29): known lists every game the server has seen. A game that is not on it at
+// start (one that just arrived with an update) is hidden until a host shows it in the panel. The first start with no
+// known list (the update that brought this) counts every game there as known, so nothing already out disappears. Profile ids never leave the server: the hosts' tab names people by their public tag.
 import fs from 'node:fs';
 import path from 'node:path';
 import { DATA_DIR, profiles, tagOf, byTag, isAdmin } from './store.js';
@@ -13,6 +16,7 @@ const FILE = path.join(DATA_DIR, 'hidden.json');
 export const MAX_PEOPLE = 60; // per game
 let games = {};               // id -> [pid]
 let ids = new Set();          // the games that can be hidden (server.js hands them over)
+let known = null;             // every game this server has seen; null until load()
 
 /** Every id that can be hidden: the table games and the Today puzzles. */
 export function setIds(list) { ids = new Set(list); }
@@ -20,12 +24,17 @@ export function load() {
   try {
     const d = JSON.parse(fs.readFileSync(FILE, 'utf8'));
     if (d?.games && typeof d.games === 'object') for (const [id, v] of Object.entries(d.games)) if (Array.isArray(v)) games[id] = v.filter(x => typeof x === 'string');
+    if (Array.isArray(d?.known)) known = new Set(d.known.filter(x => typeof x === 'string'));
   } catch (e) { if (e.code !== 'ENOENT') console.error('could not read', FILE, e.message); }
+  const fresh = [...ids].filter(id => known && !known.has(id));
+  for (const id of fresh) { games[id] ||= []; console.log(`new game ${id}: hidden until a host shows it (Admin panel, Hidden games)`); }
+  if (!known || fresh.length) { known = new Set([...(known || []), ...ids]); save(); }
 }
+
 function save() {
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(FILE + '.tmp', JSON.stringify({ v: 1, games }));
+    fs.writeFileSync(FILE + '.tmp', JSON.stringify({ v: 1, games, known: [...(known || ids)] }));
     fs.renameSync(FILE + '.tmp', FILE);
   } catch (e) { console.error(`could not save ${FILE}:`, e.message); }
 }
