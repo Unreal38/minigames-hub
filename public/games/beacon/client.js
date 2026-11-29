@@ -15,7 +15,7 @@ import { morph } from '../../morph.js';
 import { icon, rIcon } from './icons.js';
 import {
   Q, MATCH, HEROES, HERO_KEYS, ROLES, RN, STARTER, AB, CDS, MOVES, abOf, ITEMS, ITEM_KEYS, BAG, SEEDS_MAX, BELL, ELS, BEATS, EL_COL, TEAM_COL, HOME_R,
-  stat, costFor, bagAfter, mapOf, findPath, stepTo, blocked, los, moveEnd, DASH_SPD, laneAt, inIsle,
+  stat, costFor, bagAfter, mapOf, findPath, stepTo, blocked, los, moveEnd, DASH_SPD, inIsle,
   MAX_LV, XP_NEED, LIGHT_ROLE,
 } from './rules.js';
 
@@ -35,7 +35,7 @@ const ELN = { Tide: ['Tide', 'Fala'], Ember: ['Ember', 'Żar'], Leaf: ['Leaf', '
 const ROLE_N = { Any: ['Any', 'Każdy'], Guardian: ['Guardian', 'Strażnik'], Bruiser: ['Bruiser', 'Zawadiaka'], Sharpshooter: ['Sharpshooter', 'Strzelec'], Caster: ['Caster', 'Czarodziej'], Helper: ['Helper', 'Pomocnik'], Prowler: ['Prowler', 'Tropiciel'] };
 const ROLE_TIP = { Guardian: ['Stands in front of friends and stops foes.', 'Stoi przed przyjaciółmi i zatrzymuje wrogów.'], Bruiser: ['Fights up close and can take hits.', 'Walczy z bliska i wytrzyma ciosy.'],
   Sharpshooter: ['Stays behind and hits from far away.', 'Stoi z tyłu i bije z daleka.'], Caster: ['Keeps its distance and hits with powers.', 'Trzyma dystans i bije mocami.'],
-  Helper: ['Stays near a friend and keeps them up.', 'Jest blisko przyjaciela i go leczy.'], Prowler: ['Lives in the woods: wild camps, then surprise visits to the lanes.', 'Żyje w lesie: dzikie obozy, potem niespodziewane wizyty na ścieżkach.'] };
+  Helper: ['Stays near a friend and keeps them up.', 'Jest blisko przyjaciela i go leczy.'], Prowler: ['Lives in the woods: beats wild camps for firefly jars that light lamps at once.', 'Żyje w lesie: pokonuje dzikie obozy dla słoików ze świetlikami, które od razu zapalają latarnie.'] };
 const STN = { hp: ['Hearts', 'Serca'], bite: ['Bite', 'Gryz'], glow: ['Glow', 'Blask'], shell: ['Shell', 'Pancerz'], zip: ['Zip', 'Zwinność'], pep: ['Pep', 'Werwa'], haste: ['Haste', 'Pośpiech'], sap: ['Sap', 'Sok'], heal: ['Heals', 'Leczenie'], ambush: ['Ambush hit', 'Atak z zasadzki'] };
 const PCT = new Set(['glow', 'shell', 'zip', 'pep', 'haste', 'sap', 'heal', 'ambush']);
 const ln = a => L(a[0], a[1]);
@@ -66,9 +66,13 @@ const TIPS = [['Hit a baby pet just as it faints for acorns.', 'Dobij małego zw
   ['Every element beats one other: Tide > Ember > Leaf > Stone > Spark > Tide.', 'Każdy żywioł bije jeden inny: Fala > Żar > Liść > Kamień > Iskra > Fala.'], ['Stand by a lantern post to light its glade. It must touch your light.', 'Stań przy latarni, żeby rozświetlić polanę. Musi stykać się z waszym światłem.'],
   ['Lit glades pay your whole team acorns and heal you when you rest in them.', 'Rozświetlone polany dają drużynie żołędzie i leczą, gdy w nich odpoczywasz.'],
   ['Cut their chain of light: glades cut off from home slowly go dark.', 'Przetnij ich łańcuch światła: polany odcięte od domu powoli gasną.'],
-  ['A wild pet guards each woods lamp. Beat it, then light the lamp before it comes back.', 'Każdej leśnej latarni pilnuje dziki zwierzak. Pokonaj go i zapal latarnię, zanim wróci.'],
+  ['Beat a wild camp for a firefly jar: step into a lamp you can light and it lights at once.', 'Pokonaj dziki obóz, a dostaniesz słoik ze świetlikami: wejdź z nim do latarni, a od razu się zapali.'],
+  ['A firefly jar also shields your own lamp for 30 s while they try to take it.', 'Słoik ze świetlikami chroni też waszą latarnię przez 30 s, gdy rywale próbują ją przejąć.'],
+  ['The Nimbowhale comes to the Heart lamp after 4 minutes. Calm it for a jar for everyone.', 'Chmurowal przylatuje nad Serce po 4 minutach. Uspokój go, a każdy z drużyny dostanie słoik.'],
+  ['Your parade walks to the lamps at the edge of your light.', 'Wasza parada idzie do latarni na skraju waszego światła.'],
   ['Lamps surrounded by your light are quick for you to light and slow for them to take.', 'Latarnie otoczone waszym światłem zapalacie szybko, a rywale przejmują je powoli.'],
-  ['Light the glade next to their home, then stand at their Beacon to snuff it.', 'Rozświetl polanę obok ich domu, potem stań przy ich Latarni, żeby ją zgasić.']];
+  ['Light the glade next to their home, then stand at their Beacon to snuff it.', 'Rozświetl polanę obok ich domu, potem stań przy ich Latarni, żeby ją zgasić.'],
+  ['In the storm Lookouts crumble, and once both fall their Beacon is open.', 'W czasie sztormu wieże się kruszą, a gdy obie padną, ich Latarnia stoi otworem.']];
 
 let cssLoaded = false;
 function loadCss() {
@@ -346,6 +350,7 @@ export function mount(app, ctx) {
   const FX = {
     cozy: { ic: '💗', good: 1, n: ['Cozy', 'Przytulność'], d: ['From the pink wild camp: +10 hearts a second and 20% shorter cooldowns.', 'Z różowego dzikiego obozu: +10 serc na sekundę i o 20% krótsze odnowienie mocy.'] },
     buzz: { ic: '⚡', good: 1, n: ['Buzz', 'Bzyk'], d: ['From the yellow wild camp: walk 15% faster and attack 25% faster.', 'Z żółtego dzikiego obozu: chodzisz o 15% i atakujesz o 25% szybciej.'] },
+    jar: { ic: '🫙', good: 1, n: ['Firefly jar', 'Słoik ze świetlikami'], d: ['Step into a lamp you can light and it lights at once, or into your own lamp under attack to shield it for 30 s.', 'Wejdź do latarni, którą możesz zapalić, a od razu się zapali, albo do waszej atakowanej latarni, żeby chronić ją przez 30 s.'] },
     nimbus: { ic: '☁️', good: 1, n: ['Nimbus', 'Obłoczek'], d: ['Your team calmed the Nimbowhale: +15% damage.', 'Twoja drużyna uspokoiła Chmurowala: +15% obrażeń.'] },
     rally: { ic: '📣', good: 1, n: ['Rally', 'Zryw'], d: ['A teammate rallied you: walk faster for a moment.', 'Ktoś z drużyny cię poderwał: przez chwilę chodzisz szybciej.'] },
     shield: { ic: '🛡️', good: 1, n: ['Shield', 'Tarcza'], d: ['A shield soaks up the next hits before your hearts.', 'Tarcza przyjmuje kolejne trafienia, zanim stracisz serca.'] },
@@ -446,7 +451,7 @@ export function mount(app, ctx) {
     mc.fillStyle = '#7cc35a'; mc.beginPath(); const r = M.S * .35 * k; mc.roundRect(0, 0, W, W, r); mc.fill();
     mc.strokeStyle = '#f3e2b0'; mc.lineWidth = 11 * k; mc.beginPath(); mc.moveTo(X(-M.S * .8), Z(-M.S * .8)); mc.lineTo(X(M.S * .8), Z(M.S * .8)); mc.stroke();
     mc.strokeStyle = '#5cc6f0'; mc.lineWidth = 8 * k; mc.stroke();
-    mc.strokeStyle = '#ead39b'; mc.lineWidth = 4 * k; for (const l of M.lanes) { mc.beginPath(); l.pts.forEach((p, i) => i ? mc.lineTo(X(p.x), Z(p.z)) : mc.moveTo(X(p.x), Z(p.z))); mc.stroke(); }
+    mc.strokeStyle = '#ead39b'; mc.lineWidth = 3 * k; for (const g of M.roads) { mc.beginPath(); mc.moveTo(X(g.a.x), Z(g.a.z)); mc.lineTo(X(g.b.x), Z(g.b.z)); mc.stroke(); }
     mc.fillStyle = '#3f7f3a'; for (const [x, z] of M.wallPts) mc.fillRect(X(x) - 1.2, Z(z) - 1.2, 2.4, 2.4);
     for (const tm of ['b', 'r']) { mc.fillStyle = TEAM_COL[tm] + '55'; mc.beginPath(); mc.arc(X(M.base[tm].x), Z(M.base[tm].z), HOME_R * k, 0, 7); mc.fill(); }
     // the same fog as the match: dark where your team can't see (its canvas is the map grid, one pixel a metre)
@@ -543,7 +548,7 @@ export function mount(app, ctx) {
     const T = HEROES[hero], q = pName(hero, 'q'), e = pName(hero, 'e');
     const G = {
       walk: touch ? L('Tap the ground to walk', 'Dotknij ziemi, żeby iść') : L('Click the ground to walk', 'Kliknij ziemię, żeby iść'),
-      woods: L('Walk into the woods', 'Wejdź do lasu'), lane: L('Walk out with your baby-pet parade', 'Wyjdź na ścieżkę z paradą'), near: L('Walk next to a friend out on a lane', 'Idź obok przyjaciela na ścieżce'),
+      woods: L('Walk into the woods', 'Wejdź do lasu'), lane: L('Walk out on a road with your baby-pet parade', 'Wyjdź na drogę z paradą'), near: L('Walk next to a friend out on the isle', 'Idź obok przyjaciela po wyspie'),
       last: L('Hit a baby pet just as it faints: +4 acorns', 'Dobij małego zwierzaka: +4 żołędzie'),
       last3: L(`Last-hit 3 baby pets: items cost acorns (${Math.min(3, gLast)}/3)`, `Dobij 3 maluchy: przedmioty kosztują żołędzie (${Math.min(3, gLast)}/3)`),
       power: touch ? L('Drag a power button to aim and let go', 'Przeciągnij przycisk mocy, wyceluj i puść') : L('Use a power: Q, E or R', 'Użyj mocy: Q, E lub R'),
@@ -664,9 +669,11 @@ export function mount(app, ctx) {
       else if (b) snd.pop();
       return; }
     if (t === 'tw') { const ours = e.tm === myTeam; big(ours ? L('We lost a Lookout', 'Straciliśmy wieżę') : L('Lookout down!', 'Wieża przewrócona!'), '', 1500, ours ? '#ff7a6a' : '#7fd1ff'); snd.boom(1); feed(`<span class="bc-fn bc-t${e.tm}">🗼</span>${ours ? L('Our Lookout fell', 'Nasza wieża padła') : L('Their Lookout fell', 'Ich wieża padła')}`, ours ? 'bad' : 'good'); return; }
+    if (t === 'jar') { if (e.to === S.me) ctx.toast(L('Firefly jar! Step into a lamp you can light and it lights at once (45 s)', 'Słoik ze świetlikami! Wejdź do latarni, którą możesz zapalić, a od razu się zapali (45 s)')); return; }
+    if (t === 'jarU') { if (e.b === myId) sfx.win(); return; }
     if (t === 'camp') { if (R(e.by) && e.by === myId) guideMark('camp'); return; }
     if (t === 'buff') { if (e.to === S.me) { ctx.toast(e.k === 'cozy' ? L('Cozy buff: +10 hearts a second, 20% shorter cooldowns', 'Przytulność: +10 serc na sekundę, o 20% krótsze odnowienie') : L('Buzz buff: walk 15% faster, attack 25% faster', 'Bzyk: chodzisz o 15% i atakujesz o 25% szybciej')); sfx.set(); } return; }
-    if (t === 'whale') { const ours = e.tm === myTeam; big(ours ? L('The Nimbowhale is with us!', 'Chmurowal jest z nami!') : L('They calmed the Nimbowhale', 'Uspokoili Chmurowala'), ours ? L('+15% damage for 90 s', '+15% obrażeń na 90 s') : '', 2000, ours ? '#7fd1ff' : '#ff7a6a'); sfx.win(); return; }
+    if (t === 'whale') { const ours = e.tm === myTeam; big(ours ? L('The Nimbowhale is with us!', 'Chmurowal jest z nami!') : L('They calmed the Nimbowhale', 'Uspokoili Chmurowala'), ours ? L('+15% damage for 90 s and a firefly jar each', '+15% obrażeń na 90 s i słoik ze świetlikami dla każdego') : '', 2000, ours ? '#7fd1ff' : '#ff7a6a'); sfx.win(); return; }
     if (t === 'back') { if (mineB) { adopt(); sfx.join(); } return; }
     if (t === 'bell') { if (mineA) snd.crit(); return; }
     if (t === 'ping') { const col = e.k === 'go' ? '#7be36a' : e.k === 'care' ? '#ffd34d' : '#ff5a4a'; pings.push({ x: e.x, z: e.z, c: col, t: performance.now() }); sfx.tick(); if (e.s !== S.me) ctx.toast(`${nameOf(e.s)}: ${e.k === 'go' ? L('Go!', 'Naprzód!') : e.k === 'care' ? L('Careful!', 'Uwaga!') : L('Help!', 'Pomocy!')}`); return; }
@@ -750,7 +757,7 @@ export function mount(app, ctx) {
     const id = scene.pick(x, y, touch ? 18 : 6, e => e.team !== myTeam && e.k !== 'd');
     const r = id ? byId.get(id) : null;
     if (r && isFoe(r) && (KINDS[r[1]] !== 't' && KINDS[r[1]] !== 'B' || r[8] & 128)) { if (me.tgt !== id) attack(id); return; }
-    if (r && (KINDS[r[1]] === 't' || KINDS[r[1]] === 'B') && !(r[8] & 128) && !fromHold) { ctx.toast(KINDS[r[1]] === 'B' ? L('The Beacon opens once one of its lanes has no Lookouts left', 'Latarnia otwiera się, gdy na jednej z jej ścieżek nie ma już wież') : L('Knock over the outer Lookout of this lane first', 'Najpierw przewróć zewnętrzną wieżę tej ścieżki')); }
+    if (r && (KINDS[r[1]] === 't' || KINDS[r[1]] === 'B') && !(r[8] & 128) && !fromHold) { ctx.toast(KINDS[r[1]] === 'B' ? L('Snuff a Beacon: light a glade next to its home, then stand by it', 'Latarnię się gasi: rozświetl polanę obok jej domu i stań przy niej') : L('This Lookout can\'t be hit right now', 'Tej wieży nie da się teraz trafić')); }
     const g = scene.ground(x, y); if (g) walkTo(g.x, g.z, fromHold);
   }
   canvas.addEventListener('pointerdown', e => {

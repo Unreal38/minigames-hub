@@ -88,25 +88,26 @@ const toPlay = G => { for (let t = 0; t < PICK_MS + 60000 && G.stage !== 'play';
   const M = G.map, me = G.heroOf[0], t = G.tm[0], o = t === 'b' ? 'r' : 'b';
   const v = bc.view(G, 0); if (!v.gl || v.gl.length !== M.glades.length) fail('view should carry every glade');
   const home = M.glades.findIndex(q => q.k === 'home' && q.t === t);
-  if (v.gl.filter(g => g[1] === (t === 'b' ? 1 : 2)).length < 4) fail('our Lookouts should hold their glades lit at the start');
+  if (v.gl.filter(g => g[1] === (t === 'b' ? 1 : 2)).length < 3) fail('our Lookouts should hold their glades lit at the start');
   // a glade next to one we hold, with no Lookout on it
-  const ok = M.glades.findIndex((q, i) => q.k !== 'home' && G.gl[i].own === '' && M.adj[i].some(j => G.gl[j].own === t));
+  G.waveAt = now + 1e9; for (const e of G.E) if (e.k === 'h' && e !== me) e.down = 1e9; // no parades or bots walking in to help
+  const own = i => M.adj[i].filter(j => M.glades[j].k !== 'home' && G.gl[j].own === t).length;
+  const okL = M.glades.map((q, i) => i).filter(i => M.glades[i].k !== 'home' && G.gl[i].own === '' && own(i) > 0).sort((a, b) => own(a) - own(b)), ok = okL.length ? okL[0] : -1;
   const far = M.glades.findIndex((q, i) => q.k !== 'home' && G.gl[i].own === '' && !M.adj[i].some(j => G.gl[j].own === t));
   if (ok < 0 || far < 0) fail('map should have glades next to our light and far from it');
   const standAt = i => { me.x = M.glades[i].x + .5; me.z = M.glades[i].z; me.moving = false; };
-  // a wild camp guards each woods lamp: no lighting it until the camp is beaten
-  const cg = M.glades.findIndex((q, i) => q.k === 'camp' && M.adj[i].some(j => G.gl[j].own === t));
-  if (cg >= 0) { const camp = G.E.find(e => e.k === 'c' && e.g === cg); if (!camp) fail('camp lamp without its camp');
-    if (bc.view(G, 0).gl[cg][6] !== 1) fail('a guarded lamp should say so');
-    const saveHp = me.hp; me.x = M.glades[cg].x + 2.5; me.z = M.glades[cg].z; camp.aggro = 0;
-    for (let k = 0; k < 40; k++) { now += 50; bc.fast(G, now); camp.aggro = 0; me.hp = saveHp; } if (Math.abs(G.gl[cg].p) > 0) fail('lit a lamp a camp guards');
-    camp.hp = 0; camp.dead = 60; }
   const ac0 = me.ac; standAt(far); step(G, 9000); if (G.gl[far].own === t) fail('lit a glade that does not touch our light');
-  standAt(ok); step(G, 6000); if (G.gl[ok].own === t) fail('lighting a glade alone should take about 7-8 s, not 6');
-  step(G, 3000); if (G.gl[ok].own !== t) fail('standing 9 s at a post next to our light should light it, p=' + G.gl[ok].p);
+  standAt(ok); step(G, 3500); if (G.gl[ok].own === t) fail('lighting a glade alone (one lit neighbour) should take about 5 s, not 3.5');
+  step(G, 5500); if (G.gl[ok].own !== t) fail('standing 9 s at a post next to our light should light it, p=' + G.gl[ok].p);
   if (!(G.gl[ok].hold > 15)) fail('a freshly lit glade should be held for 20 s');
   if (me.ac <= ac0) fail('light should pay acorns');
-  if (bc.view(G, 0).lit[t] < 5) fail('lit count should grow');
+  if (bc.view(G, 0).lit[t] < 4) fail('lit count should grow');
+  // wild camps don't block lamps: beating one gives a firefly jar, which lights a glade we can light the moment we step in
+  { const camp = G.E.find(e => e.k === 'c' && e.side === t); me.x = camp.x + 1.5; me.z = camp.z; camp.hp = 1;
+    for (let k = 0; k < 60 && !(camp.dead > 0); k++) { bc.act(G, 0, { t: 'tg', id: camp.id }); now += 50; bc.fast(G, now); me.x = camp.x + 1.5; me.z = camp.z; }
+    if (!(camp.dead > 0)) fail('could not beat a wild camp'); else if (!(me.buffs.jar > 0)) fail('a beaten camp should give a firefly jar');
+    const j2 = M.glades.findIndex((q, i) => q.k !== 'home' && G.gl[i].own === '' && M.adj[i].some(j => G.gl[j].own === t && G.gl[j].conn));
+    if (j2 < 0) fail('no glade to try a jar on'); else { standAt(j2); step(G, 200); if (G.gl[j2].own !== t) fail('a jar should light a glade at once'); if (me.buffs.jar > 0) fail('a jar is used up'); } }
   // cut it off (take away its neighbours' light) and it dims
   for (const j of M.adj[ok]) if (M.glades[j].k !== 'home') { G.gl[j].own = ''; G.gl[j].p = 0; }
   for (const e of G.E) if (e.k === 't') e.hp = 0;                       // no Lookouts holding glades
