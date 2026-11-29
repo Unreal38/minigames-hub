@@ -254,8 +254,9 @@ export function createScene(canvas, opts = {}) {
       G2.patch.material.opacity = own ? (conn ? .26 : .12 + .08 * Math.sin(T * 6)) : a * .2;
       const myBit = myTeam === 'b' ? 1 : 2, canMe = (st[4] || 0) & myBit, hold = st[5] || 0, mineOwn = own === myBit;
       // where to go next: glades you can light pulse white, glades out of your reach stay faint
-      G2.edge.material.color.set(own ? col : canMe ? '#ffffff' : '#d8d2c4');
-      G2.edge.material.opacity = own ? .85 : canMe ? .55 + .4 * Math.sin(T * 4 + i) : .12;
+      const guard = st[6]; // a wild pet sits on this lamp: beat it first
+      G2.edge.material.color.set(guard ? '#ffb547' : own ? col : canMe ? '#ffffff' : '#d8d2c4');
+      G2.edge.material.opacity = guard ? .8 : own ? .85 : canMe ? .55 + .4 * Math.sin(T * 4 + i) : .12;
       G2.edge.scale.setScalar(canMe && !own ? 1 + .03 * Math.sin(T * 4 + i) : 1);
       G2.glass.material.color.copy(ncol).lerp(tcol, a);
       const glowK = own ? (conn ? 1 : .5 + .3 * Math.sin(T * 6)) : a * .6;

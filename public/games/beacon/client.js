@@ -66,6 +66,8 @@ const TIPS = [['Hit a baby pet just as it faints for acorns.', 'Dobij małego zw
   ['Every element beats one other: Tide > Ember > Leaf > Stone > Spark > Tide.', 'Każdy żywioł bije jeden inny: Fala > Żar > Liść > Kamień > Iskra > Fala.'], ['Stand by a lantern post to light its glade. It must touch your light.', 'Stań przy latarni, żeby rozświetlić polanę. Musi stykać się z waszym światłem.'],
   ['Lit glades pay your whole team acorns and heal you when you rest in them.', 'Rozświetlone polany dają drużynie żołędzie i leczą, gdy w nich odpoczywasz.'],
   ['Cut their chain of light: glades cut off from home slowly go dark.', 'Przetnij ich łańcuch światła: polany odcięte od domu powoli gasną.'],
+  ['A wild pet guards each woods lamp. Beat it, then light the lamp before it comes back.', 'Każdej leśnej latarni pilnuje dziki zwierzak. Pokonaj go i zapal latarnię, zanim wróci.'],
+  ['Lamps surrounded by your light are quick for you to light and slow for them to take.', 'Latarnie otoczone waszym światłem zapalacie szybko, a rywale przejmują je powoli.'],
   ['Light the glade next to their home, then stand at their Beacon to snuff it.', 'Rozświetl polanę obok ich domu, potem stań przy ich Latarni, żeby ją zgasić.']];
 
 let cssLoaded = false;

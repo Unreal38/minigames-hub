@@ -14,8 +14,9 @@ export const RESPAWN = lv => 5 + lv;    // seconds a knocked-out pet floats home
 export const MAX_LV = 8;
 // Light the isle
 export const GLADE_FR = [.2, .36, .5, .64, .8];   // lane glades, as a share of the lane from Blue's home
-export const GLADE_R = 5;                         // stand this close to a lantern post to light it
-export const LIGHT = { hold: 20, rate: .125, dim: 1 / 25, pay: .02, heal: 10, snuff: 10, snuffR: 6.5, guardR: 9, vis: 7 };
+export const GLADE_R = 5;
+export const ROOM_R = 7.6, DOOR_A = .42;          // camp lamps sit in a ring of hedges this wide, doorways this many radians either side                         // stand this close to a lantern post to light it
+export const LIGHT = { hold: 20, sup: .3, supLo: .5, supHi: 1.9, rate: .125, dim: 1 / 25, pay: .02, heal: 10, snuff: 10, snuffR: 6.5, guardR: 9, vis: 7 };
 // each role's trick in the light: rate = lights faster, dim = takes the other team's glades faster, anchor = your glades
 // this close to you never dim, snuff = snuffs faster, reach = lights posts from further away
 export const LIGHT_ROLE = {
@@ -26,7 +27,7 @@ export const LIGHT_ROLE = {
   Sharpshooter: { reach: 2.5, t: ['Long glow: lights posts from 2.5 m further away.', 'Daleki blask: rozświetla latarnie z 2,5 m dalej.'] },
   Caster: { reach: 2.5, t: ['Long glow: lights posts from 2.5 m further away.', 'Daleki blask: rozświetla latarnie z 2,5 m dalej.'] },
 };
-// hold: seconds a freshly lit glade can't be taken by the other team (Kuba); rate: share of a glade lit per second by one pet (more pets light faster); dim: share lost per second by a glade cut off
+// hold: seconds a freshly lit glade can't be taken by the other team (Kuba); sup: support, x(1 + sup * (our lit neighbours - theirs)) within supLo..supHi; rate: share of a glade lit per second by one pet (more pets light faster); dim: share lost per second by a glade cut off
 // from home; pay: acorns per lit glade per second to every pet of the team; heal: hearts per second in your own light when
 // not hit for 3 s; snuff: seconds to snuff a Beacon (one pet); snuffR: how close to stand; guardR: a defender this close stops it
 export const XP_NEED = lv => 100 + 35 * (lv - 1);   // xp from level lv to the next
@@ -142,7 +143,6 @@ export { mulberry };
 // Laid out for the blue half in 3v3 units; the red half is the same turned round (x, z) -> (-x, -z). Scaled with the isle.
 const WALLS = [[-22, -10, -22, 1], [-22, 9, -22, 18], [-15, 22, -5, 22], [4, 22, 12, 22], [-10, 1, -10, 10], [-10, 10, -3, 10], [-20, -4, -16, -8], [1, 18, 5, 14]];
 const GRASSES = [[-24.8, -16, 2.4, 6], [-16, 15, 5, 3], [-5, 5, 4, 3.5], [8, 19, 5, 2.6], [-19.5, 5.5, 2.4, 3], [-16, 25, 5, 2.2]];
-const WPATHS = [[[-26, 5], [-15, 6], [-14, 13], [-5, 17], [0, 21], [0, 26]], [[-15, 6], [-17, -2], [-13, -4], [-9, -6]], [[-5, 17], [-1, 12], [3, 7]]];
 // 3v3 has its own layout: hedges line the lanes with gaps into the woods, each camp sits in a nook with two ways in,
 // pillars break up the middle, and the river banks have chokes. Blue half only; the red half is it turned round.
 const WALLS3 = [[-22, 15, -22, 20], [-22, -3, -22, 1], [-22, -12, -22, -15], [-19, 22, -14, 22], [-9, 22, -5, 22], [8, 22, 12, 22],
@@ -150,8 +150,6 @@ const WALLS3 = [[-22, 15, -22, 20], [-22, -3, -22, 1], [-22, -12, -22, -15], [-1
   [-18, 18, -15, 15], [-6, 5, -3, 8], [-4, -1, -1, 3], [-15, -11, -12, -9]];
 const GRASS3 = [[-24.6, 9, 2.4, 4.5], [-24.6, -8, 2.4, 4], [-10, 24.6, 5, 2.4], [5, 24.6, 4, 2.4], [-14.5, 14.5, 3.4, 3.4], [-8, 1.5, 3, 3.5],
   [-19, -12.5, 3.2, 3], [2.5, 10, 3, 3], [-6, 9.5, 2.6, 2.6]];
-const WPATHS3 = [[[-26, 9], [-18, 7], [-15, 6], [-16.5, 1], [-17.5, -2], [-17, -9], [-12, -14]], [[-15, 6], [-13.5, 11], [-11, 15.5], [-5, 17], [-3, 20.5], [-2, 26]],
-  [[-3, 20.5], [0.5, 21], [3, 17], [3.5, 7]]];
 const CAMP_LIST = [['fluffcoon', -15, 6, 'cozy'], ['buzzlet', -5, 17, 'buzz'], ['acornip', -17.5, -2, '']];
 const MAPS = {};
 
@@ -194,8 +192,19 @@ export function mapOf(size) {
       M.wallPts.push([+x.toFixed(2), +z.toFixed(2)]);
     }
   }
+  // rooms: a ring of hedges round each camp lamp, with a doorway toward every glade it links to (Kuba: camps guard lamps)
+  GL.forEach((q, gi) => { if (q.k !== 'camp') return;
+    const RR = ROOM_R, doors = M.adj[gi].map(j => Math.atan2(GL[j].z - q.z, GL[j].x - q.x));
+    M.wallPts = M.wallPts.filter(([x, z]) => Math.hypot(x - q.x, z - q.z) > RR + 1.8);
+    const n = Math.round(Math.PI * 2 * RR / 1.5);
+    for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2, x = q.x + Math.cos(a) * RR, z = q.z + Math.sin(a) * RR;
+      if (doors.some(d => Math.abs(Math.atan2(Math.sin(a - d), Math.cos(a - d))) < DOOR_A)) continue;
+      if (nearLane(M, x, z) < 3.8 || Math.abs(x - z) < 8.5 || !inIsle(M, x, z)) continue;
+      M.wallPts.push([+x.toFixed(2), +z.toFixed(2)]); } });
   for (const [x, z, w, d] of size === 3 ? GRASS3 : GRASSES) [[x, z], [-x, -z]].forEach(([gx, gz]) => M.grass.push({ x: gx * f, z: gz * f, w: w * f, d: d * f }));
-  for (const pts of size === 3 ? WPATHS3 : WPATHS) [1, -1].forEach(sg => M.paths.push(pts.map(([x, z]) => [x * f * sg, z * f * sg])));
+  // wild paths: from each camp lamp out through its doorways to the glades it links to
+  for (const [i, j] of M.links) { const A = GL[i], B = GL[j]; if (A.k !== 'camp' && B.k !== 'camp') continue; const d = Math.hypot(B.x - A.x, B.z - A.z), ux = (B.x - A.x) / d, uz = (B.z - A.z) / d;
+    M.paths.push([[A.x + ux * A.r * .6, A.z + uz * A.r * .6], [B.x - ux * B.r * .6, B.z - uz * B.r * .6]]); }
   M.bridges = [{ x: -S + 8, z: -S + 8 }, { x: S - 8, z: S - 8 }]; if (size === 5) M.bridges.push({ x: 0, z: 0 });
   // walking grid (1 m cells): off the isle, walls, Lookouts and Beacons are blocked; sight grid: walls only
   const N = M.NG, G = new Uint8Array(N * N), V = new Uint8Array(N * N);
