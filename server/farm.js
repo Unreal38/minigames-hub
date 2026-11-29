@@ -909,6 +909,13 @@ export function handle(p, a, reply) {
         open: x.pets.some(q => q.open), egg: SLOTS.some(s => x[s] && nestView(x, s).stage !== 'cuddle') }));
     return reply({ t: 'farm', world: others, farm: view(f, p) });
   }
+  if (a.t === 'team') { // the Arena's team window on the hub: who can fight, the saved team, and a battle still running
+    if (!arenaGate(p)) return;
+    return reply({ t: 'farm', team: { way: String(a.way || '').slice(0, 12), pets: f.pets.filter(x => !x.lodge).sort((x, y) => y.lv - x.lv).map(x => ({ ...tiny(x), el: elOf(x), busy: away(f, x.id) ? 'away' : cuddling(f, x.id) ? 'nest' : '' })),
+      def: defenders(f).map(x => x.id), live: lives.has(p.pid), paid: Math.max(0, LIVE_DAILY - used(f, 'live')) } });
+  }
+  // Started from the hub's Arena: a battle against the game left half way (a closed tab) is dropped, it never blocks a new one.
+  if (a.fresh && arenaGate(p) && (a.t === 'fight' || a.t === 'queue' || a.t === 'duel' || a.t === 'duelyes')) battles.delete(p.pid);
   if (a.t === 'pals') { // the Arena's "Friends" way: friends with a farm, the ones online first, to challenge to a live battle
     if (!arenaGate(p)) return;
     const list = friendPids(p.pid).map(pid => [pid, farms.get(pid)]).filter(([, x]) => x?.pets.length).map(([pid, x]) => { const pr = profiles.get(pid);
