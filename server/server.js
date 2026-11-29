@@ -75,11 +75,13 @@ import * as wheel from './wheel.js';
 import * as notice from './notice.js';
 import * as plaza from './plaza.js';
 import * as modr from './mod.js';
+import * as hidden from './hidden.js';
 import * as tour from './tour.js';
 import { cosHas, COS } from '../public/cosmetics.js';
 import { dayOf } from './day.js';
 import { isBot, pageFor } from './seo.js';
 import { route as gameRoute, sitemap } from './gamepages.js';
+import { setShownGame } from './gamelist.js';
 import { distinctCols, matchColors } from './colors.js';
 import { botPay } from './botpay.js';
 import { GAMES_PL } from '../public/lang/hub-pl.js';
@@ -91,6 +93,14 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../publ
 const GAMES = { hotpot, marbles, ladders, poker, ludo, stack, golf, dice, paw, kart, kitchen, dig, bricks, lagoon, mahj, bean, tys, pan, pips, darts, piotr, ttt, bj, domino, parade, cove, pool, bingo, makao, bierki, pm, wojna, bop, chess, warcaby, kal, lantern, reef, copy, blast, runway, pairs, spy, herd, siege, trail, beacon };
 const GAME_IDS = new Set(Object.keys(GAMES)); // the Game wheel keeps only these
 const isGame = id => typeof id === 'string' && Object.hasOwn(GAMES, id); // never 'constructor' and friends
+// Hidden games (server/hidden.js): the table games and the Today puzzles can be hidden by a host for testing.
+const SOLO_HIDE = ['mp', 'word', 'hay', 'pop', 'mj'];
+hidden.setIds([...GAME_IDS, ...SOLO_HIDE]);
+setShownGame(id => !hidden.isHidden(id)); trail.setMiniFilter(id => !hidden.isHidden(id));
+store.setMeExtra(p => hidden.access(p)); // me.hide: hidden games this player must not see; me.test: hidden ones they may
+const sees = (c, id) => hidden.canSee(store.profileOf(c.token), id);
+const tableGame = r => r.party?.game || r.game; // a party table is listed under its party game
+const HIDDEN_MSG = 'That game is not open yet.';
 const AWAY_MS = 30_000;       // a dropped player is botted after this
 const LOBBY_DROP_MS = 15_000; // a dropped player leaves a waiting lobby after this
 const END_IDLE_MS = 10 * 60_000;
@@ -324,7 +334,8 @@ function scoreGame(r) {
   if (fx) for (const t of r.players) send(clients.get(t), { t: 'winfx', id: wc.id, name: wc.name, k: fx });
   sendRoom(r); store.scheduleSave();
 }
-const publicRooms = () => [...rooms.values()].filter(r => !r.priv).map(r => {
+// Tables of a hidden game are listed only to the people who may see it (see = the hidden games this screen may see).
+const publicRooms = (see = null) => [...rooms.values()].filter(r => !r.priv && (!hidden.isHidden(tableGame(r)) || see?.includes(tableGame(r)))).map(r => {
   const i = roomInfo(r), h = i.players.find(p => p.id === i.host);
   return { code: i.code, game: r.party?.game || i.game, gameName: r.party ? GAMES[r.party.game].meta.name : i.gameName, state: i.state, n: i.players.filter(p => !p.watch).length, max: i.max, size: i.size, w: i.players.filter(p => p.watch).length,
     host: h?.name || '?', hostColor: h?.color, hostAv: h?.av };
@@ -364,7 +375,7 @@ store.onPack(pid => { const p = store.profiles.get(pid); if (p) for (const c of 
 // hub chat lines, table chat lines and table scoreboard rows go, ex-friends get a fresh friends list, and its screens
 // become guests. A seat it holds in a game stays put, so the match carries on and that screen plays it out as a guest.
 store.onForget((pid, toks, { tag, pals = [] } = {}) => {
-  farm.forget(pid); plaza.forget(pid); modr.forget(pid);
+  farm.forget(pid); plaza.forget(pid); modr.forget(pid); hidden.forget(pid);
   for (const id of hubchat.forget(pid)) for (const o of clients.values()) if (o.sock && !o.room) send(o, { t: 'hubchat', gone: id });
   for (const r of rooms.values()) {
     let changed = false;
@@ -459,6 +470,22 @@ function applySanction(r) {
   }
   tellAdmins();
 }
+// The hosts' Hidden games tab. After a change every screen learns what it may see now and gets its table list again.
+function hideMsg(c, m) {
+  const p = store.profileOf(c.token);
+  if (!store.isAdmin(p)) return;
+  if (m.op && m.op !== 'list') {
+    if (!allow('hide:' + c.token, 60, 60_000)) return send(c, { t: 'err', msg: 'Slow down a little.' });
+    const r = hidden.change(p, m);
+    if (r.err) return send(c, { t: 'hidden', err: r.err });
+    tellHidden();
+  }
+  send(c, { t: 'hidden', games: hidden.list(), ...(m.op === 'add' ? { added: true } : {}) });
+}
+function tellHidden() {
+  for (const o of clients.values()) if (o.sock) send(o, { t: 'hide', ...hidden.access(store.profileOf(o.token)) });
+  broadcastRooms();
+}
 function modMsg(c, m) {
   const p = store.profileOf(c.token), op = String(m.op ?? '');
   if (op === 'seen') { modr.seen(p, String(m.id ?? '')); return tellStanding(c); }
@@ -522,13 +549,18 @@ function broadcastRooms() {
 }
 function broadcastRoomsNow() {
   roomsNowT = 0;
-  const str = roomsText(true);
-  for (const c of clients.values()) if (onHub(c)) { c.sock.send(str); c.roomsVer = roomsVer; }
+  const str = roomsText(true), any = hidden.anyHidden();
+  for (const c of clients.values()) if (onHub(c)) { c.sock.send(any ? roomsFor(c) : str); c.roomsVer = roomsVer; }
 }
 // The list as text, shared by everyone asking within half a second (a crowd arriving all asks at once).
 function roomsText(fresh = false) {
   if (fresh || !roomsStr || Date.now() - roomsAt > 500) { roomsStr = JSON.stringify({ t: 'rooms', rooms: publicRooms() }); roomsAt = Date.now(); }
   return roomsStr;
+}
+// The list for one screen: the shared text, or its own list when this player may see a hidden game (hosts, testers).
+function roomsFor(c, fresh = false) {
+  const see = hidden.anyHidden() ? hidden.seenHidden(store.profileOf(c.token)) : [];
+  return see.length ? JSON.stringify({ t: 'rooms', rooms: publicRooms(see) }) : roomsText(fresh);
 }
 function sendRoom(r) { const info = roomInfo(r); for (const t of r.players) send(clients.get(t), { t: 'room', room: info }); }
 function sendState(r) {
@@ -577,6 +609,8 @@ function leaveRoom(c) {
 
 function joinRoom(c, r) {
   if (c.room === r.code) { sendRoom(r); sendState(r); return; }
+  // a hidden game's table: only for the people who may see the game (a code, an old invite, coming back after Leave)
+  if (!sees(c, tableGame(r)) || !sees(c, r.game)) return send(c, { t: 'err', msg: 'No table with that code. Check the letters?' });
   if (c.room) leaveRoom(c);
   if (plaza.leave(c)) broadcastStats();
   const mod = GAMES[r.game];
@@ -606,7 +640,7 @@ function reclaimSeat(r, c) {
     if (old) { // the other device leaves the table quietly: the seat moves, it is not handed to a bot
       if (r.host === old.id) r.host = c.id;
       r.players = r.players.filter(t => t !== old.token); old.room = null; r.spect.delete(old.id); r.sit.delete(old.id); r.again?.delete(old.id);
-      if (old.sock) { send(old, { t: 'room', room: null }); old.sock.send(roomsText()); }
+      if (old.sock) { send(old, { t: 'room', room: null }); old.sock.send(roomsFor(old)); }
     } else { seat.name = gone.name; r.leftBy.delete(s); }
     mod.seatWatcher?.(G, { id: c.id }, false);
     Object.assign(seat, { id: c.id, human: true, left: false });
@@ -782,7 +816,7 @@ function tourStart(code, n) {
 }
 function tourClose(code) {
   const r = rooms.get(code); if (!r) return;
-  for (const t of [...r.players]) { const c = clients.get(t); if (!c) continue; c.room = null; send(c, { t: 'room', room: null }); c.sock?.send(roomsText()); }
+  for (const t of [...r.players]) { const c = clients.get(t); if (!c) continue; c.room = null; send(c, { t: 'room', room: null }); c.sock?.send(roomsFor(c)); }
   rooms.delete(code); broadcastRooms();
 }
 // A game at a match table ended: its places go to the tournament, by account (a player who left mid-game counts too).
@@ -845,7 +879,7 @@ function handle(c, m) {
       if (r && !r.priv && r.host === c.id) roomsSoon(); // the hub's open table shows the host's avatar
       return;
     }
-    case 'rooms': return c.sock?.send(roomsText());
+    case 'rooms': return c.sock?.send(roomsFor(c));
     case 'kofi': { // claim a Ko-fi payment with the email it was paid with
       if (blocked('kofic:' + (c.sock?.ip || '?'), 6, 10 * 60_000)) return send(c, { t: 'kofi', err: 'Too many tries. Wait a few minutes and try again.' });
       const r = store.kofiClaim(store.profileOf(c.token), m.email, KOFI_TOKEN);
@@ -911,9 +945,10 @@ function handle(c, m) {
     case 'where': {
       const was = c.view; c.view = WHERE.has(m.v) ? m.v : 'hub';
       if (c.view !== 'plaza' && plaza.leave(c)) broadcastStats(); // walked out of the plaza
-      if (c.view === 'hub' && was !== 'hub' && !c.room && c.roomsVer !== roomsVer) { c.sock?.send(roomsText()); c.roomsVer = roomsVer; } // back from Pet Farm or a solo game: catch up on the table list
+      if (c.view === 'hub' && was !== 'hub' && !c.room && c.roomsVer !== roomsVer) { c.sock?.send(roomsFor(c)); c.roomsVer = roomsVer; } // back from Pet Farm or a solo game: catch up on the table list
       return;
     } // which solo screen (Pet Farm, Hay Hunch) or the hub, for the host's list
+    case 'hide': return hideMsg(c, m); // the hosts' Hidden games tab (server/hidden.js)
     case 'mod': return modMsg(c, m); // reports from players; the hosts' Reports tab (server/mod.js)
     case 'tour': return tourMsgIn(c, m); // tournaments: signing up, checking in, the hosts' Tournaments tab (server/tour.js)
     case 'who': { // the host's "Who's here" list: only accounts named in ADMINS get it
@@ -925,15 +960,17 @@ function handle(c, m) {
       const g = String(m.game ?? ''), pid = store.profileOf(c.token)?.pid;
       if (g === 'farm') return send(c, { t: 'rankings', ...farm.ladder(pid) });
       if (g !== 'overall' && g !== 'hay' && g !== 'pop' && g !== 'mj' && g !== 'tour' && !isGame(g)) return;
+      if (!sees(c, g)) return;
       return send(c, { t: 'rankings', ...store.leaderboard(g, pid) });
     }
     case 'create': {
       if (!isGame(m.game)) return; // an unknown game name used to leave a broken table that emptied everyone's table list
+      if (!sees(c, m.game)) return send(c, { t: 'err', msg: HIDDEN_MSG });
       if (!allow('create:' + c.token, 20, 60_000)) return send(c, { t: 'err', msg: 'Slow down a little: too many new tables.' });
       if (notice.holding()) return send(c, { t: 'err', msg: HOLD_MSG });
       const r = { code: newCode(), game: m.game, host: c.id, priv: !!m.priv, players: [], spect: new Set(), sit: new Set(), G: null, chat: [], created: Date.now(),
         opts: cleanTableOpts(m.game, m.opts || {}) };
-      rooms.set(r.code, r); if (!r.priv) plaza.sign(c, r.code); // opened from the plaza: a signpost stays behind for the others
+      rooms.set(r.code, r); if (!r.priv && !hidden.isHidden(r.game)) plaza.sign(c, r.code); // opened from the plaza: a signpost stays behind for the others
       joinRoom(c, r);
       if (m.solo && !(GAMES[m.game].meta.minHumans > 1)) startGame(r);
       return;
@@ -945,7 +982,7 @@ function handle(c, m) {
       if (!r) { note(key, 10 * 60_000); return send(c, { t: 'err', msg: 'No table with that code. Check the letters?' }); } // so private tables can't be found by guessing
       return joinRoom(c, r);
     }
-    case 'leave': if (c.room) leaveRoom(c); send(c, { t: 'room', room: null }); c.sock?.send(roomsText()); return;
+    case 'leave': if (c.room) leaveRoom(c); send(c, { t: 'room', room: null }); c.sock?.send(roomsFor(c)); return;
     case 'opts': {
       const r = rooms.get(c.room); if (!r || r.host !== c.id || r.G?.ph === 'play' || r.party || r.tour) return;
       const mod = GAMES[r.game];
@@ -1043,6 +1080,7 @@ function handle(c, m) {
       return wheel.handle(p, m, msg => { send(c, msg); if (msg.won && p) send(c, { t: 'me', me: store.me(p) }); });
     }
     case 'daily': { // Mystery Pet: the daily guess-the-pet puzzle (server/daily.js)
+      if (!sees(c, 'mp')) return;
       const p = store.profileOf(c.token);
       if (m.test) daily.testHook(m.test, msg => send(c, msg));
       return daily.handle(p, m, msg => send(c, msg), (text, grid) => {
@@ -1060,6 +1098,7 @@ function handle(c, m) {
     }
     case 'word': { // Word in a Bottle: the daily word puzzle (server/word.js)
       if (!allow('word:' + c.token, 40, 10_000)) return;
+      if (!sees(c, 'word')) return;
       const p = store.profileOf(c.token);
       if (m.test) word.testHook(m.test, msg => send(c, msg));
       return word.handle(p, m, msg => send(c, msg), (text, grid) => {
@@ -1108,6 +1147,7 @@ function handle(c, m) {
       if (!p?.user) return send(c, { t: 'err', msg: 'Create an account to invite friends.' });
       const o = store.byTag(m.pt);
       if (!o || o === p || !store.areFriends(p.pid, o.pid)) return send(c, { t: 'err', msg: 'You can only invite your friends.' });
+      if (!hidden.canSee(o, tableGame(r))) return send(c, { t: 'err', msg: 'That friend can’t see this game yet.' });
       const to = clientsOf(o.pid).filter(x => x.room !== r.code);
       if (!clientsOf(o.pid).length) return send(c, { t: 'err', msg: 'That friend is not on the site right now.' });
       if (!to.length) return send(c, { t: 'tinvited', pt: m.pt, here: true });
@@ -1119,6 +1159,7 @@ function handle(c, m) {
     }
     case 'hay': { // Hay Hunch: the solo puzzle, kept on the profile like Pet Farm (no table)
       if (!allow('hay:' + c.token, 120, 10_000)) return send(c, { t: 'hay', err: 'Slow down a little.' });
+      if (!sees(c, 'hay')) return send(c, { t: 'hay', err: HIDDEN_MSG });
       const p = store.profileOf(c.token), r = hay.handle(p, m.a);
       const msg = { t: 'hay', ...r };
       for (const o of p?.user ? clientsOf(p.pid) : [c]) send(o, msg); // the same field on every screen of this account
@@ -1127,6 +1168,7 @@ function handle(c, m) {
     }
     case 'pop': { // Pet Pop: the solo match puzzle, kept on the profile like Hay Hunch (no table)
       if (!allow('pop:' + c.token, 120, 10_000)) return send(c, { t: 'pop', err: 'Slow down a little.' });
+      if (!sees(c, 'pop')) return send(c, { t: 'pop', err: HIDDEN_MSG });
       const p = store.profileOf(c.token), r = pop.handle(p, m.a);
       const msg = { t: 'pop', ...r };
       for (const o of p?.user ? clientsOf(p.pid) : [c]) send(o, msg); // the same shelf on every screen of this account
@@ -1135,6 +1177,7 @@ function handle(c, m) {
     }
     case 'mj': { // Pet Mahjong (solo): the tile matching puzzle, kept on the profile like Pet Pop (no table)
       if (!allow('mj:' + c.token, 160, 10_000)) return send(c, { t: 'mj', err: 'Slow down a little.' });
+      if (!sees(c, 'mj')) return send(c, { t: 'mj', err: HIDDEN_MSG });
       const p = store.profileOf(c.token), r = mj.handle(p, m.a);
       const msg = { t: 'mj', ...r };
       for (const o of p?.user ? clientsOf(p.pid) : [c]) send(o, msg); // the same board on every screen of this account
@@ -1297,7 +1340,7 @@ const onSocket = sock => {
         if (r.G) { const s = r.G.seats.findIndex(x => x.id === c.id); if (s >= 0) { GAMES[r.game].setAway(r.G, s, false); letGo(r, c); } }
         sendRoom(r); send(c, { t: 'chatlog', log: r.chat });
         if (r.G) sendState(r); else send(c, { t: 'state', s: null });
-      } else { c.room = null; c.sock.send(roomsText()); }
+      } else { c.room = null; c.sock.send(roomsFor(c)); }
     }
   }
   sock.on('close', () => {
@@ -1341,6 +1384,7 @@ daily.load(); word.load();
 wheel.load();
 notice.load();
 modr.load();
+hidden.load();
 plaza.load();
 tour.load();
 setInterval(() => { try { tour.tick(); } catch (e) { console.error('tour tick error', e); } }, 1000);

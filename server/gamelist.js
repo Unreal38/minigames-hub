@@ -64,6 +64,10 @@ export const TODAY = [
 
 // The address of a game's own page (server/gamepages.js), set by gamepages.js when it loads (it imports this file).
 let pageUrl = () => '/';
+// Hidden games (server/hidden.js) are left out of everything search engines read: this list and the game pages.
+let shownGame = () => true;
+export const setShownGame = f => { shownGame = f; };
+export const isShownGame = id => !id || shownGame(id);
 export const setPageUrl = f => { pageUrl = f; };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const dash = ([a, b]) => a === b ? `${a}` : `${a}–${b}`;
@@ -80,7 +84,7 @@ function view(lang, reg = readRegistry()) {
   });
   const today = TODAY.map(([k, en, p, ten, tp]) => ({ id: k, game: !!k, name: T(en, p), text: T(ten, tp), mins: k === 'mp' ? reg.mpMins : k === 'word' ? reg.wordMins : k ? reg.solo[k]?.mins : null,
     ...(k && SOLO_PL[k] && pl ? { name: SOLO_PL[k].name } : {}) }));
-  return { pl, T, games, today };
+  return { pl, T, games: games.filter(g => isShownGame(g.id)), today: today.filter(t => isShownGame(t.id)) };
 }
 
 // The HTML list for the crawlable intro (inside <!--seo-->).

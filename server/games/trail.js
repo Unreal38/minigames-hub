@@ -16,6 +16,9 @@ import { randomAv, seasonOn } from '../../public/avatar.js';
 import { weatherAt } from '../../public/weather.js';
 import { cleanSeats } from '../seats.js';
 
+// A hidden game (server/hidden.js) is never picked as a trail minigame: not everyone at the table may see it.
+let miniOk = () => true;
+export const setMiniFilter = f => { miniOk = f; };
 export const meta = { id: 'trail', name: 'Friendship Trail', minPlayers: 1, maxPlayers: 6, seats: { lo: 2, def: 4 }, pets: true, joinAt: 'game', coins: 50 }; // coins: 1st place pays 50 (Kuba 2026-11-27), last 5
 
 const BOT_NAMES = ['Biscuit', 'Pepper', 'Mochi', 'Captain', 'Waffles', 'Clover', 'Nugget', 'Pickle'];
@@ -370,7 +373,7 @@ function setCheer(G, s, i) {
 }
 function startWheel(G, now) {
   // none of the last few minigames again, so a tournament shows plenty of different games
-  const pool = poolFor(G.seats.length), recent = (G.recentMini ||= []).slice(-Math.min(4, pool.length - 1));
+  const all = poolFor(G.seats.length), open = all.filter(g => miniOk(g.id)), pool = open.length ? open : all, recent = (G.recentMini ||= []).slice(-Math.min(4, pool.length - 1));
   const fresh = pool.filter(g => !recent.includes(g.id)), pick = pickOf(fresh.length ? fresh : pool);
   G.lastMini = pick.id; G.recentMini.push(pick.id);
   G.stage = 'wheel'; G.mini = { game: pick.id, opts: { ...pick.opts, bots: G.opts.bots, seats: G.seats.length }, started: false };

@@ -27,7 +27,7 @@ import { gfx, gfxPick, setGfx, onGfxTip, SOFT } from './frames.js';
 import { PEEKS, peekPick, setPeek, setPeekHost, WX_PEEKS, wxPeekPick, setWxPeek, peekWeather, skyHour } from './seasonpeek.js';
 import { initNotice, onNotice, setStrip } from './notice.js';
 import { initTour, onTour, tourBanHtml, openTour, tourLobbyHtml, tourRefresh } from './tour.js';
-import { initAdmin, openAdmin, openModerate, openReport, onMod, onModMe, muteNote, openCount as modOpenCount } from './admin.js';
+import { initAdmin, openAdmin, openModerate, openReport, onMod, onModMe, muteNote, openCount as modOpenCount, onHiddenAdmin } from './admin.js';
 import { L, PL, LANG, LOCALE, cnt, word, num, ord, setLang, onLangSwitch, picked } from './i18n.js';
 import { WEATHER, weatherAt, weatherNext, wxIcon, isNight as wxNight, skyPhase, WX_LOOK, sunHour } from './weather.js';
 import { avatarHtml, cleanAv, randomAv, OPT, AV_KEYS, AV_COLOR_KEYS, AV_TABS, priceOf, packOf, packIds, needsOwning, wearable, lockedIn, OUTFITS, SEASON, SEASONS, seasonOn, seasonNow, seasonOf, onSale } from './avatar.js';
@@ -1282,7 +1282,12 @@ function onMsg(m) {
     st.pets = m.pets || []; st.decor = m.decor || []; st.farmBrief = m.farm ? { ...m.farm, at: Date.now() } : null; st.onMe?.(); if (st.view === 'hub') { mountSkyHero(); paintToday(); }
   } else if (m.t === 'player') {
     openPlayer(m.p);
+  } else if (m.t === 'hide') {
+    setHidden(m);
+  } else if (m.t === 'hidden') {
+    onHiddenAdmin(m);
   } else if (m.t === 'me') {
+    setHidden(m.me);
     if (st.me?.user !== m.me.user && st.view === 'hub') send({ t: 'plaza', a: { k: 'peek' } }); // logged in or out: the plaza marker is per account
     st.skyWas = st.me?.user === m.me.user ? st.me.sky : null; st.me = m.me; st.meAt = Date.now(); setMyFx(flairOf(m.me).wn | 0); if (m.me.pt !== st.mePt) { st.mePt = m.me.pt; tourRefresh(); }
     // Logged in: the look saved with the account is the only truth. Wear it (and keep it in this browser) before
@@ -1636,7 +1641,7 @@ function openPlaza() {
     if (st.view !== 'plaza') return;
     st.plaza = mountWithCss('plaza', () => mod.mount($app, { send: a => send({ t: 'plaza', a }), toast, me: () => st.me, home: () => { closePlaza(); go('hub'); }, account: mode => openAccount(mode),
       player: pt => send({ t: 'player', pt }), wheel: () => openWheel(), join: code => send({ t: 'join', code }), askTables: () => send({ t: 'rooms' }), gameName: id => GAMES[id]?.name || id,
-      chatLog: hubLogHtml, chatFoot: hubFootHtml, games: () => HUB_GAMES.map(g => g[0]).filter(id => GAMES[id]), host: game => { if (!GAMES[game]) return; if (!st.name) return openProfile(true); send({ t: 'create', game, opts: GAMES[game].host }); }, wardrobe: () => { if (!st.name) return openProfile(true); openWardrobe({ sec: 'emo' }); } }));
+      chatLog: hubLogHtml, chatFoot: hubFootHtml, games: () => hubGames().map(g => g[0]).filter(id => GAMES[id]), host: game => { if (!GAMES[game]) return; if (!st.name) return openProfile(true); send({ t: 'create', game, opts: GAMES[game].host }); }, wardrobe: () => { if (!st.name) return openProfile(true); openWardrobe({ sec: 'emo' }); } }));
     st.plaza.tables(st.rooms); placeGameSwitch();
   }).catch(err => { console.error(err); plazaLoading = null; toast(L('Could not load the plaza. Refresh?', 'Nie udało się wczytać placu. Odświeżyć stronę?'), true); go('hub'); });
 }
@@ -1702,9 +1707,24 @@ const leftText = ms => { const m = Math.max(1, Math.ceil(ms / 60000)), h = Math.
 // The whole tile is the button (a compact two-column grid since the 2026-11-25 hub re-plan); the old button word stays as its tooltip.
 // A tile with something waiting for you (free spin) gets the "ready" class: a green ring and a "!" badge.
 // A tile you have not done yet today gets the "todo" class (todayLeft below): the same "!" badge, without the ring.
-const todayTile = (cls, pic, name, sub, act, btn, quiet, mins) => `<button type="button" class="ttile ${cls}" data-act="${act}" title="${esc(btn)}">
+// Hidden games (server/hidden.js): a host can hide a game so only hosts and the players on its list see it. me.hide
+// lists the hidden games this player must not see (left out of the cards, Today, the Game wheel and the rankings);
+// me.test the hidden ones they may see (their cards get a "Testing" label). The server refuses the rest anyway.
+const hid = id => !!st.hide?.has(id === 'daily' ? 'mp' : id);
+const testing = id => !!st.test?.has(id === 'daily' ? 'mp' : id);
+const hubGames = () => HUB_GAMES.filter(g => !hid(g[0]));
+const rkTabs = () => RK_TABS.filter(([id]) => !hid(id));
+const testTag = id => testing(id) ? `<span class="gtest" title="${L('Hidden: only hosts and invited players see this game', 'Ukryta: tę grę widzą tylko gospodarze i zaproszeni gracze')}">🔒 ${L('Testing', 'Testy')}</span>` : '';
+function setHidden(m) {
+  const key = [...(m.hide || [])].sort().join() + '|' + [...(m.test || [])].sort().join();
+  if (key === (st.hideKey ?? '|')) return; // nothing hidden is what the page starts with
+  st.hideKey = key; st.hide = new Set(m.hide || []); st.test = new Set(m.test || []);
+  if (hid(st.rkTab)) st.rkTab = 'overall';
+  if (st.view === 'hub') { renderHub(); if (wantGame) requestAnimationFrame(showWanted); }
+}
+const todayTile = (cls, pic, name, sub, act, btn, quiet, mins) => hid(act) ? '' : `<button type="button" class="ttile ${cls}" data-act="${act}" title="${esc(btn)}">
   <span class="tpic" aria-hidden="true">${pic}</span>${/\b(todo|ready)\b/.test(cls) ? `<span class="tmark">${L('Not done yet today', 'Jeszcze nie dziś')}</span>` : ''}
-  <span class="tbody"><b ${fitw(name)}>${name}</b><span>${sub}</span>${timeTag(mins, 'ttime')}</span>
+  <span class="tbody"><b ${fitw(name)}>${name}</b>${testTag(act)}<span>${sub}</span>${timeTag(mins, 'ttime')}</span>
 </button>`;
 // One blocky emblem per Today tile, on a tinted square like Mystery Pet's: a hay bale with a carrot, and a little barn.
 // The hub's Today column: the daily puzzles, the wheel and the solo games, each with the one thing worth knowing right now.
@@ -1723,6 +1743,7 @@ function todayLeft() {
   if (ws && !wi.guest && !ws.done) t.word = 1;
   if (w && !w.guest && !(w.spun && wLeft > 0)) t.wheel = 1;
   for (const k of ['hay', 'pop', 'mj']) if (fresh || !(me[k]?.paid > 0)) t[k] = 1;
+  for (const k of ['daily', 'word', 'hay', 'pop', 'mj']) if (hid(k)) delete t[k];
   if (plazaTodo()) t.plaza = 1;
   if (st.farmBrief?.fights?.arena > 0) t.battle = 1; // Pet Battles: Arena matches that still pay today
   return t;
@@ -2378,7 +2399,7 @@ const timeTag = (m, cls = 'tag ttime') => m ? `<span class="${cls}" title="${L('
 const G_SORTS = [['hub', L('Default order', 'Domyślnie')], ['short', L('Shortest first', 'Najkrótsze')], ['long', L('Longest first', 'Najdłuższe')], ['many', L('Most players', 'Najwięcej graczy')], ['few', L('Fewest players', 'Najmniej graczy')]];
 const seatsMax = s => Math.max(...(String(s).match(/\d+/g) || [0]).map(Number));
 const gameCard = ([id, pic, art, cat, seats, pitch], i) => `<article class="gcard gmini" data-i="${i}" data-mins="${GAMES[id].mins ? (GAMES[id].mins[0] + GAMES[id].mins[1]) / 2 : 999}" data-seats="${seatsMax(seats)}" data-cat="${cat}" data-name="${esc(GAMES[id].name.toLowerCase())}" title="${esc(GAMES[id].pitch || pitch)}">
-  <div class="pic ${pic}">${art()}<span class="gopen" data-g="${id}" hidden></span>${timeTag(GAMES[id].mins, 'gtime')}</div>
+  <div class="pic ${pic}">${art()}<span class="gopen" data-g="${id}" hidden></span>${timeTag(GAMES[id].mins, 'gtime')}${testTag(id)}</div>
   <div class="body"><h3>${esc(GAMES[id].name)}</h3><div class="gmeta"><span class="tag">${PLX ? PLX.SEATS_PL(seats) : seats}</span>
     <button type="button" class="ghelp" data-act="rules" data-game="${id}" aria-label="${L('How to play', 'Jak grać:')} ${esc(GAMES[id].name)}" title="${L('How to play', 'Jak grać')}">?</button></div>
     <button type="button" class="btn sm" data-act="host" data-game="${id}">${L('Host a table', 'Załóż stół')}</button></div>
@@ -2386,15 +2407,15 @@ const gameCard = ([id, pic, art, cat, seats, pitch], i) => `<article class="gcar
 // The party banner above the games (Kuba 2026-11-27): Friendship Trail has its own spot because it plays the other
 // minigames. The chips are its minigame pool; the open parties list is filled by renderTables (paintParties).
 const PARTY_GAME = 'trail', PARTY_SHORT = 3;
-const partyBanHtml = () => !GAMES[PARTY_GAME] ? '' : `<section class="partyban" id="partyban" aria-label="${L('Party mode', 'Tryb imprezowy')}"><div class="pb-in">
+const partyBanHtml = () => !GAMES[PARTY_GAME] || hid(PARTY_GAME) ? '' : `<section class="partyban" id="partyban" aria-label="${L('Party mode', 'Tryb imprezowy')}"><div class="pb-in">
   <div class="pb-art"><div class="pic trailpic">${trailArt()}</div></div>
   <div class="pb-body"><span class="pb-kick">🎉 ${L('Party mode', 'Tryb imprezowy')}</span>
     <div class="pb-title"><h2>${esc(GAMES[PARTY_GAME].name)}</h2><button type="button" class="ghelp" data-act="rules" data-game="${PARTY_GAME}" aria-label="${L('How to play', 'Jak grać:')} ${esc(GAMES[PARTY_GAME].name)}" title="${L('How to play', 'Jak grać')}">?</button></div>
     <p>${L('A party tournament for 1–6: walk the island trail with your own pet, befriend wild pets, and play a quick minigame after every round.', 'Turniej imprezowy dla 1–6 osób: idź szlakiem po wyspie z własnym zwierzakiem, zaprzyjaźniaj dzikie zwierzaki i zagraj szybką minigrę po każdej rundzie.')}</p></div>
   <div class="pb-side"><button type="button" class="btn big" data-act="host" data-game="${PARTY_GAME}">${L('Host a party', 'Zorganizuj imprezę')}</button>
     <div class="pb-open"><b>${L('Open parties', 'Otwarte imprezy')}</b><div id="party-open">${partyRowsHtml()}</div></div></div>
-  <div class="pb-minis"><span class="pb-mh">${L(`Minigames on the trail · ${PARTY_POOL.length}`, `Minigry na szlaku · ${PARTY_POOL.length}`)}</span>
-    <div class="pb-grid">${PARTY_POOL.map(g => `<span title="${esc(g.name)} · ${esc(g.cut)}"><img src="/gamepics/${g.id}-s.jpg" alt="${esc(g.name)}" loading="lazy" decoding="async"><b>${esc(g.name)}</b></span>`).join('')}</div></div>
+  <div class="pb-minis"><span class="pb-mh">${L(`Minigames on the trail · ${PARTY_POOL.filter(g => !hid(g.id)).length}`, `Minigry na szlaku · ${PARTY_POOL.filter(g => !hid(g.id)).length}`)}</span>
+    <div class="pb-grid">${PARTY_POOL.filter(g => !hid(g.id)).map(g => `<span title="${esc(g.name)} · ${esc(g.cut)}"><img src="/gamepics/${g.id}-s.jpg" alt="${esc(g.name)}" loading="lazy" decoding="async"><b>${esc(g.name)}</b></span>`).join('')}</div></div>
 </div></section>`;
 const partyRowsHtml = () => {
   const rooms = (st.rooms || []).filter(r => r.game === PARTY_GAME).sort((a, b) => tableOpen(b) - tableOpen(a)).slice(0, PARTY_SHORT);
@@ -2406,7 +2427,7 @@ const partyRowsHtml = () => {
 const paintParties = () => { const el = document.getElementById('party-open'); if (el) morph(el, partyRowsHtml()); };
 // The Game wheel (Koło gier) pop-up: spins the games the player put on it. It pays nothing; see public/gamewheel.js.
 function openWheelPicker() {
-  const games = HUB_GAMES.map(([id, pic, art, cat, seats]) => ({ id, pic, art, cat, seats, seatsText: PLX ? PLX.SEATS_PL(seats) : seats, name: GAMES[id].name, mins: GAMES[id].mins }));
+  const games = hubGames().map(([id, pic, art, cat, seats]) => ({ id, pic, art, cat, seats, seatsText: PLX ? PLX.SEATS_PL(seats) : seats, name: GAMES[id].name, mins: GAMES[id].mins }));
   openGameWheel({
     games, modal, saved: st.me?.gw,
     save: v => { if (st.me) st.me.gw = v; send({ t: 'gwheel', v }); },
@@ -2443,9 +2464,9 @@ function setHubTab(tab) {
   scrollTo(0, 0); if (st.htab === 'chat') hubScrollEnd();
 }
 // The short line under the hero heading (shown on wide screens only). Outside renderHub, whose own cnt() counts games per filter.
-const heroSub = () => L(`${cnt(HUB_GAMES.length, 'game')} for you and your friends. Host a table and share its code, or join your friends.`, `${cnt(HUB_GAMES.length, '', '', 'gra', 'gry', 'gier')} dla ciebie i znajomych. Załóż stół i podaj kod albo dołącz do znajomych.`);
+const heroSub = () => L(`${cnt(hubGames().length, 'game')} for you and your friends. Host a table and share its code, or join your friends.`, `${cnt(hubGames().length, '', '', 'gra', 'gry', 'gier')} dla ciebie i znajomych. Załóż stół i podaj kod albo dołącz do znajomych.`);
 function renderHub() {
-  const cards = HUB_GAMES.filter(g => g[0] !== PARTY_GAME); // the party game has its own banner above the cards
+  const cards = hubGames().filter(g => g[0] !== PARTY_GAME); // the party game has its own banner above the cards
   const cnt = c => c === 'all' ? cards.length : cards.filter(g => g[3].split(' ').includes(c)).length;
   const tab = (id, ico, label, extra = '') => `<button type="button" data-act="htab" data-tab="${id}" aria-selected="${id === st.htab}"><span aria-hidden="true">${ico}</span>${label}${extra}</button>`;
   $app.innerHTML = `${topbar()}
@@ -2477,7 +2498,7 @@ function renderHub() {
         <input id="gfind" class="field gfind" type="search" placeholder="${L('Find a game', 'Szukaj gry')}" aria-label="${L('Find a game', 'Szukaj gry')}" autocomplete="off" spellcheck="false">
         <select id="gsort" class="field gsort" aria-label="${L('Sort games', 'Sortuj gry')}">${G_SORTS.map(([id, n]) => `<option value="${id}"${id === st.gSort ? ' selected' : ''}>${n}</option>`).join('')}</select>
       </div>
-      <div class="games mini">${HUB_GAMES.map((g, i) => g[0] === PARTY_GAME ? '' : gameCard(g, i)).join('')}</div>
+      <div class="games mini">${hubGames().map((g, i) => g[0] === PARTY_GAME ? '' : gameCard(g, i)).join('')}</div>
       <div class="empty" id="gnone" hidden>${L('No game with that name. Try another word, or pick “All”.', 'Nie ma gry o takiej nazwie. Spróbuj innego słowa albo wybierz „Wszystkie”.')}</div>
     </section>
     </div>
@@ -2506,7 +2527,7 @@ function renderHub() {
       <section id="rankings">
         <div class="sidehead"><h2>${L('Rankings', 'Rankingi')}</h2><button type="button" class="plazalink" data-tour="hist">🏆 ${L('Tournaments', 'Turnieje')} ›</button></div>
         <div class="rkcard">
-          <select id="rk-sel" class="field rksel" aria-label="${L('Rankings for', 'Ranking gry')}">${RK_TABS.map(([id, n]) => `<option value="${id}"${id === st.rkTab ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>
+          <select id="rk-sel" class="field rksel" aria-label="${L('Rankings for', 'Ranking gry')}">${rkTabs().map(([id, n]) => `<option value="${id}"${id === st.rkTab ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>
           <div id="rk-body">${rankingsHtml(narrow())}</div>
         </div>
       </section>
@@ -2562,7 +2583,7 @@ function rkRow(game, r) {
 }
 const RK_SHORT = 5; // rows on the hub; "See all" opens the whole board
 function rankingsHtml(all = false) {
-  if (!RK_TABS.some(([id]) => id === st.rkTab)) st.rkTab = 'overall';
+  if (!rkTabs().some(([id]) => id === st.rkTab)) st.rkTab = 'overall';
   const g = st.rkTab, d = st.rk[g];
   if (!d) return `<p class="rknote">${L('Loading…', 'Wczytywanie…')}</p>`;
   const rows = all ? d.rows : d.rows.slice(0, RK_SHORT), mine = d.mine || (!all && d.rows.slice(RK_SHORT).find(r => r.me));
@@ -3773,7 +3794,8 @@ initNotice({ send, modal, toast, sfx, me: () => st.me, inGame: () => !!st.game }
 initTour({ send, modal, toast, sfx, srvText, setStrip, avatarHtml, me: () => st.me, room: () => st.room, gameName: id => GAMES[id]?.name || id,
   join: code => { if (st.room?.code === code) { if (st.view !== 'game') go(st.game ? 'game' : 'lobby'); return; } send({ t: 'join', code }); },
   openPlayer: pt => send({ t: 'player', pt }), needAccount: () => openAccount('register'), settingsHtml: tourSettingsHtml });
-initAdmin({ send, modal, toast, sfx, srvText, me: () => st.me, avatarHtml, gameName: id => GAMES[id]?.name || SOLO[id]?.name || id, whoMount,
+initAdmin({ send, modal, toast, sfx, srvText, me: () => st.me, avatarHtml, gameName: id => GAMES[id]?.name || SOLO[id]?.name || (id === 'mp' ? MP_NAME : id === 'word' ? WORD_NAME : id), whoMount,
+  hideable: () => [...HUB_GAMES.map(g => g[0]).filter(id => GAMES[id]), 'mp', 'word', 'hay', 'pop', 'mj'],
   onCount: () => { for (const b of document.querySelectorAll('.admcount')) { const n = modOpenCount(); b.hidden = !n; b.textContent = n || ''; } },
   onPeek: k => { if (k === 'sky') { paintSkyWx(); heroMod?.then(m => m.setHeroSky?.(skyPhase(skyHour()))).catch(() => {}); import('./scenery3d.js').then(m => m.setScenesNight()).catch(() => {}); } else if (k === 'weather') { paintSkyWx(); import('./weather3d.js').then(m => m.wxRecheck()).catch(() => {}); } else toast(`${L('Island season', 'Pora roku wysp')}: ${esc(peekLabel())}. ${L('Games opened from now on use it.', 'Obowiązuje w grach otwartych od teraz.')}`); } });
 connect();

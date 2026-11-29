@@ -1,5 +1,5 @@
 // Moderation on the page: the Report window on profile cards, what a warned, muted or banned player sees, and the
-// hosts' Admin panel (one window with tabs: Reports, Players, Who's here, Site notices, Previews). server/mod.js keeps
+// hosts' Admin panel (one window with tabs: Reports, Players, Who's here, Site notices, Tournaments, Hidden games, Previews). server/mod.js keeps
 // the reports and sanctions and checks that only ADMINS accounts see or change anything.
 import { L, LOCALE } from './i18n.js';
 import { mountNotices } from './notice.js';
@@ -113,7 +113,7 @@ const st = { mute: null };
 export const muteNote = () => st.mute ? `🔇 ${st.mute.until ? L(`Muted until ${when(st.mute.until)}`, `Wyciszenie do ${when(st.mute.until)}`) : L('Muted for good', 'Wyciszenie na stałe')}` : '';
 
 // ---------- the hosts' Admin panel ----------
-export const TABS = [['reports', '🚩', L('Reports', 'Zgłoszenia')], ['players', '🧑‍⚖️', L('Players', 'Gracze')], ['who', '👀', L('Who’s here', 'Kto jest')], ['notices', '📣', L('Site notices', 'Komunikaty')], ['tours', '🏆', L('Tournaments', 'Turnieje')], ['looks', '🌦️', L('Previews', 'Podgląd')]];
+export const TABS = [['reports', '🚩', L('Reports', 'Zgłoszenia')], ['players', '🧑‍⚖️', L('Players', 'Gracze')], ['who', '👀', L('Who’s here', 'Kto jest')], ['notices', '📣', L('Site notices', 'Komunikaty')], ['tours', '🏆', L('Tournaments', 'Turnieje')], ['hidden', '🙈', L('Hidden games', 'Ukryte gry')], ['looks', '🌦️', L('Previews', 'Podgląd')]];
 let panel = null, tab = 'reports', stopTab = null, data = null, showClosed = false, found = null, findQ = '', openCases = 0;
 export const openCount = () => openCases;
 export function openAdmin(start) {
@@ -126,6 +126,13 @@ export function openAdmin(start) {
   w.el.querySelector('.sheet').classList.add('listsheet', 'ntsheet', 'admsheet');
   w.onClose = () => { stopTab?.(); stopTab = null; if (panel === w) panel = null; };
   w.el.addEventListener('click', onPanelClick);
+  w.el.addEventListener('submit', e => {
+    if (e.target.matches('.hidadd')) { // add a player to a hidden game's list, by username
+      e.preventDefault(); const i = e.target.querySelector('input'), user = i.value.trim(); if (!user) return i.focus();
+      hidWant = { game: e.target.dataset.game, user }; d.sfx.click(); return d.send({ t: 'hide', op: 'add', game: e.target.dataset.game, user });
+    }
+    if (e.target.matches('.hidnew')) { e.preventDefault(); const g = e.target.querySelector('select').value; if (!g) return; d.sfx.click(); return d.send({ t: 'hide', op: 'hide', game: g }); }
+  });
   w.el.addEventListener('submit', e => { if (e.target.matches('.admfind')) { e.preventDefault(); findQ = e.target.querySelector('input').value.trim(); if (findQ.length >= 2) d.send({ t: 'mod', op: 'find', q: findQ }); else { found = null; paint(); } } });
   showTab(tab);
 }
@@ -139,6 +146,7 @@ function showTab(k) {
   else if (k === 'who') { body.innerHTML = `<p class="rknote">${L('Everyone on the site right now. It updates by itself. Tap someone for their profile card.', 'Wszyscy, którzy są teraz na stronie. Lista odświeża się sama. Dotknij kogoś, żeby zobaczyć jego wizytówkę.')}</p><div class="rkall" id="who-list"></div>`; stopTab = d.whoMount(body); }
   else if (k === 'notices') stopTab = mountNotices(body);
   else if (k === 'tours') stopTab = mountTourAdmin(body);
+  else if (k === 'hidden') { hid = null; paintHidden(body); d.send({ t: 'hide', op: 'list' }); }
   else paintLooks(body);
 }
 function paintBadge() {
@@ -219,7 +227,7 @@ function paintLooks(body) {
 function paint() {
   if (!panel) return;
   const body = panel.el.querySelector('.admbody');
-  if (tab === 'reports') paintReports(body); else if (tab === 'players') paintPlayers(body);
+  if (tab === 'reports') paintReports(body); else if (tab === 'players') paintPlayers(body); else if (tab === 'hidden') paintHidden(body);
 }
 function onPanelClick(e) {
   const b = e.target.closest('button, a[data-prof]'); if (!b) return;
@@ -228,9 +236,42 @@ function onPanelClick(e) {
   if (b.dataset.mod) { d.sfx.click(); return openModerate(b.dataset.mod, b.dataset.k); }
   if (b.dataset.dismiss) { d.sfx.click(); return d.send({ t: 'mod', op: 'act', pt: b.dataset.dismiss, k: 'dismiss' }); }
   if (b.dataset.closed !== undefined) { showClosed = !showClosed; return paint(); }
+  if (b.dataset.hshow) { d.sfx.click(); return d.send({ t: 'hide', op: 'show', game: b.dataset.hshow }); }
+  if (b.dataset.hdel) { d.sfx.click(); return d.send({ t: 'hide', op: 'del', game: b.dataset.hgame, pt: b.dataset.hdel }); }
   if (b.dataset.sea) { setPeek(b.dataset.sea); d.onPeek('season'); return paintLooks(panel.el.querySelector('.admbody')); }
   if (b.dataset.sky) { setSkyPeek(b.dataset.sky); d.onPeek('sky'); return paintLooks(panel.el.querySelector('.admbody')); }
   if (b.dataset.wx) { setWxPeek(b.dataset.wx); d.onPeek('weather'); return paintLooks(panel.el.querySelector('.admbody')); }
+}
+
+// ---------- Hidden games: only hosts and the players on a game's list see it (server/hidden.js) ----------
+let hid = null, hidWant = null, hidErr = '';
+function paintHidden(body) {
+  if (!hid) { body.innerHTML = `<p class="rknote">${L('Loading…', 'Wczytywanie…')}</p>`; return; }
+  const on = new Set(hid.map(g => g.id)), rest = d.hideable().filter(id => !on.has(id)).sort((a, b) => d.gameName(a).localeCompare(d.gameName(b), LOCALE));
+  const keep = body.querySelector('.hidadd input:focus')?.closest('form')?.dataset.game; // typing a name stays put while the list repaints
+  const typed = Object.fromEntries([...body.querySelectorAll('.hidadd')].map(f => [f.dataset.game, f.querySelector('input').value]));
+  body.innerHTML = `<p class="rknote">${L('A hidden game is gone for everyone except the hosts and the players you add here: no card, no tables, not on the Game wheel, the rankings or the game pages, and nobody else can join its tables, even with a code. Use it to try a game out before everyone gets it.', 'Ukryta gra znika dla wszystkich poza gospodarzami i graczami, których tu dodasz: nie ma karty ani stołów, nie ma jej na Kole gier, w rankingach ani na stronach gier i nikt inny nie dołączy do jej stołu, nawet z kodem. Przydaje się, żeby wypróbować grę, zanim dostaną ją wszyscy.')}</p>
+    <form class="hidnew row"><select class="field" aria-label="${L('Game to hide', 'Gra do ukrycia')}"><option value="">${L('Pick a game…', 'Wybierz grę…')}</option>${rest.map(id => `<option value="${esc(id)}">${esc(d.gameName(id))}</option>`).join('')}</select><button class="btn sm">🙈 ${L('Hide', 'Ukryj')}</button></form>
+    ${hidErr ? `<p class="autherr" role="alert">${esc(d.srvText(hidErr))}</p>` : ''}
+    <h3>${L('Hidden now', 'Teraz ukryte')}</h3>
+    ${hid.length ? hid.map(g => `<article class="mcase hidgame"><div class="row hidhead"><b>${esc(d.gameName(g.id))}</b><button type="button" class="btn sm w" data-hshow="${esc(g.id)}">👀 ${L('Show to everyone', 'Pokaż wszystkim')}</button></div>
+      <p class="nthint">${g.people.length ? L('Also sees it:', 'Widzą ją też:') : L('Only the hosts see it. Add players who should test it.', 'Widzą ją tylko gospodarze. Dodaj graczy, którzy mają ją testować.')}</p>
+      ${g.people.length ? `<div class="mlist">${g.people.map(x => `<div class="mrow">${whoHead(x)}<button type="button" class="btn sm w" data-hgame="${esc(g.id)}" data-hdel="${esc(x.pt)}" aria-label="${L('Remove', 'Usuń')} ${esc(x.name)}">✕ ${L('Remove', 'Usuń')}</button></div>`).join('')}</div>` : ''}
+      <form class="hidadd row" data-game="${esc(g.id)}"><input class="field" maxlength="24" autocomplete="off" spellcheck="false" placeholder="${L('Username', 'Nazwa użytkownika')}" aria-label="${L('Add a player by username', 'Dodaj gracza po nazwie użytkownika')}" value="${esc(typed[g.id] || '')}"><button class="btn sm">➕ ${L('Add', 'Dodaj')}</button></form>
+    </article>`).join('') : `<p class="nthint">${L('No hidden games. Everyone sees every game.', 'Brak ukrytych gier. Wszyscy widzą wszystkie gry.')}</p>`}
+    <p class="nthint small">${L('Players need an account to be added. Tables already open when you hide a game carry on for the people at them.', 'Dodać można tylko graczy z kontem. Stoły otwarte przed ukryciem gry grają dalej dla osób, które przy nich siedzą.')}</p>`;
+  if (keep) body.querySelector(`.hidadd[data-game="${CSS.escape(keep)}"] input`)?.focus();
+}
+/** A {t:'hidden'} answer: the list of hidden games, or why a change didn't go through. */
+export function onHiddenAdmin(m) {
+  if (m.err) { hidErr = m.err; d.sfx.bad(); }
+  else {
+    hidErr = '';
+    if (m.added && hidWant) { const f = panel?.el.querySelector(`.hidadd[data-game="${CSS.escape(hidWant.game)}"] input`); if (f) f.value = ''; d.sfx.pop(); }
+    hidWant = null;
+    if (m.games) hid = m.games;
+  }
+  if (panel && tab === 'hidden') paintHidden(panel.el.querySelector('.admbody'));
 }
 
 // ---------- the Moderate window: warn, mute or ban one player ----------

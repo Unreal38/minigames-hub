@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readRegistry, CATS, TODAY, setPageUrl } from './gamelist.js';
+import { readRegistry, CATS, TODAY, setPageUrl, isShownGame } from './gamelist.js';
 import { GAMES_PL, SOLO_PL, SEATS_PL } from '../public/lang/hub-pl.js';
 
 export const SITE = 'https://zatokagier.com';
@@ -22,6 +22,9 @@ const SOLO_CAT = ['Every day (on your own)', 'Na co dzień (w pojedynkę)'];
 // Every game with both languages' texts. Read again only when app.js changed (readRegistry caches).
 let built = { reg: null, list: null };
 export function allGames(reg = readRegistry()) {
+  return everyGame(reg).filter(g => isShownGame(g.id)); // hidden games get no page (server/hidden.js)
+}
+function everyGame(reg) {
   if (built.reg === reg) return built.list;
   const list = reg.games.map(g => {
     const x = GAMES_PL[g.id] || {}, [lo, hi = lo] = range(g.seats);
