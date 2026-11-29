@@ -283,7 +283,7 @@ export function mount(app, ctx) {
     // name tags over every hero pet you can see (yours too, so you find yourself)
     const hs = scene.heroes();
     for (const [s, el] of tagEls) el._on = false;
-    for (const h of hs) { const el = tagEls.get(h.seat); if (!el) continue; const p = scene.toScreen(h.x, h.top + .35, h.z); if (!p.on) continue; el._on = true; if (el.hidden) el.hidden = false; placer.add(el, p.x, p.y, .86); }
+    for (const h of hs) { const el = tagEls.get(h.seat); if (!el) continue; const p = scene.toScreen(h.x, h.top + .2, h.z); if (!p.on) continue; el._on = true; if (el.hidden) el.hidden = false; el.style.transform = `translate3d(${p.x.toFixed(1)}px,${(p.y - 4).toFixed(1)}px,0) translate(-50%,-100%) scale(.86)`; } // pinned right above the health bar
     for (const [, el] of tagEls) if (!el._on && !el.hidden) el.hidden = true;
     // floating numbers
     for (let i = pops.length - 1; i >= 0; i--) { const p = pops[i], u = (performance.now() - p.t0) / p.life; if (u >= 1) { p.el.remove(); pops.splice(i, 1); continue; }
@@ -464,11 +464,11 @@ export function mount(app, ctx) {
     for (const k of b) { if (my.items.includes(k)) continue; if (ITEMS[k].from && big === k) { const need = ITEMS[k].from.filter(f => !my.items.includes(f)); if (need.length && b.some(x => need.includes(x))) continue; } if (big && ITEMS[big].from?.includes(k) && my.items.includes(big)) continue; return k; }
     return null;
   }
-  function openShop(on = $('bc-shop').hidden) { const el = $('bc-shop'); el.hidden = !on; if (on) { renderShop(); guideMark('shop'); sfx.click(); } }
+  function openShop(on = $('bc-shop').hidden) { const el = $('bc-shop'); el.hidden = !on; if (!on) pickElOpen = false; if (on) { renderShop(); guideMark('shop'); sfx.click(); } }
   // The shop: tabs on top (For you, Basics, Big items by role, Woods), a grid of icon tiles with prices, and a card
   // on the right for the tile you picked: what it gives, its trick, what it is built from (owned parts are cheaper)
   // and what it builds into. One click picks, the Buy button (or a second click) buys.
-  let shopTab = 'you', shopSel = '';
+  let shopTab = 'you', shopSel = '', pickElOpen = false;
   const intoOf = k => ITEM_KEYS.filter(x => ITEMS[x].from?.includes(k));
   function shopList(tab, role) {
     const by = t => ITEM_KEYS.filter(k => ITEMS[k].t === t);
@@ -504,14 +504,14 @@ export function mount(app, ctx) {
       <div class="bc-slay"><div class="bc-sbody">${groups}
         <p class="bc-glos">${L('<b>Bite</b> basic hits · <b>Glow</b> powers · <b>Shell</b> less damage taken · <b>Zip</b> walking · <b>Pep</b> attack speed · <b>Haste</b> shorter cooldowns · <b>Sap</b> heal from your hits. Bag: 5 items. Each big item has one trick; the same trick never stacks. Sell from your bag for 70%.',
         '<b>Gryz</b> zwykłe ciosy · <b>Blask</b> moce · <b>Pancerz</b> mniej obrażeń · <b>Zwinność</b> chodzenie · <b>Werwa</b> szybkość ataku · <b>Pośpiech</b> krótsze odnowienie · <b>Sok</b> leczenie z ciosów. Torba: 5 przedmiotów. Każdy duży przedmiot ma jedną sztuczkę; ta sama się nie sumuje. Z torby sprzedasz za 70%.')}</p></div>${det}</div>
-      <div class="bc-pickel" id="bc-pickel" hidden><b>${L('Pick the element to resist', 'Wybierz żywioł, na który chcesz odporność')}</b>${ELS.map(e => `<button type="button" class="btn small" data-a="charm" data-el="${e}" style="--el:${EL_COL[e]}">${esc(ln(ELN[e]))}</button>`).join('')}</div>`);
+      <div class="bc-pickel" id="bc-pickel"${pickElOpen ? '' : ' hidden'}><b>${L('Pick the element to resist', 'Wybierz żywioł, na który chcesz odporność')}</b>${ELS.map(e => `<button type="button" class="btn small" data-a="charm" data-el="${e}" style="--el:${EL_COL[e]}">${esc(ln(ELN[e]))}</button>`).join('')}</div>`);
   }
   function buy(k) {
     if (!my) return; const I2 = ITEMS[k], home = my.home || my.down > 0, c = costFor(my.items, k);
     if (!home) { ctx.toast(L('Walk home to shop', 'Wróć do domu, żeby kupić')); sfx.bad(); return; }
     if (my.ac < c) { ctx.toast(L(`Not enough acorns (${c} needed)`, `Za mało żołędzi (potrzeba ${c})`)); sfx.bad(); return; }
     if (I2.t !== 'seed' && !bagAfter(my.items, k)) { ctx.toast(L('Bag full (5 items). Sell something first.', 'Pełna torba (5 przedmiotów). Najpierw coś sprzedaj.')); sfx.bad(); return; }
-    if (I2.pick) { $('bc-pickel').hidden = false; return; }
+    if (I2.pick) { pickElOpen = true; renderShop(); return; } // stays open through redraws until an element is picked or the shop closes
     ctx.act({ t: 'buy', k }); snd.acorn(); sfx.set(); if (k === 'basket') guideMark('basket');
   }
 
@@ -797,9 +797,9 @@ export function mount(app, ctx) {
     else if (a === 'lobby') { sfx.click(); ctx.toLobby(); }
     else if (a === 'shop') openShop();
     else if (a === 'buy') buy(b.dataset.k);
-    else if (a === 'ssel') { const k = b.dataset.k; if (k === shopSel && b.classList.contains('bc-tile') && !b.classList.contains('mini')) buy(k); else { shopSel = k; sfx.click(); renderShop(); if (touch) root.querySelector('.bc-sdet')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } }
+    else if (a === 'ssel') { const k = b.dataset.k; pickElOpen = false; if (k === shopSel && b.classList.contains('bc-tile') && !b.classList.contains('mini')) buy(k); else { shopSel = k; sfx.click(); renderShop(); if (touch) root.querySelector('.bc-sdet')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } }
     else if (a === 'stab') { shopTab = b.dataset.k; sfx.click(); renderShop(); }
-    else if (a === 'charm') { ctx.act({ t: 'buy', k: 'charm', el: b.dataset.el }); $('bc-pickel').hidden = true; snd.acorn(); sfx.set(); }
+    else if (a === 'charm') { ctx.act({ t: 'buy', k: 'charm', el: b.dataset.el }); pickElOpen = false; renderShop(); snd.acorn(); sfx.set(); }
     else if (a === 'item') { if (!(my?.home || my?.down > 0)) { ctx.toast(L('Walk home to sell', 'Wróć do domu, żeby sprzedać')); return; } const i = +b.dataset.i, k = my.items[i]; if (!k) return; if (b.classList.contains('sure')) { ctx.act({ t: 'sell', i }); sfx.pop(); } else { root.querySelectorAll('.bc-it.sure').forEach(x => x.classList.remove('sure')); b.classList.add('sure'); ctx.toast(L(`Click again to sell ${ln(ITEMS[k].n)} for ${Math.round(ITEMS[k].cost * .7)}`, `Kliknij jeszcze raz, by sprzedać: ${ln(ITEMS[k].n)} za ${Math.round(ITEMS[k].cost * .7)}`)); } }
     else if (a === 'guide') { guideOn = false; LS.set('bc_guide', 'off'); drawCoach(); }
     else if (a === 'team') { sfx.click(); ctx.act({ t: 'team', v: b.dataset.v }); }
