@@ -10,6 +10,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 // label: the game's wording for another round, e.g. "Play again" or "Race again".
 export function againHtml(ctx, room, label = L('Play again', 'Zagraj jeszcze raz')) {
   if (room?.tour) return tourAgainHtml(room); // a tournament match: the site decides what comes next
+  if (room?.ranked) return `<div class="again"><div class="row"><button type="button" class="btn big" data-a="requeue">${L('Find the next match', 'Szukaj następnego meczu')}</button><button type="button" class="btn big ghost" data-a="leave">${L('Leave', 'Wyjdź')}</button></div></div>`; // a ranked match came from the queue and goes back to it
   const players = room?.players || [], hostId = room?.host, votes = new Set(room?.again || []);
   const others = players.filter(p => p.id !== hostId && !p.watch), yes = others.filter(p => votes.has(p.id)), n = others.length;
   const hostName = esc(players.find(p => p.id === hostId)?.name || L('the host', 'gospodarz'));

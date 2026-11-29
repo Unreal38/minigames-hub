@@ -72,6 +72,7 @@ const TEXT = {
   'That pet is not on your farm.': 'Tego zwierzaka nie ma na twojej farmie.',
   'Slow down a little: too many new tables.': 'Zwolnij trochę: za dużo nowych stołów.',
   'Ranked matches need an account.': 'Mecze rankingowe wymagają konta.',
+  'Finish your match first.': 'Najpierw dokończ swój mecz.',
   'A ranked match needs 6 signed-in players in the seats. No bots, no guests.': 'Mecz rankingowy wymaga 6 zalogowanych graczy na miejscach. Bez botów i bez gości.',
   'Too many wrong codes. Wait a few minutes and try again.': 'Za dużo błędnych kodów. Odczekaj kilka minut i spróbuj ponownie.',
   'No table with that code. Check the letters?': 'Nie ma stołu z takim kodem. Sprawdź litery.',

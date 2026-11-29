@@ -154,7 +154,7 @@ function learn(pet, xp, cap = MAX_LV, plain = false) { // plain: a treat, which 
 
 // Which pets an action puts to use, so pets stored in the Pet Lodge can be turned away (see settle).
 const PET_PICKS = { train: a => a.pets, send: a => a.pets, pair: a => [a.a, ...(a.friend ? [] : [a.b])], petopen: a => [a.id], defend: a => a.pets,
-  fight: a => a.mode === 'wild' ? [] : a.pets, duel: a => a.pets, queue: a => a.pets, duelyes: a => a.pets, work: a => a.id ? [a.id] : [] };
+  fight: a => a.mode === 'wild' ? [] : a.pets, duel: a => a.pets, queue: a => a.pets, rpick: a => a.pets, duelyes: a => a.pets, work: a => a.id ? [a.id] : [] };
 
 // ---------- battles ----------
 // A battle lives in memory only. If the server restarts mid-fight it is simply gone, and nothing was at stake yet.
@@ -266,12 +266,43 @@ function queueMatch(pid, lv, ranked = false) {
   for (const [qpid, q] of queue) {
     const other = farms.get(qpid), d = Math.abs(q.lv - lv);
     if (qpid === pid || !other || !!q.ranked !== ranked || battles.has(qpid) || lives.has(qpid) || d > MATCH_GAP + (ranked ? 0 : Math.floor((Date.now() - q.at) / 10_000))) continue;
-    if (q.ids.some(id => !other.pets.some(x => x.id === id) || away(other, id) || cuddling(other, id))) { unqueue(qpid); continue; }
+    if (q.ids ? q.ids.some(id => !other.pets.some(x => x.id === id) || away(other, id) || cuddling(other, id)) : !freePets(other).length) { unqueue(qpid); continue; }
     if (!push(qpid, null)) { unqueue(qpid); continue; } // gone offline
     const rd = ranked ? Math.abs(arena.ratingOf(profiles.get(qpid), 'p') - myR) : d;
     if (!best || rd < best.d) best = { d: rd, hit: [qpid, q] };
   }
   return best?.hit || null;
+}
+// Ranked from the hub (Kuba, 2026-11-29): the search comes first and the team after it. Someone who searches without a
+// team ('rqueue') is matched on the level of their three strongest free pets; once two have met, both get PICK_MS to
+// choose a team (nobody sees the other's choice), and the battle starts when both are ready or the time is up.
+// Whoever chose nothing fights with the saved battle team.
+const rkPicks = new Map(), PICK_MS = 30_000; // profile id -> { pids, ids: [ids | null, ids | null], deadline, timer }
+const freePets = f => f.pets.filter(x => !x.lodge && !away(f, x.id) && !cuddling(f, x.id));
+const bestTeam = f => freePets(f).sort((a, b) => b.lv - a.lv).slice(0, PARTY);
+const teamOf = (f, pid, way) => ({ way: String(way || '').slice(0, 12), pets: f.pets.filter(x => !x.lodge).sort((x, y) => y.lv - x.lv).map(x => ({ ...tiny(x), el: elOf(x), busy: away(f, x.id) ? 'away' : cuddling(f, x.id) ? 'nest' : '' })),
+  def: defenders(f).map(x => x.id), live: lives.has(pid), paid: Math.max(0, LIVE_DAILY - used(f, 'live')) });
+function startPick(aPid, aIds, bPid, bIds) {
+  const P = { pids: [aPid, bPid], ids: [aIds || null, bIds || null], deadline: Date.now() + PICK_MS };
+  rkPicks.set(aPid, P); rkPicks.set(bPid, P);
+  if (aIds && bIds) return pickDone(P);
+  P.timer = setTimeout(() => pickDone(P), PICK_MS + 400);
+  P.pids.forEach((pid, i) => { const f = farms.get(pid), o = P.pids[1 - i];
+    if (!P.ids[i]) push(pid, { t: 'farm', rpick: { foe: nameOf(o, farms.get(o)), left: PICK_MS, team: teamOf(f, pid, 'ranked') } }); });
+}
+function pickDone(P) {
+  clearTimeout(P.timer); for (const pid of P.pids) if (rkPicks.get(pid) === P) rkPicks.delete(pid);
+  const fs = P.pids.map(pid => farms.get(pid));
+  const teams = fs.map((f, i) => { if (!f) return [];
+    const free = new Set(freePets(f)), t = (P.ids[i] || []).map(id => f.pets.find(x => x.id === id)).filter(x => free.has(x));
+    if (t.length) return t;
+    const d = defenders(f).filter(x => free.has(x)); return d.length ? d : bestTeam(f); });
+  if (teams.some(t => !t.length) || P.pids.some(pid => battles.has(pid) || lives.has(pid))) {
+    for (const pid of P.pids) push(pid, { t: 'farm', did: 'unqueue', note: 'That ranked battle could not start. Search again in a moment.' });
+    return;
+  }
+  const [a, b] = P.pids, L = startLive(a, fs[0], teams[0], b, fs[1], teams[1], nameOf(b, fs[1]), true);
+  push(b, { t: 'farm', battle: liveView(L, 1), ev: [], did: 'fight' });
 }
 function queueGiveUp(pid) {
   const q = queue.get(pid); unqueue(pid);
@@ -911,11 +942,11 @@ export function handle(p, a, reply) {
   }
   if (a.t === 'team') { // the Arena's team window on the hub: who can fight, the saved team, and a battle still running
     if (!arenaGate(p)) return;
-    return reply({ t: 'farm', team: { way: String(a.way || '').slice(0, 12), pets: f.pets.filter(x => !x.lodge).sort((x, y) => y.lv - x.lv).map(x => ({ ...tiny(x), el: elOf(x), busy: away(f, x.id) ? 'away' : cuddling(f, x.id) ? 'nest' : '' })),
-      def: defenders(f).map(x => x.id), live: lives.has(p.pid), paid: Math.max(0, LIVE_DAILY - used(f, 'live')) } });
+    return reply({ t: 'farm', team: teamOf(f, p.pid, a.way) });
   }
   // Started from the hub's Arena: a battle against the game left half way (a closed tab) is dropped, it never blocks a new one.
-  if (a.fresh && arenaGate(p) && (a.t === 'fight' || a.t === 'queue' || a.t === 'duel' || a.t === 'duelyes')) battles.delete(p.pid);
+  if (a.fresh && arenaGate(p) && (a.t === 'fight' || a.t === 'queue' || a.t === 'rqueue' || a.t === 'duel' || a.t === 'duelyes')) battles.delete(p.pid);
+  if (rkPicks.has(p.pid) && (a.t === 'fight' || a.t === 'queue' || a.t === 'rqueue' || a.t === 'duel' || a.t === 'duelyes')) return no('Your ranked battle is about to start.');
   if (a.t === 'pals') { // the Arena's "Friends" way: friends with a farm, the ones online first, to challenge to a live battle
     if (!arenaGate(p)) return;
     const list = friendPids(p.pid).map(pid => [pid, farms.get(pid)]).filter(([, x]) => x?.pets.length).map(([pid, x]) => { const pr = profiles.get(pid);
@@ -1063,12 +1094,34 @@ export function handle(p, a, reply) {
     const lv = teamLv(mine), hit = queueMatch(p.pid, lv, ranked);
     if (hit) {
       const [qpid, q] = hit, other = farms.get(qpid); unqueue(qpid);
+      if (!q.ids) { startPick(qpid, null, p.pid, ids); return rkPicks.has(p.pid) ? ok({ did: 'queue', wait: PICK_MS, ranked }) : undefined; }
       const L = startLive(qpid, other, q.ids.map(id => other.pets.find(x => x.id === id)), p.pid, f, mine, p.name, ranked);
       return reply({ t: 'farm', battle: liveView(L, 1), ev: [], did: 'fight' });
     }
     const wait = ranked ? RANKED_WAIT_MS : QUEUE_MS;
     queue.set(p.pid, { ids, lv, ranked, at: Date.now(), timer: setTimeout(() => queueGiveUp(p.pid), wait) });
     return ok({ did: 'queue', wait, ranked });
+  }
+  if (a.t === 'rqueue') { // the hub's ranked search: no team yet, it is chosen once an opponent is found (startPick)
+    if (!arenaGate(p)) return;
+    if (!freePets(f).length) return no('All your pets are away right now.');
+    if (battles.has(p.pid) || lives.has(p.pid)) return no('Finish your battle first.');
+    unqueue(p.pid);
+    const hit = queueMatch(p.pid, teamLv(bestTeam(f)), true);
+    if (hit) { const [qpid, q] = hit; unqueue(qpid); startPick(qpid, q.ids, p.pid, null); return; }
+    queue.set(p.pid, { ids: null, lv: teamLv(bestTeam(f)), ranked: true, at: Date.now(), timer: setTimeout(() => queueGiveUp(p.pid), RANKED_WAIT_MS) });
+    return ok({ did: 'queue', wait: RANKED_WAIT_MS, ranked: true });
+  }
+  if (a.t === 'rpick') { // the team for a ranked battle that has just been found
+    const P = rkPicks.get(p.pid); if (!P) return no('That battle has already started.');
+    const ids = cleanIds(a.pets), mine = ids.map(id => f.pets.find(x => x.id === id));
+    if (!ids.length || ids.length > PARTY || mine.some(x => !x || x.lodge)) return no('Pick one to three of your pets.');
+    if (ids.some(id => away(f, id))) return no('One of them is away exploring.');
+    if (ids.some(id => cuddling(f, id))) return no('One of them is cuddling in the Nest.');
+    P.ids[P.pids.indexOf(p.pid)] = ids;
+    reply({ t: 'farm', did: 'rpick' });
+    if (P.ids[0] && P.ids[1]) pickDone(P);
+    return;
   }
   if (a.t === 'unqueue') { unqueue(p.pid); return ok({ did: 'unqueue' }); }
   if ((a.t === 'bact' || a.t === 'bquit') && lives.has(p.pid)) {
