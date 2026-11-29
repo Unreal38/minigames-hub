@@ -16,7 +16,7 @@ import { icon, rIcon } from './icons.js';
 import {
   Q, MATCH, HEROES, HERO_KEYS, ROLES, RN, powerName, STARTER, AB, CDS, MOVES, abOf, ITEMS, ITEM_KEYS, BAG, SEEDS_MAX, BELL, ELS, BEATS, EL_COL, TEAM_COL, HOME_R,
   stat, costFor, bagAfter, mapOf, findPath, stepTo, blocked, los, moveEnd, DASH_SPD, inIsle,
-  MAX_LV, XP_NEED, LIGHT_ROLE, AB_LV, RECALL, BUILDS, buildOn,
+  MAX_LV, XP_NEED, LIGHT_ROLE, AB_LV, RECALL, BUILDS, buildOn, PICK_TURN,
 } from './rules.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -361,7 +361,7 @@ export function mount(app, ctx) {
     if (inPlay()) { const t = S.t + sinceRecv(), storm = t >= MATCH.storm * 1000; setHtml(el, `${storm ? `<i>${L('Storm tide', 'Sztorm')} </i>` : ''}<b>${clock(t)}</b>`); el.classList.toggle('hurry', storm); }
     else if (S.stage === 'teams' || S.stage === 'pick') setHtml(el, `<i>${S.stage === 'teams' ? L('Teams', 'Drużyny') : L('Pick a pet', 'Wybierz zwierzaka')} </i><b>${Math.ceil(Math.max(0, S.left - sinceRecv()) / 1000)}</b>`);
     else setHtml(el, '');
-    if (S.stage === 'pick') { const t = $('bc-pickt'); if (t) { const s = Math.ceil(Math.max(0, S.left - sinceRecv()) / 1000); t.textContent = `0:${String(s).padStart(2, '0')}`; t.classList.toggle('low', s <= 10); } }
+    if (S.stage === 'pick') { const t = $('bc-pickt'); if (t) { const ms = Math.max(0, S.left - sinceRecv()), s = Math.ceil(ms / 1000); if (t.firstChild.textContent !== String(s)) t.firstChild.textContent = s; t.style.setProperty('--f', Math.min(1, ms / PICK_TURN).toFixed(3)); t.classList.toggle('low', s <= 5); } }
     if (S.stage === 'teams') { const t = $('bc-teamt'); if (t) t.textContent = clock(Math.max(0, S.left - sinceRecv())); }
   }
   function renderMates() {
@@ -688,8 +688,8 @@ export function mount(app, ctx) {
     const turn = S.turn ?? -1, myTurn = turn === S.me && S.me >= 0, ordN = i => (S.order || []).indexOf(i) + 1;
     const theirTeam = myTeam === 'b' ? 'r' : 'b', foes = info.map((p, i) => i).filter(i => S.tm[i] === theirTeam);
     const seatLi = i => { const [k, lk] = S.pk?.[i] || ['', 0]; const p = info[i], now = i === turn;
-      return `<li class="${pbRowCls(p.fl)}${i === S.me ? ' bc-meh' : ''}${lk ? ' lk' : ''}${now ? ' now' : ''}">${k ? petImg({ sp: k, lv: 20 }, 40, 'bc-spi') : `<span class="bc-q">${ordN(i) || '?'}</span>`}${avatarHtml(p.color, p.av, 22, frameCls(p.fl))}<b>${nameHtml(p.name, p.fl)}</b><small>${k ? `${esc(petN(k))} · ${esc(ln(ROLE_N[HEROES[k].role]))}` : now ? L('picking now…', 'wybiera teraz…') : L(`picks ${ordN(i)}${['st', 'nd', 'rd'][ordN(i) - 1] || 'th'}`, `wybiera jako ${ordN(i)}.`)}</small>${lk ? `<em class="bc-badge ok">✓</em>` : ''}${rowBg(p.fl)}</li>`; };
-    const strip = mates.map(seatLi).join(''), foeStrip = foes.map(seatLi).join('');
+      return `<li class="${pbRowCls(p.fl)} bc-t${S.tm[i]}${i === S.me ? ' bc-meh' : ''}${lk ? ' lk' : ''}${now ? ' now' : ''}"><i class="bc-on">${ordN(i) || '?'}</i>${k ? petImg({ sp: k, lv: 20 }, 40, 'bc-spi') : `<span class="bc-q">${avatarHtml(p.color, p.av, 30, frameCls(p.fl))}</span>`}<b>${nameHtml(p.name, p.fl)}</b><small>${lk ? esc(petN(k)) : now ? (i === S.me ? L('you pick now', 'wybierasz teraz') : L('picking now…', 'wybiera teraz…')) : i === S.me ? L('you', 'ty') : k ? esc(petN(k)) + '?' : ''}</small>${lk ? `<em class="bc-badge ok">✓</em>` : ''}${rowBg(p.fl)}</li>`; };
+    const orderStrip = (S.order?.length ? S.order : [...mates, ...foes]).map(seatLi).join('');
     // counter picks: pets whose element beats a pet the other team locked
     const foeEls = foes.filter(i => S.pk?.[i]?.[1]).map(i => HEROES[S.pk[i][0]]?.el).filter(Boolean);
     const counters = k => foeEls.includes(BEATS[HEROES[k].el]);
@@ -710,13 +710,20 @@ export function mount(app, ctx) {
         <p class="bc-stat bc-lite">🏮 ${esc(ln(LIGHT_ROLE[H2.role].t))}</p>
         <p class="bc-build">${L('Good first buys', 'Dobre pierwsze zakupy')}: ${(STARTER[H2.role] || []).map(k => `<span>${icon(k, 'bc-svg bc-in')} ${esc(ln(ITEMS[k].n))}</span>`).join(' ')}</p></div>`; })() : `<div class="bc-pcard empty"><p>${L('Pick a pet to see what it does.', 'Wybierz zwierzaka, żeby zobaczyć, co potrafi.')}</p></div>`;
     const who = turn >= 0 && info[turn] ? info[turn] : null, wt = S.tm[turn];
-    const head = locked && !myTurn ? L('Locked in!', 'Wybrane!') : myTurn ? L('Your turn: pick your pet!', 'Twoja kolej: wybierz zwierzaka!') : who ? `<span style="color:${TEAM_COL[wt]}">${nameHtml(who.name, who.fl)}</span> ${L('is picking', 'wybiera')}` : L('Pick your pet', 'Wybierz zwierzaka');
-    return `<div class="bc-pin bc-pick${myTurn ? ' myturn' : ''}"><div class="bc-phead"><h2>${head}</h2><span class="bc-pt" id="bc-pickt"></span></div>
-      <div class="bc-sides"><div><h4 style="--tc:${TEAM_COL[myTeam]}">${L('Your team', 'Twoja drużyna')}</h4><ol class="bc-strip">${strip}</ol></div><div><h4 style="--tc:${TEAM_COL[theirTeam]}">${L('Their team', 'Ich drużyna')}</h4><ol class="bc-strip bc-foes">${foeStrip}</ol></div></div><p class="bc-hint">${esc(hint)}</p>
+    // the turn banner: a big clock, whose turn it is, the one thing to do now, and the Lock in button right beside it
+    const whoHtml = who ? `<span style="color:${TEAM_COL[wt]}">${nameHtml(who.name, who.fl)}</span> ${L('is picking', 'wybiera')}` : L('Pick your pet', 'Wybierz zwierzaka');
+    const away = S.me >= 0 && !locked && !myTurn ? ordN(S.me) - 1 - (S.order || []).indexOf(turn) : 0, ready = cur && canUse(cur) && takenBy(cur) == null;
+    const head = locked ? L('Locked in!', 'Wybrane!') : myTurn ? L('Your turn!', 'Twoja kolej!') : whoHtml;
+    const sub = locked ? (who && !myTurn ? `${whoHtml}. ` : '') + L(`You play ${petN(myPick[0])}.`, `Grasz: ${petN(myPick[0])}.`)
+      : myTurn ? (ready ? L(`Press Lock in to play ${petN(cur)}.`, `Naciśnij „Wybieram”, żeby grać: ${petN(cur)}.`) : L('Tap a pet below, then press Lock in.', 'Kliknij zwierzaka poniżej, potem „Wybieram”.')) + ` <small>${L('If the clock runs out, a pet is picked for you.', 'Gdy czas minie, zwierzak zostanie wybrany za ciebie.')}</small>`
+      : S.me < 0 ? L('You are watching the pick.', 'Oglądasz wybór.')
+      : away <= 1 ? L('You are next! Choose your pet now.', 'Jesteś następny! Wybierz już zwierzaka.') : L(`Your turn comes in ${away} picks. Look around and choose ahead.`, `Twoja kolej za ${away} ${away < 5 ? 'wybory' : 'wyborów'}. Rozejrzyj się i wybierz zawczasu.`);
+    const ms = Math.max(0, S.left - sinceRecv()), sec = Math.ceil(ms / 1000);
+    const lockBtn = S.me >= 0 && !locked ? `<button type="button" class="btn big bc-go" data-a="lock"${!ready || !myTurn ? ' disabled' : ''}>${myTurn ? L('Lock in', 'Wybieram') : L('Wait for your turn', 'Poczekaj na swoją kolej')}</button>` : '';
+    return `<div class="bc-pin bc-pick${myTurn ? ' myturn' : ''}"><div class="bc-turn ${locked ? 'done' : myTurn ? 'me' : 'wait'}" style="--tc:${who ? TEAM_COL[wt] : 'var(--ink)'}"><span class="bc-pt${sec <= 5 ? ' low' : ''}" id="bc-pickt" style="--f:${Math.min(1, ms / PICK_TURN).toFixed(3)}" aria-label="${L('Seconds left for this pick', 'Sekundy na ten wybór')}"><b>${sec}</b></span><div class="bc-tmsg"><h2>${head}</h2><p>${sub}</p></div>${lockBtn}</div>
+      <ol class="bc-strip bc-order" aria-label="${L('Pick order', 'Kolejność wyboru')}">${orderStrip}</ol><p class="bc-hint">${esc(hint)} <span>${L('⚔️ beats a pet they locked.', '⚔️ bije zwierzaka, którego wybrali.')}</span></p>
       <div class="bc-pbody"><div class="bc-pleft"><div class="pills bc-roles">${['', ...ROLES].map(r => `<button type="button" class="pill${roleFilter === r ? ' on' : ''}" data-a="role" data-v="${r}">${r ? esc(ln(ROLE_N[r])) : L('All', 'Wszystkie')}</button>`).join('')}</div>
-        <div class="bc-pgrid">${grid}</div></div>${card}</div>
-      ${S.me >= 0 ? `<button type="button" class="btn big bc-go${locked ? ' on' : ''}" data-a="lock"${!cur || locked || !canUse(cur) || !myTurn ? ' disabled' : ''}>${locked ? L('Locked in! Waiting for the others…', 'Wybrane! Czekamy na resztę…') : myTurn ? L('Lock in', 'Wybieram') : L(`Look around: you pick ${ordN(S.me)}${['st', 'nd', 'rd'][ordN(S.me) - 1] || 'th'}`, `Rozejrzyj się: wybierasz jako ${ordN(S.me)}.`)}</button>` : ''}
-      <p class="bc-fine">${L('Teams take turns: Blue, Red, Red, Blue, Blue, Red… Locked pets show to everyone, so you can pick a counter (⚔️ beats one of theirs).', 'Drużyny wybierają na zmianę: niebiescy, czerwoni, czerwoni, niebiescy… Wybrane zwierzaki widzą wszyscy, więc możesz wybrać kontrę (⚔️ bije jednego z ich zwierzaków).')}</p></div>`;
+        <div class="bc-pgrid">${grid}</div></div>${card}</div></div>`;
   }
   function loadHtml() {
     const u = Math.min(1, (performance.now() - loadT0) / 2000);

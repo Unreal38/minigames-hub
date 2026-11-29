@@ -718,6 +718,7 @@ export function createScene(canvas, opts = {}) {
       if (u >= 1) { scene.remove(o.mesh); o.mesh.traverse(m => { if (m.isMesh || m.isSprite) { if (m.material && !m.material.userData?.shared) m.material.dispose(); } }); quick.splice(i, 1); } }
   }
   function swipe(x, z, ry, col = '#ffffff', size = 1) {
+    ry -= Math.PI / 2; // the arc is modelled opening toward +x, headings count from +z
     const m = new THREE.Mesh(swipeGeo, colMat(col, .95)); m.position.set(x, .7, z); m.rotation.y = ry; m.renderOrder = 6;
     q(m, .26, (u, mm) => { mm.scale.setScalar(size * (.6 + ease(u) * .7)); mm.rotation.y = ry + (u - .5) * 1.1; mm.material.opacity = .95 * (1 - u); });
   }
