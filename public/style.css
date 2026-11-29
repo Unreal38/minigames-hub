@@ -2453,11 +2453,10 @@ body.night .arenaban { background: linear-gradient(135deg, #2a2156, #1b1a44 55%,
 .ab-badge { color: var(--on-paper); font: inherit; text-align: left; cursor: pointer; } .ab-badge:focus-visible { outline: 3px solid var(--mint); outline-offset: 2px; }
 .ab-bt { min-width: 0; } .ab-badge b { font-family: var(--fd); font-size: 15px; display: block; } .ab-bt span { font-size: 12.5px; color: var(--soft-tx); display: block; line-height: 1.25; }
 .ab-more { font-style: normal; font-family: var(--fd); font-size: 22px; margin-left: auto; padding-left: 4px; opacity: .7; }
-.tgem { display: inline-block; width: 16px; height: 16px; flex: none; border-radius: 4px; border: 2.5px solid var(--ink); background: var(--c); transform: rotate(45deg); margin: 0 5px; vertical-align: -2px; box-sizing: border-box; }
-.tgem.off { background: none; border-style: dashed; border-color: currentColor; opacity: .6; }
+.tgem { display: inline-block; width: 24px; height: 24px; flex: none; vertical-align: -6px; margin: 0 3px 0 0; } .tgem svg { width: 100%; height: 100%; display: block; overflow: visible; }
 body.night .ab-tabs button:not([aria-selected="true"]) { background: #00000047; color: #b5afe0; }
 body.night .ab-tabs button[aria-selected="true"] { box-shadow: inset 0 3px 0 #ffe27a; }
-.ab-badge .tgem { width: 22px; height: 22px; border-radius: 6px; }
+.ab-badge .tgem { width: 42px; height: 42px; margin: -4px 0; }
 .ab-open { min-width: 0; }
 .ab-team { display: flex; flex-direction: column; gap: 2px; align-items: center; justify-content: center; border: 2.5px solid var(--ink); border-radius: 14px; background: var(--card); color: var(--on-paper); padding: 4px 10px; cursor: pointer; font: inherit; }
 .ab-team small { font-family: var(--fd); font-weight: 700; font-size: 12px; }
@@ -2478,10 +2477,10 @@ body.night .ab-tabs button[aria-selected="true"] { box-shadow: inset 0 3px 0 #ff
 }
 /* ranked bits elsewhere: the waiting room's note, the rankings' tier gem, the profile's Arena row */
 .rkchip { display: block; background: #ffe27a; color: #3b2219; border-radius: 12px; margin: 0 0 4px; white-space: normal; }
-.rk .main .tgem { width: 13px; height: 13px; border-width: 2px; margin: 0 3px 0 0; }
+.rk .main .tgem { width: 24px; height: 24px; }
 .arshelf { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
 .arb { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 8px; border: 2.5px solid var(--ink); border-radius: 12px; padding: 4px 10px 4px 6px; background: var(--card); color: var(--on-paper); }
-.arb .tgem { grid-row: 1 / 3; width: 18px; height: 18px; } .arb b { font-family: var(--fd); font-size: 14px; } .arb small { font-size: 12px; color: var(--soft-tx); }
+.arb .tgem { grid-row: 1 / 3; width: 34px; height: 34px; margin: 0; } .arb b { font-family: var(--fd); font-size: 14px; } .arb small { font-size: 12px; color: var(--soft-tx); }
 .arb.old { opacity: .9; border-style: dashed; }
 
 
@@ -2852,6 +2851,6 @@ body.night .atwait i { background: #fff; }
 /* the Arena's ranks list */
 .arlist { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .arlist li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; border: 2.5px solid var(--ink); border-radius: 12px; padding: 7px 12px 7px 8px; background: var(--card); color: var(--on-paper); }
-.arlist li .tgem { width: 20px; height: 20px; border-radius: 5px; } .arlist b { font-family: var(--fd); font-size: 17px; } .arlist span { color: var(--soft-tx); font-variant-numeric: tabular-nums; }
+.arlist li .tgem { width: 54px; height: 54px; margin: -4px 0; } .arlist b { font-family: var(--fd); font-size: 17px; } .arlist span { color: var(--soft-tx); font-variant-numeric: tabular-nums; }
 .arlist li.you { background: var(--hi-tint, var(--card)); box-shadow: 0 0 0 3px var(--lantern); }
 .arlist em { grid-column: 2; font-style: normal; font-family: var(--fd); font-size: 14px; } .arlist .arbar { grid-column: 2 / 4; height: 8px; border-radius: 999px; border: 2px solid var(--ink); background: var(--paper); overflow: hidden; display: block; } .arbar > i { display: block; height: 100%; background: var(--lantern); }
