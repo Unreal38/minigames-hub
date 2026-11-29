@@ -39,13 +39,15 @@ function player(name) {
       if (m.t === 'me') { p.me = m.me; if (m.arena) p.moved = m.arena; res(p); }
       if (m.t === 'auth') p.auth = m;
       if (m.t === 'room') p.room = m.room;
+      if (m.t === 'aq') p.aq = m;
+      if (m.t === 'state') p.state = m.s;
       if (m.t === 'rooms') p.rooms = m.rooms;
       if (m.t === 'hide') p.hide = m;
       if (m.t === 'hidden') p.hidden = m;
       if (m.t === 'rankings') p.rk = m;
       if (m.t === 'player') p.card = m.p;
       if (m.t === 'err') p.errs.push(m.msg);
-      if (m.t === 'farm') { p.last = m; if (m.farm) p.farm = m.farm; if (m.battle) p.battle = m.battle; if (m.did === 'fought') p.fought = m; }
+      if (m.t === 'farm') { p.last = m; if (m.farm) p.farm = m.farm; if (m.battle) p.battle = m.battle; if (m.rpick) p.rpick = m.rpick; if (m.did === 'fought') p.fought = m; }
     };
   });
   p.reg = async user => { p.auth = null; p.send({ t: 'register', user, pass: 'hunter22' }); await until(() => p.auth, 'register ' + user); if (p.auth.err) fail('register ' + user + ' ' + p.auth.err); };
@@ -72,18 +74,25 @@ for (const u of ['ana', 'bea']) { r = await boss.change({ op: 'add', game: 'aren
 await until(() => ana.me.ar && ana.me.test?.includes('arena') && bea.me.ar, 'testers get the season');
 if (ana.me.ar.b || ana.me.ar.p || ana.me.ar.end !== seasonOf(ana.me.today).end) fail('a fresh season record ' + JSON.stringify(ana.me.ar));
 
-// a ranked Beacon table: accounts only, never private, listed for Arena people only, six players or no start
-ana.send({ t: 'create', game: 'beacon', ranked: true, priv: true, opts: { seats: 10 } }); await until(() => ana.room, 'ranked table');
-if (!ana.room.ranked || ana.room.opts.seats !== 6) fail('a ranked table is 3v3 ' + JSON.stringify(ana.room.opts));
-gus.send({ t: 'rooms' }); bea.rooms = null; bea.send({ t: 'rooms' }); await until(() => bea.rooms && gus.rooms, 'table lists');
-if (!bea.rooms.some(x => x.code === ana.room.code && x.ranked) || gus.rooms.some(x => x.code === ana.room.code)) fail('ranked tables are listed for Arena people only');
-gus.send({ t: 'join', code: ana.room.code }); await wait(300);
-if (gus.room) fail('a guest sat at a ranked table');
-ana.send({ t: 'opts', opts: { seats: 10 }, priv: true }); bea.send({ t: 'join', code: ana.room.code }); await until(() => bea.room, 'bea joins');
-if (bea.room.opts.seats !== 6 || bea.room.priv) fail('ranked settings are fixed');
-ana.errs.length = 0; ana.send({ t: 'start' }); await until(() => ana.errs.length, 'start refused');
-if (!/6 signed-in players/.test(ana.errs[0]) || ana.room.state !== 'lobby') fail('two players can not start a ranked match ' + ana.errs[0]);
-ana.send({ t: 'leave' }); bea.send({ t: 'leave' }); await until(() => !ana.room && !bea.room, 'left');
+// ranked Beacon Brawl: a queue, never a hand-made table; six accounts start straight on the pick screen
+ana.send({ t: 'create', game: 'beacon', ranked: true }); await wait(300);
+if (ana.room) fail('nobody opens a ranked table by hand');
+gus.send({ t: 'aq', on: true }); await wait(300); if (gus.aq) fail('no queue without the Arena');
+ana.send({ t: 'aq', on: true }); await until(() => ana.aq?.n === 1, 'ana waits');
+bea.send({ t: 'aq', on: true }); await until(() => ana.aq.n === 2 && bea.aq?.n === 2 && bea.aq.of === 6, 'two wait');
+ana.send({ t: 'create', game: 'ttt' }); await until(() => ana.room && bea.aq.n === 1, 'opening a table leaves the queue');
+ana.send({ t: 'leave' }); await until(() => !ana.room, 'left');
+bea.send({ t: 'aq', on: false }); await until(() => bea.aq.on === false, 'bea stops');
+const more = ['cy', 'di', 'ed'].map(n => player(n)); await Promise.all(more.map(p => p.ready));
+for (const p of more) { await p.reg(p.name + 'acct'); r = await boss.change({ op: 'add', game: 'arena', user: p.name + 'acct' }); if (r.err) fail('add ' + r.err); }
+await until(() => more.every(p => p.me.ar), 'more testers');
+const six = [boss, ana, bea, ...more];
+for (const p of six) { p.aq = null; p.send({ t: 'aq', on: true }); await wait(60); }
+await until(() => six.every(p => p.room && p.state), 'six players get a match');
+if (six.some(p => p.room.code !== ana.room.code || !p.room.ranked || p.room.state !== 'play' || p.state.stage !== 'pick' || !p.state.ranked || p.aq.on !== false)) fail('the queue starts a ranked match on the pick screen ' + JSON.stringify([ana.room.state, ana.state.stage]));
+gus.send({ t: 'rooms' }); await until(() => gus.rooms, 'table list'); if (gus.rooms.some(x => x.code === ana.room.code)) fail('a ranked match is not on the open tables list');
+for (const p of six) p.send({ t: 'leave' });
+await until(() => six.every(p => !p.room), 'all left');
 
 // Pet Battles from the hub: no buildings needed, and the ranked queue only meets the ranked queue
 r = await ana.farmDo({ t: 'fight', mode: 'practice', pets: [ana.farm.pets[0].id] });
@@ -100,7 +109,16 @@ if (r.did !== 'queue' || !r.ranked || r.wait < 60_000) fail('ranked queue ' + JS
 r = await bea.farmDo({ t: 'queue', pets: [bea.farm.pets[0].id] });
 if (r.did !== 'queue' || r.ranked || r.battle) fail('a quick search never meets a ranked one');
 await bea.farmDo({ t: 'unqueue' });
-ana.battle = null; r = await bea.farmDo({ t: 'queue', ranked: true, pets: [bea.farm.pets[0].id] });
+await ana.farmDo({ t: 'unqueue' });
+// from the hub the search comes first: both get a team pick once they have met, and the battle starts when both are ready
+r = await ana.farmDo({ t: 'rqueue', fresh: true });
+if (r.did !== 'queue' || !r.ranked) fail('ranked search without a team ' + JSON.stringify(r));
+ana.battle = null; bea.send({ t: 'farm', a: { t: 'rqueue', fresh: true } });
+await until(() => ana.rpick && bea.rpick, 'both get the team pick');
+if (ana.rpick.foe !== 'Bea' || !ana.rpick.team.pets.length || ana.rpick.left < 10_000 || ana.battle) fail('team pick ' + JSON.stringify(ana.rpick));
+r = await ana.farmDo({ t: 'fight', mode: 'practice', pets: [ana.farm.pets[0].id] }); if (!r.err) fail('nothing else starts during the pick');
+r = await ana.farmDo({ t: 'rpick', pets: [ana.farm.pets[0].id] }); if (r.did !== 'rpick' || ana.battle) fail('one side ready waits for the other');
+bea.send({ t: 'farm', a: { t: 'rpick', pets: [bea.farm.pets[0].id] } });
 await until(() => ana.battle && bea.battle, 'ranked battle starts');
 if (!ana.battle.ranked || !bea.battle.ranked || !ana.battle.live) fail('a ranked live battle');
 bea.send({ t: 'farm', a: { t: 'bquit' } }); await until(() => ana.fought && bea.fought, 'battle over');
@@ -121,8 +139,8 @@ await until(() => gus.me.ar && !gus.me.hide?.includes('arena') && ana.me?.ar, 'e
 if (ana.me.ar.p || ana.me.ar.hist.length) fail('test ratings wiped when the Arena opens ' + JSON.stringify(ana.me.ar));
 ana.rk = null; ana.send({ t: 'rankings', game: 'ar-p' }); await until(() => ana.rk, 'board again');
 if (ana.rk.rows.length) fail('an empty board after the wipe');
-gus.errs.length = 0; gus.send({ t: 'create', game: 'beacon', ranked: true }); await until(() => gus.errs.length, 'guest refused');
-if (gus.room || !/account/.test(gus.errs[0])) fail('guests can not open ranked tables');
+gus.errs.length = 0; gus.send({ t: 'aq', on: true }); await until(() => gus.errs.length, 'guest refused');
+if (gus.aq || !/account/.test(gus.errs[0])) fail('guests can not queue for ranked');
 
 console.log('arena ok');
 srv.kill(); process.exit(0);

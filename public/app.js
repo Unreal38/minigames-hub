@@ -1342,8 +1342,9 @@ function onMsg(m) {
     if (m.here) toast(L(`${who} is already at this table.`, `${who}: już przy tym stole.`));
     else { invitedAt.set(m.pt, Date.now()); sfx.pop(); toast(L(`Invite sent to ${who}.`, `Zaproszenie wysłane: ${who}.`)); setTimeout(paintInvite, INVITE_WAIT + 50); }
     paintInvite();
+  } else if (m.t === 'aq') { aqMsg(m);
   } else if (m.t === 'farm') {
-    if (st.farm) st.farm.msg(m);
+    if (st.farm) { if (arenaOn() && (m.rpick || m.did === 'rpick')) arenaFarmMsg(m); else { if (m.battle && at) atClose(true); st.farm.msg(m); } }
     else if (arenaOn() && !farmLoading) arenaFarmMsg(m);
     else if (m.invite && !arenaOn()) { farmInvite = m; toast(arenaOn() ? L(`${esc(m.invite.from)} invites you to a live battle. Tap Pet Battles in the Arena within a minute to answer.`, `${esc(m.invite.from)} zaprasza cię do walki na żywo. Dotknij „Bitwy zwierzaków” w Arenie w ciągu minuty, żeby odpowiedzieć.`) : L(`${esc(m.invite.from)} invites you to a live battle. Open Pet Farm within a minute to answer.`, `${esc(m.invite.from)} zaprasza cię do walki na żywo. Otwórz Farmę zwierzaków w ciągu minuty, żeby odpowiedzieć.`)); if (arenaOn()) { st.atab = 'p'; paintArena(); } }
   } else if (m.t === 'plaza') {
@@ -1383,7 +1384,7 @@ function onMsg(m) {
     st.plaza?.tables(st.rooms);
   } else if (m.t === 'room') {
     const prev = st.room; st.room = m.room;
-    if (m.room) { closeFarm(); closeHay(); closePop(); closeMj(); closePlaza(); atClose(); }
+    if (m.room) { closeFarm(); closeHay(); closePop(); closeMj(); closePlaza(); atClose(); aqClose(true); }
     if (!m.room || m.room.state === 'play' || m.room.code !== prev?.code) inviteSheet?.close(); else paintInvite();
     if (m.room && m.room.code === $inv.dataset.code) hideInvite(); // came in through the link or the code instead
     if (!m.room || m.room.code !== prev?.code) chatReset();
@@ -1491,7 +1492,7 @@ function mountGame() {
     st.game = mountWithCss(game, () => mod.mount($app, {
       act: a => send({ t: 'act', a }), react: k => send({ t: 'react', k }),
       myId: () => st.id, room: () => st.room, isHost: () => st.room?.host === st.id,
-      again: () => send({ t: 'start' }), vote: on => send({ t: 'again', on }), sit: on => send({ t: 'sit', on }), toLobby: () => send({ t: 'lobby' }), leave: () => send({ t: 'leave' }),
+      requeue: () => { send({ t: 'leave' }); aqOpen(); }, again: () => send({ t: 'start' }), vote: on => send({ t: 'again', on }), sit: on => send({ t: 'sit', on }), toLobby: () => send({ t: 'lobby' }), leave: () => send({ t: 'leave' }),
       toast, rules: () => openRules(st.room?.game),
       owned: () => st.me?.owned || [], keepLook: (av, tc) => keepLook(av, tc),
     }));
@@ -2478,7 +2479,7 @@ function arenaBodyHtml() {
     : `<div class="ab-art"><div class="pic ab-battle">${BATTLE_ICON}</div></div><div class="ab-txt"><div class="pb-title"><h2>${PB_NAME}</h2></div>
       <p>${L('One on one, turn by turn, with three pets from your farm. Elements beat each other, so the team you raise matters.', 'Jeden na jednego, turowo, z trójką zwierzaków z twojej farmy. Żywioły biją się nawzajem, więc liczy się drużyna, którą wychowasz.')}</p></div>`;
   const ways = m === 'b'
-    ? way('ranked', '', L('Ranked', 'Rankingowa'), L('A table for 6 players, no bots', 'Stół dla 6 graczy, bez botów')) + way('casual', ' m', L('Casual', 'Zwykła'), L('Bots fill the free seats', 'Boty zajmą wolne miejsca')) + way('friend', ' w', L('Friends', 'Ze znajomymi'), L('Invite to your own table', 'Zaproś do swojego stołu')) + way('practice', ' w', L('Practice', 'Trening'), L('You and the bots', 'Ty i boty'))
+    ? way('ranked', '', L('Ranked', 'Rankingowa'), L('Queue for 6 players, no bots', 'Kolejka dla 6 graczy, bez botów')) + way('casual', ' m', L('Casual', 'Zwykła'), L('Bots fill the free seats', 'Boty zajmą wolne miejsca')) + way('friend', ' w', L('Friends', 'Ze znajomymi'), L('Invite to your own table', 'Zaproś do swojego stołu')) + way('practice', ' w', L('Practice', 'Trening'), L('You and the bots', 'Ty i boty'))
     : way('ranked', '', L('Ranked', 'Rankingowa'), L('Live, teams near your level', 'Na żywo, bliski poziom')) + way('quick', ' m', L('Quick match', 'Szybka'), L('Live, or a farm team', 'Na żywo albo drużyna z farmy')) + way('friend', ' w', L('Friends', 'Ze znajomymi'), L('Challenge a friend', 'Wyzwij znajomego')) + way('practice', ' w', L('Practice', 'Trening'), L('Against the game', 'Zwierzaki komputera'));
   return `<div class="ab-head">${head}</div><div class="ab-ways">${ways}</div>
     <div class="ab-status">${arenaBadgeHtml(m)}<div class="pb-open ab-open"><b>${m === 'b' ? L('Open tables', 'Otwarte stoły') : L('Today', 'Dziś')}</b><div>${arenaOpenHtml(m)}</div></div>${m === 'p' ? arenaTeamHtml() : ''}</div>`;
@@ -2501,14 +2502,44 @@ function arenaWay(mode, way) {
   if (!st.name) return openProfile(true);
   if (mode === 'b') {
     const g = 'beacon'; if (!GAMES[g]) return;
-    if (way === 'ranked') { if (!st.me?.user) { toast(L('Ranked matches need an account.', 'Mecze rankingowe wymagają konta.'), true); return openAccount('register'); } return send({ t: 'create', game: g, ranked: true }); }
+    if (way === 'ranked') { if (!st.me?.user) { toast(L('Ranked matches need an account.', 'Mecze rankingowe wymagają konta.'), true); return openAccount('register'); } return aqOpen(); }
     if (way === 'practice') return send({ t: 'create', game: g, priv: true, solo: true, opts: GAMES[g].solo });
     if (way === 'friend') { wantInvite = true; return send({ t: 'create', game: g, priv: true, opts: GAMES[g].host }); }
     return send({ t: 'create', game: g, opts: GAMES[g].host });
   }
   if (!st.me?.user) { toast(L('Pet Battles need an account.', 'Bitwy zwierzaków wymagają konta.'), true); return openAccount('register'); }
   if (!st.farmBrief?.pets) { toast(L('Start a Pet Farm first: your battle team grows up there.', 'Najpierw załóż Farmę zwierzaków: tam wychowasz drużynę.'), true); return openFarm(); }
-  atClose(); if (way !== 'team') st.lastWay = way; at = { way, step: 'load' }; send({ t: 'farm', a: { t: 'team', way } });
+  atClose(); if (way !== 'team') st.lastWay = way; at = { way, step: 'load' };
+  // ranked: the search comes first, the team is picked once an opponent is found (Kuba 2026-11-29)
+  send({ t: 'farm', a: way === 'ranked' ? { t: 'rqueue', fresh: true } : { t: 'team', way } });
+}
+// The ranked Beacon Brawl queue window (Kuba 2026-11-29: a queue, not a waiting room). The server seats the six who
+// waited longest and starts the match on the pick screen; the room message closes this window.
+let aq = null;
+function aqClose(quiet = false) { const a = aq; aq = null; if (!a) return; clearInterval(a.tick); if (!quiet) send({ t: 'aq', on: false }); a.sheet?.close(); }
+function aqHtml() {
+  const a = aq, s = Math.max(0, Math.floor((Date.now() - a.since) / 1000)), mm = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  const dots = Array.from({ length: a.of }, (_, i) => `<i class="${i < a.n ? 'on' : ''}"></i>`).join('');
+  return `<h2>${L('Looking for a ranked match…', 'Szukam meczu rankingowego…')}</h2>
+    <p>${L('3 against 3, signed-in players only, no bots. The match starts by itself on the pet pick screen once six players are here, with teams made fair by rating.', '3 na 3, tylko zalogowani gracze, bez botów. Mecz zacznie się sam od wyboru zwierzaków, gdy zbierze się sześciu graczy, a drużyny dobierze ranking.')}</p>
+    <div class="aqdots" role="img" aria-label="${a.n}/${a.of}">${dots}</div>
+    <p class="aqn"><b>${a.n}/${a.of}</b> ${L('in the queue', 'w kolejce')} · ${mm}</p>
+    <p class="rknote">${L('Leaving a ranked match counts as a loss.', 'Wyjście z meczu rankingowego liczy się jak porażka.')}</p>
+    <div class="row end"><button type="button" class="btn w" data-x="close">${L('Stop looking', 'Przestań szukać')}</button></div>`;
+}
+function aqPaint() { const box = aq?.sheet?.el.querySelector('.atbody'); if (box) box.innerHTML = aqHtml(); }
+function aqOpen() {
+  aqClose(true); atClose();
+  const a = aq = { n: 1, of: 6, since: Date.now() }, sheet = a.sheet = modal('<div class="atbody"></div>'); sheet.el.querySelector('.sheet').classList.add('atsheet');
+  sheet.onClose = () => { if (aq === a) { a.sheet = null; aqClose(); } };
+  a.tick = setInterval(() => { if (aq === a) aqPaint(); }, 1000);
+  sheet.el.addEventListener('click', e => { if (e.target.closest('[data-x]')) { sfx.click(); sheet.close(); } });
+  aqPaint(); send({ t: 'aq', on: true });
+}
+function aqMsg(m) {
+  if (m.on === false) { if (m.found) sfx.join(); return aqClose(true); }
+  if (!aq) return send({ t: 'aq', on: false }); // the window is gone (another tab took over, a reload): never wait unseen
+  aq.n = m.n; aq.of = m.of || 6; aqPaint();
 }
 // The Pet Battles team window, right on the hub (Kuba 2026-11-29: no walk to the farm just to pick a team). The farm's
 // screen opens only when the battle itself starts. at: { way, step: pals | pick | wait | sent, pets, picked, ... }.
@@ -2524,9 +2555,16 @@ function atHtml() {
   }
   if (a.step === 'wait') { const s = Math.max(0, Math.ceil((a.until - Date.now()) / 1000)), mm = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
     return `<h2>${a.way === 'ranked' ? L('Looking for a ranked opponent…', 'Szukam rywala do bitwy rankingowej…') : L('Looking for a live opponent…', 'Szukam przeciwnika na żywo…')}</h2>
-      <p>${a.way === 'ranked' ? L(`Only teams within 3 levels of yours can join. Still looking for ${mm}.`, `Dołączyć mogą tylko drużyny w zasięgu 3 poziomów od twojej. Szukam jeszcze przez ${mm}.`) : L(`Anyone online with a team near your level can join. If nobody turns up in ${s} s, you fight a farm team near your level.`, `Może dołączyć każdy online z drużyną na podobnym poziomie. Jeśli nikt się nie pojawi w ${s} s, zawalczysz z drużyną z farmy na twoim poziomie.`)}</p>
+      <p>${a.way === 'ranked' ? L(`Only players with pets within 3 levels of yours can join. You pick your team once someone is found. Still looking for ${mm}.`, `Dołączyć mogą tylko gracze ze zwierzakami w zasięgu 3 poziomów od twoich. Drużynę wybierzesz, gdy ktoś się znajdzie. Szukam jeszcze przez ${mm}.`) : L(`Anyone online with a team near your level can join. If nobody turns up in ${s} s, you fight a farm team near your level.`, `Może dołączyć każdy online z drużyną na podobnym poziomie. Jeśli nikt się nie pojawi w ${s} s, zawalczysz z drużyną z farmy na twoim poziomie.`)}</p>
       <div class="atwait" aria-hidden="true"><i></i><i></i><i></i></div><div class="row end"><button type="button" class="btn w" data-x="close">${L('Stop looking', 'Przestań szukać')}</button></div>`; }
+  if (a.step === 'rwait') return `<h2>${L('Team ready', 'Drużyna gotowa')}</h2><p>${L(`Waiting for ${esc(a.foe?.name || '')} to pick. The battle opens by itself.`, `Czekamy, aż ${esc(a.foe?.name || '')} wybierze. Bitwa otworzy się sama.`)}</p><div class="atwait" aria-hidden="true"><i></i><i></i><i></i></div>`;
   if (a.step === 'sent') return `<h2>${L(`Invitation sent to ${esc(a.foe.name)}`, `Zaproszenie wysłane: ${esc(a.foe.name)}`)}</h2><p>${L('The battle opens by itself when they say yes. They have a minute to answer.', 'Bitwa otworzy się sama, gdy znajomy się zgodzi. Ma minutę na odpowiedź.')}</p><div class="atwait" aria-hidden="true"><i></i><i></i><i></i></div>${row('')}`;
+  if (a.step === 'rpick') { const s = Math.max(0, Math.ceil((a.until - Date.now()) / 1000));
+    const pets = a.pets.map(x => { const i = a.picked.indexOf(x.id), e = AT_EL[x.el];
+      return `<button type="button" class="atpet${x.busy ? ' off' : ''}" data-pet="${esc(x.id)}" aria-pressed="${i >= 0}">${i >= 0 ? `<span class="num">${i + 1}</span>` : ''}${petImg(x, 64, 'palpic')}<b>${esc(x.name)}</b><small>${L('lv', 'poz.')} ${x.lv | 0}${e ? ` · <i style="--c:${e[0]}"></i>${PL ? e[1] : x.el}` : ''}</small>${x.busy ? `<em>${x.busy === 'away' ? L('exploring', 'na wyprawie') : L('in the Nest', 'w Gnieździe')}</em>` : ''}</button>`; }).join('');
+    return `<h2>${L(`Opponent found: ${esc(a.foe?.name || '')}`, `Rywal znaleziony: ${esc(a.foe?.name || '')}`)}</h2><p>${L('Pick up to 3. The first one you tap leads.', 'Wybierz najwyżej 3. Pierwszy dotknięty prowadzi.')} <b class="attime">${L(`The battle starts in ${s} s.`, `Bitwa zacznie się za ${s} s.`)}</b></p><div class="atpets">${pets}</div>
+      <p class="rknote">${L('Your opponent does not see your choice. If the time runs out, your saved battle team fights.', 'Rywal nie widzi twojego wyboru. Gdy czas minie, walczy twoja zapisana drużyna bitewna.')}</p>
+      <div class="row end"><button type="button" class="btn big m" data-go ${a.picked.length ? '' : 'disabled'}>${L('Ready', 'Gotowe')}</button></div>`; }
   const title = { ranked: L('Ranked battle', 'Bitwa rankingowa'), quick: L('Quick match', 'Szybka bitwa'), practice: L('Practice battle', 'Bitwa treningowa'), team: L('Battle team', 'Drużyna bitewna'),
     friend: L(`Live battle with ${esc(a.foe?.name || '')}`, `Bitwa na żywo: ${esc(a.foe?.name || '')}`), invite: L(`${esc(a.invite?.from || '')} invites you to a live battle`, `${esc(a.invite?.from || '')} zaprasza cię na bitwę na żywo`) }[a.way];
   const note = { ranked: L('You meet only players whose team is within 3 levels of yours, so a quiet hour means a longer wait. The result moves your season rating, and leaving counts as a loss.', 'Trafisz tylko na graczy z drużyną w zasięgu 3 poziomów od twojej, więc o spokojnej porze poczekasz dłużej. Wynik zmienia twój ranking sezonu, a wyjście liczy się jak porażka.'),
@@ -2541,24 +2579,27 @@ function atHtml() {
     ${row(`<button type="button" class="btn big m" data-go ${a.picked.length ? '' : 'disabled'}>${go}</button>`)}`;
 }
 function atPaint() { const box = at?.sheet?.el.querySelector('.atbody'); if (!box) return; box.innerHTML = atHtml(); petPics(box); }
-function atOpen(team) {
-  if (!at) at = { way: team.way || 'quick' };
-  if (team.live) { atClose(true); farmArena = 'resume'; return openFarm(); } // a live battle is still on: straight back into it
-  const free = new Set(team.pets.filter(x => !x.busy).map(x => x.id));
-  Object.assign(at, { pets: team.pets, picked: team.def.filter(id => free.has(id)).slice(0, 3), step: at.way === 'friend' ? 'pals' : 'pick' });
+function atOpen(team, step) {
+  if (!at) at = { way: team?.way || 'quick' };
+  if (team?.live) { atClose(true); farmArena = 'resume'; return openFarm(); } // a live battle is still on: straight back into it
+  if (team) { const free = new Set(team.pets.filter(x => !x.busy).map(x => x.id));
+    Object.assign(at, { pets: team.pets, picked: team.def.filter(id => free.has(id)).slice(0, 3) }); }
+  at.step = step || (at.way === 'friend' ? 'pals' : 'pick');
+  if (at.sheet) return atPaint(); // the ranked search window turns into the team pick
   if (at.way === 'friend') send({ t: 'farm', a: { t: 'pals' } });
   const a = at, sheet = a.sheet = modal('<div class="atbody"></div>'); sheet.el.querySelector('.sheet').classList.add('atsheet');
   sheet.onClose = () => { if (at === a) { a.sheet = null; atClose(); } };
-  a.tick = setInterval(() => { if (at === a && a.step === 'wait') atPaint(); }, 1000);
+  a.tick = setInterval(() => { if (at === a && a.step === 'wait') atPaint(); else if (at === a && a.step === 'rpick') { const t = a.sheet?.el.querySelector('.attime'), s = Math.max(0, Math.ceil((a.until - Date.now()) / 1000)); if (t) t.textContent = L(`The battle starts in ${s} s.`, `Bitwa zacznie się za ${s} s.`); } }, 1000);
   sheet.el.addEventListener('click', e => {
     if (at !== a) return;
-    if (e.target.closest('[data-x]')) { sfx.click(); if (a.step === 'wait') { send({ t: 'farm', a: { t: 'unqueue' } }); a.step = 'pick'; return atPaint(); } return sheet.close(); }
+    if (e.target.closest('[data-x]')) { sfx.click(); if (a.step === 'wait' && a.pets) { send({ t: 'farm', a: { t: 'unqueue' } }); a.step = 'pick'; return atPaint(); } return sheet.close(); }
     const pal = e.target.closest('[data-pal]'), pet = e.target.closest('[data-pet]');
     if (pal) { const f = a.pals?.find(x => x.id === pal.dataset.pal); if (!f) return; if (!f.on || f.busy) return toast(f.busy ? L(`${esc(f.name)} is in a battle right now.`, `${esc(f.name)} właśnie walczy.`) : L(`${esc(f.name)} is offline. Live battles need both of you online.`, `${esc(f.name)} jest offline. Do bitwy na żywo oboje musicie być online.`), true); sfx.click(); a.foe = f; a.step = 'pick'; return atPaint(); }
     if (pet) { const x = a.pets.find(q => q.id === pet.dataset.pet); if (!x) return; if (x.busy) return toast(x.busy === 'away' ? L(`${esc(x.name)} is out exploring.`, `${esc(x.name)} jest na wyprawie.`) : L(`${esc(x.name)} is cuddling in the Nest.`, `${esc(x.name)} przytula się w Gnieździe.`), true);
       const i = a.picked.indexOf(x.id); if (i >= 0) a.picked.splice(i, 1); else if (a.picked.length >= 3) return toast(L('A team is 3 pets at most.', 'Drużyna to najwyżej 3 zwierzaki.'), true); else a.picked.push(x.id); sfx.click(); return atPaint(); }
     if (e.target.closest('[data-go]') && a.picked.length) {
       sfx.click(); const pets = [...a.picked], f = x => send({ t: 'farm', a: x });
+      if (a.step === 'rpick') return f({ t: 'rpick', pets });
       f({ t: 'defend', pets }); // the team picked here is the saved battle team from now on
       if (st.farmBrief) { st.farmBrief.team = pets.map(id => a.pets.find(x => x.id === id)).map(x => ({ sp: x.sp, lv: x.lv, look: x.look })); paintArena(); }
       if (a.way === 'team') { toast(L('Battle team saved.', 'Drużyna bitewna zapisana.')); return sheet.close(); }
@@ -2575,12 +2616,19 @@ function arenaFarmMsg(m) {
   if (m.err) { sfx.bad?.(); toast(esc(srvText(m.err)), true); }
   if (m.note) toast(esc(srvText(m.note)));
   if (m.invite) { atClose(); sfx.join(); at = { way: 'invite', invite: m.invite, step: 'load' }; return send({ t: 'farm', a: { t: 'team', way: 'invite' } }); }
+  if (m.rpick) { // a ranked opponent is found: 30 s to pick the team
+    if (!at || at.way !== 'ranked') { atClose(); at = { way: 'ranked' }; }
+    sfx.join(); at.foe = { name: m.rpick.foe }; at.until = Date.now() + (m.rpick.left || 30_000); return atOpen(m.rpick.team, 'rpick'); }
   if (m.team && at?.step === 'load') return atOpen(m.team);
   if (!at) return;
+  if (m.err && (at.step === 'load' || at.step === 'rpick')) { if (at.step === 'load') atClose(true); return; }
+  if (m.did === 'rpick') { at.step = 'rwait'; return atPaint(); }
+  if (m.did === 'queue' && at.step === 'load') { at.until = Date.now() + (m.wait || 30_000); return atOpen(null, 'wait'); }
   if (m.pals) { at.pals = m.pals; return atPaint(); }
   if (m.battle) { atClose(true); farmArena = 'resume'; return openFarm(); }
   if (m.did === 'queue') { at.step = 'wait'; at.until = Date.now() + (m.wait || 30_000); atPaint(); }
-  else if (m.did === 'unqueue' && at.step === 'wait') { at.step = 'pick'; atPaint(); }
+  else if (m.did === 'unqueue' && !at.pets) atClose(true); // a hub ranked search that found nobody
+  else if (m.did === 'unqueue' && (at.step === 'wait' || at.step === 'rpick' || at.step === 'rwait')) { at.step = 'pick'; atPaint(); }
   else if (m.did === 'duel') { at.step = 'sent'; atPaint(); }
   else if (m.note && at.step === 'sent') { at.step = 'pick'; atPaint(); } // they said no
 }

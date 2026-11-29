@@ -623,7 +623,38 @@ function leaveRoom(c) {
   broadcastRooms();
 }
 
+// ---------- the Arena's ranked Beacon Brawl queue ----------
+// Kuba (2026-11-29): a ranked match opens a queue window, not a waiting room. People wait here one screen per account;
+// the six who waited longest get a table of their own that starts at once on the pick screen, teams made fair by
+// rating (startGame). Nobody chooses who they meet. Opening any table, or going offline, leaves the queue.
+const AQ_N = 6, aq = [];
+function aqTell() { for (const c of aq) send(c, { t: 'aq', on: true, n: aq.length, of: AQ_N, at: c.aqAt }); }
+function aqDrop(c, tell = true) {
+  const i = aq.indexOf(c); if (i < 0) return false;
+  aq.splice(i, 1); if (tell) send(c, { t: 'aq', on: false }); aqTell(); return true;
+}
+function aqJoin(c) {
+  const p = store.profileOf(c.token);
+  if (!sees(c, ARENA) || !sees(c, 'beacon')) return;
+  if (!p?.user) return send(c, { t: 'err', msg: 'Ranked matches need an account.' });
+  if (notice.holding()) return send(c, { t: 'err', msg: HOLD_MSG });
+  if (c.room) { const r = rooms.get(c.room); if (r?.G?.ph === 'play' && !r.spect.has(c.id)) return send(c, { t: 'err', msg: 'Finish your match first.' }); leaveRoom(c); send(c, { t: 'room', room: null }); }
+  for (const o of [...aq]) if (o !== c && store.profileOf(o.token)?.pid === p.pid) aqDrop(o); // the newest screen of an account waits
+  if (!aq.includes(c)) { c.aqAt = Date.now(); aq.push(c); }
+  aqTell();
+  while (aq.length >= AQ_N) {
+    const six = aq.splice(0, AQ_N);
+    const r = { code: newCode(), game: 'beacon', host: six[0].id, priv: true, ranked: true, players: [], spect: new Set(), sit: new Set(), G: null, chat: [], created: Date.now(), opts: cleanTableOpts('beacon', { seats: 6 }) };
+    rooms.set(r.code, r);
+    for (const x of six) { send(x, { t: 'aq', on: false, found: true }); joinRoom(x, r); }
+    startGame(r);
+    if (!r.G) { for (const x of six) { if (x.room === r.code) { leaveRoom(x); send(x, { t: 'room', room: null }); } } rooms.delete(r.code); } // someone slipped away in that instant
+    aqTell();
+  }
+}
+
 function joinRoom(c, r) {
+  aqDrop(c);
   if (c.room === r.code) { sendRoom(r); sendState(r); return; }
   // a hidden game's table: only for the people who may see the game (a code, an old invite, coming back after Leave)
   if (!sees(c, tableGame(r)) || !sees(c, r.game)) return send(c, { t: 'err', msg: 'No table with that code. Check the letters?' });
@@ -989,6 +1020,7 @@ function handle(c, m) {
       if (!sees(c, g)) return;
       return send(c, { t: 'rankings', ...store.leaderboard(g, pid) });
     }
+    case 'aq': return m.on === false ? (aqDrop(c, false), send(c, { t: 'aq', on: false })) : aqJoin(c);
     case 'create': {
       if (!isGame(m.game)) return; // an unknown game name used to leave a broken table that emptied everyone's table list
       if (!sees(c, m.game)) return send(c, { t: 'err', msg: HIDDEN_MSG });
@@ -996,11 +1028,7 @@ function handle(c, m) {
       if (notice.holding()) return send(c, { t: 'err', msg: HOLD_MSG });
       const r = { code: newCode(), game: m.game, host: c.id, priv: !!m.priv, players: [], spect: new Set(), sit: new Set(), G: null, chat: [], created: Date.now(),
         opts: cleanTableOpts(m.game, m.opts || {}) };
-      if (m.ranked) { // a ranked Arena table: Beacon Brawl 3v3, signed-in people only, no bots (startGame checks the seats)
-        if (m.game !== 'beacon' || !sees(c, ARENA)) return;
-        if (!store.profileOf(c.token)?.user) return send(c, { t: 'err', msg: 'Ranked matches need an account.' });
-        r.ranked = true; r.priv = false; r.opts = cleanTableOpts(m.game, { ...r.opts, seats: 6 });
-      }
+      if (m.ranked) return; // ranked matches come from the Arena queue only ({ t: 'aq' }): nobody seats a hand-picked six
       rooms.set(r.code, r); if (!r.priv && !hidden.isHidden(r.game)) plaza.sign(c, r.code); // opened from the plaza: a signpost stays behind for the others
       joinRoom(c, r);
       if (m.solo && !(GAMES[m.game].meta.minHumans > 1)) startGame(r);
@@ -1027,7 +1055,7 @@ function handle(c, m) {
       sendRoom(r); broadcastRooms(); return;
     }
     case 'start': {
-      const r = rooms.get(c.room); if (!r || r.host !== c.id || r.G?.ph === 'play' || r.party || r.tour) return; // a tournament table starts by itself
+      const r = rooms.get(c.room); if (!r || r.host !== c.id || r.G?.ph === 'play' || r.party || r.tour || r.ranked) return; // a tournament table starts by itself, a ranked one comes from the queue
       if (notice.holding()) return send(c, { t: 'err', msg: HOLD_MSG });
       // a game without bots (Państwa-miasta) needs enough people in seats, counting watchers who asked for one
       const need = GAMES[r.game].meta.minHumans || 0;
@@ -1035,7 +1063,7 @@ function handle(c, m) {
       return startGame(r);
     }
     case 'lobby': { // host sends everyone back to the waiting room
-      const r = rooms.get(c.room); if (!r || r.host !== c.id || r.G?.ph === 'play' || r.party || r.tour) return;
+      const r = rooms.get(c.room); if (!r || r.host !== c.id || r.G?.ph === 'play' || r.party || r.tour || r.ranked) return;
       r.last = r.G; r.G = null; r.hold = null; r.again = new Set(); fillSeats(r); for (const t of r.players) send(clients.get(t), { t: 'state', s: null });
       sendRoom(r); broadcastRooms(); return;
     }
@@ -1378,6 +1406,7 @@ const onSocket = sock => {
     clearInterval(refill); clearTimeout(late);
     if (!c || c.sock !== sock) return;
     c.sock = null; c.lastSeen = Date.now(); plaza.leave(c); broadcastStats();
+    aqDrop(c, false);
     const r = rooms.get(c.room); if (r) { if (letGo(r, c)) sendState(r); sendRoom(r); }
   });
 };

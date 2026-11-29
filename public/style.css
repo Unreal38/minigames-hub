@@ -2854,3 +2854,10 @@ body.night .atwait i { background: #fff; }
 .arlist li .tgem { width: 54px; height: 54px; margin: -4px 0; } .arlist b { font-family: var(--fd); font-size: 17px; } .arlist span { color: var(--soft-tx); font-variant-numeric: tabular-nums; }
 .arlist li.you { background: var(--hi-tint, var(--card)); box-shadow: 0 0 0 3px var(--lantern); }
 .arlist em { grid-column: 2; font-style: normal; font-family: var(--fd); font-size: 14px; } .arlist .arbar { grid-column: 2 / 4; height: 8px; border-radius: 999px; border: 2px solid var(--ink); background: var(--paper); overflow: hidden; display: block; } .arbar > i { display: block; height: 100%; background: var(--lantern); }
+/* the ranked Beacon Brawl queue window: one dot per player the match still needs */
+.aqdots { display: flex; gap: 10px; justify-content: center; padding: 14px 0 4px; }
+.aqdots i { width: 22px; height: 22px; border-radius: 50%; border: 3px solid var(--ink); background: transparent; opacity: .45; }
+.aqdots i.on { background: var(--lantern, #ffb547); opacity: 1; }
+body.night .aqdots i { border-color: #fff; }
+.aqn { text-align: center; margin: 4px 0 8px; font-family: var(--fd); font-size: 18px; }
+.attime { white-space: nowrap; }
