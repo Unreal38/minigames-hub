@@ -111,3 +111,7 @@ body:has(.pl) #toasts { top: 150px; }
 
 /* night: bright stickers keep dark text */
 body.night .pl .pl-tag.turn, body.night .pl .score li.won, body.night .pl .banner.hot { color: var(--ink); }
+/* card art: a lone player's panel, or each partner's chip in 2v2 */
+.pl .pl-team.haspb > .pbg { border-radius: 15px; }
+.pl .pl-who span.pbrow { padding: 2px 10px 2px 2px; border-radius: 21px; }
+.pl .pl-who span.pbrow > .pbg { border-radius: 21px; }

@@ -88,7 +88,7 @@ export function mount(app, ctx) {
     if (S) sync(true);
   }).catch(err => { console.warn('3D unavailable', err); root.classList.add('flat'); });
 
-  const setHtml = (el, html) => { if (el._h !== html) { el._h = html; el.innerHTML = html; } };
+  const setHtml = (el, html) => { if (el._h !== html) { el._h = html; el.innerHTML = html; if (html.includes('pbrow')) pbRows(el); } };
   const nameOf = i => esc(info?.[i]?.name);
   const mine = () => (S && S.me >= 0 ? S.me : -1);
   const you = () => S?.you || null;
@@ -350,7 +350,7 @@ export function mount(app, ctx) {
       const g = S.last?.gone ?? -1, side = S.last?.side;
       setHtml(el, `<div class="sheet ln-ferry"><h2>⛴️ ${g >= 0 ? L(`${nameOf(g)} leaves on the ferry`, `${nameOf(g)} odpływa promem`) : L('Nobody leaves this time', 'Tym razem nikt nie odpływa')}</h2>
         <p>${g < 0 ? L('A tie, or more players skipped.', 'Remis albo więcej osób wstrzymało się od głosu.') : side ? (side === 'sneak' ? L(`${nameOf(g)} was a Sneak!`, `${nameOf(g)} to Łasuch!`) : L(`${nameOf(g)} was an islander.`, `${nameOf(g)} to wyspiarz.`)) : L('Nobody knows which side they were on.', 'Nikt nie wie, po której stronie grał.')}</p>
-        <ul class="ln-tally">${info.map((p, i) => S.last?.tally[i] ? `<li>${avatarHtml(p.color, p.av, 24)}<b>${nameHtml(p.name, p.fl)}</b><span>${S.last.tally[i]}</span></li>` : '').join('')}${S.last?.skip ? `<li><b>${L('Skipped', 'Wstrzymani')}</b><span>${S.last.skip}</span></li>` : ''}</ul></div>`);
+        <ul class="ln-tally">${info.map((p, i) => S.last?.tally[i] ? `<li class="${pbRowCls(p.fl)}">${avatarHtml(p.color, p.av, 24, frameCls(p.fl))}<b>${nameHtml(p.name, p.fl)}</b><span>${S.last.tally[i]}</span>${rowBg(p.fl)}</li>` : '').join('')}${S.last?.skip ? `<li><b>${L('Skipped', 'Wstrzymani')}</b><span>${S.last.skip}</span></li>` : ''}</ul></div>`);
       return;
     }
     const caller = m.by, clue = m.bed;

@@ -65,7 +65,7 @@ export function mount(app, ctx) {
     if (S) { scene.setState(S); layout(); }
   }).catch(err => { console.warn('3D unavailable', err); root.classList.add('flat'); });
 
-  const setHtml = (el, html) => { if (el._h !== html) { el._h = html; el.innerHTML = html; } };
+  const setHtml = (el, html) => { if (el._h !== html) { el._h = html; el.innerHTML = html; if (html.includes('pbrow')) pbRows(el); } };
   const me = () => (S && S.me >= 0 ? S.seats[S.me] : null);
   const nameOf = i => esc(S.seats[i]?.name);
   const youOr = i => (i === S.me ? L('You', 'Ty') : nameOf(i));
@@ -223,7 +223,7 @@ export function mount(app, ctx) {
       <div class="ty-vs${m.made ? ' ok' : ''}"><span><small>${L('Bid', 'Kontrakt')}</small><b>${m.contract}</b></span><span><small>${m.fold ? L('Folded', 'Poddane') : L('Took', 'Ugrane')}</small><b>${m.fold ? '–' : m.pts[m.decl]}</b></span><span><small>${L('Scores', 'Zapis')}</small><b>${signed(m.delta[m.decl])}</b></span></div>
       <ol>${m.active.map(i => {
         const p = S.seats[i], dl = m.delta[i], barrel = i !== m.decl && !dl && m.score[i] >= S.barrel;
-        return `<li class="${i === m.decl ? 'decl' : ''}">${avatarHtml(p.color, p.av, 30)}<div><b>${nameHtml(p.name, p.fl)}</b><span>${m.fold ? (i === m.decl ? L(`folded a bid of ${m.contract}${m.free ? ' (first fold, free)' : ''}`, `poddany kontrakt ${m.contract}${m.free ? ' (pierwsze poddanie, za darmo)' : ''}`) : barrel ? L('on the barrel', 'na beczce') : m.free ? L('free fold, nothing paid', 'darmowe poddanie, bez punktów') : L('paid for the fold', 'punkty za poddanie')) : L(`took ${m.pts[i]}${i === m.decl ? ` of ${m.contract} bid` : barrel ? ' · on the barrel' : ''}`, `ugrane: ${m.pts[i]}${i === m.decl ? ` z ${m.contract}` : barrel ? ' · na beczce' : ''}`)}</span></div><em class="${dl > 0 ? 'up' : dl < 0 ? 'down' : ''}">${signed(dl)}</em><strong>${m.score[i]}</strong></li>`;
+        return `<li class="${i === m.decl ? 'decl' : ''} ${pbRowCls(p.fl)}">${avatarHtml(p.color, p.av, 30, frameCls(p.fl))}<div><b>${nameHtml(p.name, p.fl)}</b><span>${m.fold ? (i === m.decl ? L(`folded a bid of ${m.contract}${m.free ? ' (first fold, free)' : ''}`, `poddany kontrakt ${m.contract}${m.free ? ' (pierwsze poddanie, za darmo)' : ''}`) : barrel ? L('on the barrel', 'na beczce') : m.free ? L('free fold, nothing paid', 'darmowe poddanie, bez punktów') : L('paid for the fold', 'punkty za poddanie')) : L(`took ${m.pts[i]}${i === m.decl ? ` of ${m.contract} bid` : barrel ? ' · on the barrel' : ''}`, `ugrane: ${m.pts[i]}${i === m.decl ? ` z ${m.contract}` : barrel ? ' · na beczce' : ''}`)}</span></div><em class="${dl > 0 ? 'up' : dl < 0 ? 'down' : ''}">${signed(dl)}</em><strong>${m.score[i]}</strong>${rowBg(p.fl)}</li>`;
       }).join('')}</ol>`);
   }
 

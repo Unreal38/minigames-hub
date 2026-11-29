@@ -73,7 +73,7 @@ export function mount(app, ctx) {
     if (S) sync();
   }).catch(err => { console.warn('3D unavailable', err); root.classList.add('flat'); });
 
-  const setHtml = (el, html) => { if (el._h !== html) { el._h = html; el.innerHTML = html; } };
+  const setHtml = (el, html) => { if (el._h !== html) { el._h = html; el.innerHTML = html; if (html.includes('pbrow')) pbRows(el); } };
   const me = () => (S && S.me >= 0 ? S.seats[S.me] : null);
   const nameOf = i => esc(S.seats[i]?.name);
   const youOr = i => (i === S.me ? 'You' : nameOf(i));
@@ -187,7 +187,7 @@ export function mount(app, ctx) {
     const ord = S.seats.map((_, i) => i).sort((a, b) => (a === R.win ? -1 : b === R.win ? 1 : R.scores[a] - R.scores[b]));
     setHtml(el, `<h2>${L(`${R.win >= 0 ? `${youOr(R.win)} take${R.win === S.me ? '' : 's'} hole ${S.hole}` : `Nobody holed out on hole ${S.hole}`}`, `${R.win >= 0 ? (R.win === S.me ? `Dołek ${S.hole} jest twój` : `Dołek ${S.hole} wygrywa ${nameOf(R.win)}`) : `Nikt nie trafił do dołka ${S.hole}`}`)}</h2>
       <ol>${ord.map(i => { const p = S.seats[i], sc = R.scores[i];
-        return `<li class="${i === R.win ? 'won' : ''}">${avatarHtml(p.color, p.av, 30)}<b>${nameHtml(p.name, p.fl)}</b><span>${L(`${sc >= S.cap ? 'picked up' : scoreName(sc, R.par).replace('!', '')}`, `${sc >= S.cap ? 'podniesiona' : scoreName(sc, R.par).replace('!', '')}`)}</span><strong>${sc}</strong></li>`; }).join('')}</ol>
+        return `<li class="${i === R.win ? 'won' : ''} ${pbRowCls(p.fl)}">${avatarHtml(p.color, p.av, 30, frameCls(p.fl))}<b>${nameHtml(p.name, p.fl)}</b><span>${L(`${sc >= S.cap ? 'picked up' : scoreName(sc, R.par).replace('!', '')}`, `${sc >= S.cap ? 'podniesiona' : scoreName(sc, R.par).replace('!', '')}`)}</span><strong>${sc}</strong>${rowBg(p.fl)}</li>`; }).join('')}</ol>
       <p class="next">${L(`${S.hole < S.holes ? 'Next hole coming up…' : 'That was the last hole!'}`, `${S.hole < S.holes ? 'Zaraz następny dołek…' : 'To był ostatni dołek!'}`)}</p>`);
   }
 
