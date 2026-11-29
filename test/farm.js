@@ -865,6 +865,18 @@ if (!r.err) fail('freed a pet that does not exist');
   await c.farmDo({ t: 'open', test: { pet: 'mossbun' } });
   r = await c.farmDo({ t: 'lodge', ids: [p1], on: false }); if (!r.err) fail('moved onto a full island');
   r = await c.farmDo({ t: 'open', test: { pet: 'mossbun' } }); if (!r.farm.pets.at(-1).lodge || r.farm.pets.filter(x => !x.lodge).length !== 26) fail('a new pet should go into storage when the island is full');
+  // setting many stored pets free at once: more than 3 move in one go, favourites are refused, the island keeps a pet, berries match one-at-a-time
+  { const six = c.farm.pets.filter(x => !x.lodge).slice(-6).map(x => x.id);
+    r = await c.farmDo({ t: 'lodge', ids: six, on: true }); if (r.err || six.some(id => !r.farm.pets.find(x => x.id === id).lodge)) fail('store 6 pets at once ' + r.err);
+    const inside = r.farm.pets.filter(x => x.lodge), go = inside.slice(0, 5).map(x => x.id), favId = inside[5].id, n0 = r.farm.pets.length, b0 = r.farm.inv.berries || 0;
+    await c.farmDo({ t: 'fav', id: favId, on: true });
+    r = await c.farmDo({ t: 'free', ids: [...go, favId] }); if (!r.err || r.farm.pets.length !== n0) fail('a favourite was let go in a group');
+    r = await c.farmDo({ t: 'free', ids: [...go, 'nope'] }); if (!r.err || r.farm.pets.length !== n0) fail('a group with a missing pet was let go');
+    r = await c.farmDo({ t: 'free', ids: r.farm.pets.filter(x => !x.lodge).map(x => x.id) }); if (!r.err || r.farm.pets.length !== n0) fail('the whole island was let go');
+    const want = r.farm.pets.filter(x => go.includes(x.id)).reduce((t, x) => t + 3 + Math.min(x.lv, 12), 0);
+    r = await c.farmDo({ t: 'free', ids: [...go, ...go] }); if (r.err || r.did !== 'free' || r.n !== 5 || r.farm.pets.length !== n0 - 5 || r.farm.pets.some(x => go.includes(x.id))) fail('free 5 at once ' + r.err);
+    if (r.got !== want || r.farm.inv.berries !== b0 + want) fail('group free berries ' + [r.got, want, r.farm.inv.berries, b0]);
+    if (!r.farm.pets.find(x => x.id === favId)) fail('the favourite left'); }
   // the Pet Museum: a 3x3 landmark behind farmhouse level 6 whose levels need album pages, not a bigger farmhouse
   r = await c.farmDo({ t: 'place', type: 'museum', x: 16, y: 1, r: 0 }); if (!r.err) fail('museum below farmhouse 6');
   await c.farmDo({ t: 'open', test: { house: 6 } });
