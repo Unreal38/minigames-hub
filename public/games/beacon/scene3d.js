@@ -776,6 +776,7 @@ export function createScene(canvas, opts = {}) {
         if (e.fl & 4) { if (!e.vine) { e.vine = new THREE.Mesh(rootGeo, toonOf('#4f9e48')); e.g.add(e.vine); } e.vine.visible = true; e.vine.position.y = .25; e.vine.rotation.y = T * 2; } else if (e.vine) e.vine.visible = false;
         if ((e.fl & 32) && !few && Math.random() < dt * 14) fx.rise(P(e.x + (Math.random() - .5) * .6, .6, e.z + (Math.random() - .5) * .6), { color: ['#ff7a2f', '#ffd34d'], size: .22, life: .5, speed: 1.8, wobble: .4 });
         if ((e.fl & 8) && !few && Math.random() < dt * 6) fx.rise(P(e.x + (Math.random() - .5) * .7, 1.3, e.z + (Math.random() - .5) * .7), { color: ['#9fd6ff'], size: .18, life: .5, speed: -1.2, wobble: .1 });
+        if ((e.fl & 1024) && Math.random() < dt * (few ? 5 : 14)) { const a = Math.random() * 6.28; fx.sparkle(P(e.x + Math.cos(a) * .9, .2 + Math.random() * 1.6, e.z + Math.sin(a) * .9), { n: 1, colors: ['#bfe9ff', '#7fd1ff', '#ffffff'], r: .15, size: .22 }); } // flying home: a swirl of light
         if ((e.fl & 512) && Math.random() < dt * (few ? 3 : 9)) fx.sparkle(P(e.x + Math.sin(T * 3 + e.id) * .7, 1.2 + Math.sin(T * 5) * .2, e.z + Math.cos(T * 3 + e.id) * .7), { n: 1, colors: ['#fff27a', '#ffd34d'], r: .2, size: .2 }); // a firefly jar
         if ((e.fl & 256) && !few && Math.random() < dt * 4) fx.sparkle(P(e.x, 1.6, e.z), { n: 1, colors: ['#ffffff', '#cfe8ff'], r: .5, size: .18 });
         if ((e.fl & 64) && !few && Math.random() < dt * 40) fx.burst(P(e.x, .5, e.z), { n: 1, colors: [TEAM_COL[e.team], '#ffffff'], speed: .3, up: .3, size: .35, life: .3, shape: DOT, grav: 0 });
@@ -844,7 +845,7 @@ export function createScene(canvas, opts = {}) {
   return {
     build, setEnts, setGlades, glowGlade, setMine, setMeId, setSeats, setPets, onEv, aim, mark, hover, target, setPreview, lookAt, setZoom, toScreen, ground, pick, entInfo, cheer,
     shake: a => shake.kick(a),
-    fogCanvas: () => fogCv, heroes: () => [...ents.values()].filter(e => e.k === 'h' && !e.gone && e.g.visible && !(e.fl & 1)).map(e => ({ id: e.id, seat: e.seat, x: e.x, z: e.z, top: e.sy || 2, team: e.team })),
+    fogCanvas: () => fogCv, heroes: () => [...ents.values()].filter(e => e.k === 'h' && !e.gone && e.g.visible && !(e.fl & 1)).map(e => ({ id: e.id, seat: e.seat, x: e.x, z: e.z, top: e.sy || 2, team: e.team, lv: e.lv || 1, lx: e.x - right.x * 1.02, ly: (e.sy || 2) - right.y * 1.02, lz: e.z - right.z * 1.02 })), // lx/ly/lz: just left of the health bar
     built: () => M?.size,
     stats: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, fps: loop.fps(), ents: ents.size, fx: fx.count() }),
     dispose() {

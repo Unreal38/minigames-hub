@@ -16,7 +16,7 @@ import { icon, rIcon } from './icons.js';
 import {
   Q, MATCH, HEROES, HERO_KEYS, ROLES, RN, STARTER, AB, CDS, MOVES, abOf, ITEMS, ITEM_KEYS, BAG, SEEDS_MAX, BELL, ELS, BEATS, EL_COL, TEAM_COL, HOME_R,
   stat, costFor, bagAfter, mapOf, findPath, stepTo, blocked, los, moveEnd, DASH_SPD, inIsle,
-  MAX_LV, XP_NEED, LIGHT_ROLE, AB_LV,
+  MAX_LV, XP_NEED, LIGHT_ROLE, AB_LV, RECALL,
 } from './rules.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -138,6 +138,8 @@ export function mount(app, ctx) {
       <ol class="bc-feed" id="bc-feed" aria-live="polite"></ol>
       <div class="bc-coach" id="bc-coach" hidden></div>
       <div class="bc-down" id="bc-down" hidden></div>
+      <div class="bc-fly" id="bc-fly" hidden></div>
+      <div class="bc-lamp" id="bc-lamp" hidden></div>
       <canvas class="bc-mini" id="bc-mini" width="180" height="180" aria-label="${L('Map. Click to walk there.', 'Mapa. Kliknij, by tam iść.')}"></canvas>
       <div class="bc-dock" id="bc-dock" hidden>
         <div class="bc-fxrow" id="bc-fx"></div>
@@ -287,6 +289,11 @@ export function mount(app, ctx) {
   }
   const localSpent = [0, 0, 0, 0];
   function bell() { if (!canAct()) return; if (!my?.items?.includes('basket')) { ctx.toast(L("Buy Forager's Basket for the Snack Bell", 'Kup Koszyk zbieracza, żeby mieć Dzwonek')); sfx.bad(); return; } if (cdLeft(3) > 0) { notReady('d'); return; } ctx.act({ t: 'bell' }); guideMark('bell'); }
+  // fly home: stand still and your pet floats back to the home pad (walking, a hit or a power stops it)
+  function flyHome() {
+    if (!canAct()) return; if (my?.home) { ctx.toast(L("You're already home", 'Już jesteś w domu')); return; }
+    if (my?.fly > 0) return; stop(); ctx.act({ t: 'home' }); sfx.set();
+  }
   function seed() { if (!canAct()) return; if (!(my?.seeds > 0)) { ctx.toast(L('No Lantern Seeds. Buy them in the shop.', 'Brak nasion latarenek. Kup je w sklepie.')); sfx.bad(); return; } const p = aimPoint(); ctx.act({ t: 'ward', x: Math.round(p.x * Q), z: Math.round(p.z * Q) }); sfx.place(); }
   function ping(k) { if (!playing() || !inPlay()) return; const p = aimPoint(); ctx.act({ t: 'ping', k, x: Math.round(p.x), z: Math.round(p.z) }); }
 
@@ -297,15 +304,17 @@ export function mount(app, ctx) {
     // name tags over every hero pet you can see (yours too, so you find yourself)
     const hs = scene.heroes();
     for (const [s, el] of tagEls) el._on = false;
-    for (const h of hs) { const el = tagEls.get(h.seat); if (!el) continue; const p = scene.toScreen(h.x, h.top + .2, h.z); if (!p.on) continue; el._on = true; if (el.hidden) el.hidden = false; el.style.transform = `translate3d(${p.x.toFixed(1)}px,${(p.y - 4).toFixed(1)}px,0) translate(-50%,-100%) scale(.86)`; } // pinned right above the health bar
-    for (const [, el] of tagEls) if (!el._on && !el.hidden) el.hidden = true;
+    for (const h of hs) { const el = tagEls.get(h.seat); if (!el) continue; const p = scene.toScreen(h.x, h.top + .2, h.z); if (!p.on) continue; el._on = true; if (el.hidden) el.hidden = false; el.style.transform = `translate3d(${p.x.toFixed(1)}px,${(p.y - 4).toFixed(1)}px,0) translate(-50%,-100%) scale(.86)`; // pinned right above the health bar
+      // the pet's match level, a round badge at the left end of its health bar (Kuba)
+      const lv = el._lv, q = scene.toScreen(h.lx, h.ly, h.lz); if (lv) { if (lv._v !== h.lv) { lv._v = h.lv; lv.textContent = h.lv; } if (lv.hidden) lv.hidden = false; lv.style.transform = `translate3d(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px,0) translate(-80%,-50%)`; } }
+    for (const [, el] of tagEls) if (!el._on && !el.hidden) { el.hidden = true; if (el._lv) el._lv.hidden = true; }
     // floating numbers
     for (let i = pops.length - 1; i >= 0; i--) { const p = pops[i], u = (performance.now() - p.t0) / p.life; if (u >= 1) { p.el.remove(); pops.splice(i, 1); continue; }
       const s = scene.toScreen(p.x, p.y + u * p.rise, p.z); p.el.style.transform = `translate3d(${(s.x + p.dx * u).toFixed(1)}px,${s.y.toFixed(1)}px,0) translate(-50%,-50%) scale(${(u < .12 ? .6 + u / .12 * .7 : 1.3 - Math.min(.3, (u - .12) * 1.5)).toFixed(2)})`; p.el.style.opacity = u > .7 ? (1 - u) / .3 : 1; }
     // hover: what is under the pointer
     if (!touch && pointer.in) { const id = scene.pick(pointer.x, pointer.y, 6, e => e.team !== myTeam || e.k === 'h'); if (id !== hoverId) { hoverId = id; scene.hover(id, my?.reach); const r = byId.get(id); root.classList.toggle('foe', !!(r && r[2] !== myTeam)); } }
     if (armed && scene) scene.aim({ k: armed, hero: myHero(), ...aimPoint() });
-    renderClock(); renderCds(); drawMini(); renderDown();
+    renderClock(); renderCds(); drawMini(); renderDown(); renderFly(); renderLamp();
   }
   const pops = [];
   function pop(x, z, y, html, cls, life = 900, rise = 1.4, dx = null) {
@@ -317,7 +326,8 @@ export function mount(app, ctx) {
     const key = info.map(p => p.name + p.color).join('|') + S.tm.join('') + S.me;
     if (key === tagKey) return; tagKey = key;
     tagsEl.innerHTML = ''; tagEls = new Map(); placer.reset();
-    info.forEach((p, i) => { const el = document.createElement('div'); el.className = `bc-tag bc-t${S.tm[i]}${i === S.me ? ' bc-mine' : ''}${tagCls(p)}`; el.hidden = true; el.innerHTML = tagFace(p) + tagBg(p); tagsEl.append(el); tagEls.set(i, el); });
+    info.forEach((p, i) => { const el = document.createElement('div'); el.className = `bc-tag bc-t${S.tm[i]}${i === S.me ? ' bc-mine' : ''}${tagCls(p)}`; el.hidden = true; el.innerHTML = tagFace(p) + tagBg(p); tagsEl.append(el); tagEls.set(i, el);
+      const lv = document.createElement('div'); lv.className = `bc-hlv bc-t${S.tm[i]}`; lv.hidden = true; tagsEl.append(lv); el._lv = lv; });
   }
 
   // ---------- HUD ----------
@@ -386,7 +396,8 @@ export function mount(app, ctx) {
         <span class="bc-tip"><b>${esc(pName(hero, k))}</b>${esc(powerText(hero, k))}<small>${L(`Ready again after ${CDS[k]} s`, `Gotowe znów po ${CDS[k]} s`)}</small></span></button>`).join('');
     const bellB = my.items.includes('basket') ? `<button type="button" class="bc-ab bc-sm" data-k="d" aria-label="${L('Snack Bell', 'Dzwonek')}"><span class="bc-abi">${icon('bell')}</span>${touch ? '' : '<kbd>D</kbd>'}<i class="bc-cd"></i><em class="bc-cdn"></em><span class="bc-tip"><b>${L('Snack Bell', 'Dzwonek')}</b>${L(`${BELL.dmg} damage to a wild or parade pet within ${BELL.r} m.`, `${BELL.dmg} obrażeń dzikiemu lub paradnemu zwierzakowi w promieniu ${BELL.r} m.`)}</span></button>` : '';
     const seedB = my.seeds > 0 ? `<button type="button" class="bc-ab bc-sm" data-k="f" aria-label="${L('Plant a Lantern Seed', 'Posadź nasiono latarenki')}"><span class="bc-abi">${icon('seed')}</span><em class="bc-n">${my.seeds}</em>${touch ? '' : '<kbd>F</kbd>'}<span class="bc-tip"><b>${L('Lantern Seed', 'Nasiono latarenki')}</b>${L('Plants where you point: lights 9 m of fog for 90 s.', 'Sadzi tam, gdzie wskazujesz: rozjaśnia 9 m mgły na 90 s.')}</span></button>` : '';
-    setHtml($('bc-abs'), ab + bellB + seedB);
+    const homeB = `<button type="button" class="bc-ab bc-sm bc-home${my.fly > 0 ? ' armed' : ''}" data-k="h" aria-label="${L('Fly home', 'Leć do domu')}"><span class="bc-abi">${icon('home')}</span>${touch ? '' : '<kbd>H</kbd>'}<span class="bc-tip"><b>${L('Fly home', 'Leć do domu')}</b>${L(`Stand still for ${RECALL} s and your pet floats home. Walking, a hit or a power stops it.`, `Stój w miejscu ${RECALL} s, a zwierzak poleci do domu. Ruch, cios albo moc to przerywa.`)}</span></button>`;
+    setHtml($('bc-abs'), ab + bellB + seedB + homeB);
   }
   function abIcon(kind) {
     return { dash: '💨', leap: '🦇', hopback: '↩️', heal: '💚', root: '👅', pull: '🪝', blink: '🫧', stomp: '💥', puddle: '💧', triple: '✨', burst: '🎯', ultP: '🌟', ultS: '🛡️' }[kind] || '✨';
@@ -411,6 +422,41 @@ export function mount(app, ctx) {
     setHtml($('bc-items'), h);
   }
   const statLine = I2 => Object.entries(I2.st).filter(([s]) => STN[s]).map(([s, v]) => `<span class="bc-st">+${PCT.has(s) ? Math.round(v * 100) + '%' : v} ${esc(ln(STN[s]))}</span>`).join(' ');
+  // the lamp you stand in (Kuba): what it is, whose light it holds, and what it needs
+  const LAMP_KIND = { lh: ['Gate lamp', 'Latarnia bramy'], near: ['Home lamp', 'Latarnia przy domu'], wing: ['Wing lamp', 'Latarnia skrzydła'], mid: ['Middle lamp', 'Latarnia środka'], heart: ['The Heart', 'Serce'], bay: ['Bay lamp', 'Latarnia zatoki'] };
+  function renderLamp() {
+    const el = $('bc-lamp'); let gi = -1;
+    if (inPlay() && playing() && S?.gl && M?.glades && my && !(my.down > 0)) gi = M.glades.findIndex(q => q.k !== 'home' && Math.hypot(q.x - me.x, q.z - me.z) < q.r);
+    if (gi < 0) { if (!el.hidden) el.hidden = true; return; }
+    const q = M.glades[gi], [p, own, conn, who, can, hold, guard] = S.gl[gi], us = myTeam === 'b' ? 1 : 2, them = 3 - us, k = LAMP_KIND[q.k] || ['Lamp', 'Latarnia'];
+    const sp = us === 1 ? p : -p, ourP = Math.min(100, Math.max(0, sp) * 2), theirP = Math.min(100, Math.max(0, -sp) * 2), lit = Math.abs(p) >= 49, oc = TEAM_COL[myTeam], tc = TEAM_COL[myTeam === 'b' ? 'r' : 'b'];
+    const tag = own === us ? `<em style="background:${oc};color:#fff">${L('Ours', 'Nasza')}</em>` : own === them ? `<em style="background:${tc};color:#fff">${L('Theirs', 'Ich')}</em>` : `<em>${L('Unlit', 'Zgaszona')}</em>`;
+    const tw = q.k === 'lh' && rows.find(r => r[1] === 2 && r[5] > 0 && Math.hypot(r[3] / Q - q.x, r[4] / Q - q.z) < 4);
+    const lines = [];
+    if (tw) lines.push(tw[2] === myTeam ? L('Our Lookout keeps it lit until it falls', 'Nasza wieża trzyma ją zapaloną, dopóki stoi') : L('Their Lookout keeps it lit: knock it down first', 'Ich wieża trzyma ją zapaloną: najpierw ją przewróć'));
+    else if (own === us) {
+      if (!conn) lines.push(L('Cut off from home: it dims. Light a lamp that joins it back.', 'Odcięta od domu: gaśnie. Zapal latarnię, która ją połączy.'));
+      if (who === 3 || who === them) lines.push(L('They are taking it! Stand here to hold it.', 'Przejmują ją! Stój tu, żeby ją utrzymać.'));
+      else if (hold > 0) lines.push(L(`Safe for ${hold} s: they can't take it yet`, `Bezpieczna przez ${hold} s: jeszcze nie mogą jej przejąć`));
+      else if (conn) lines.push(L('Joined to home: it pays acorns and heals you', 'Połączona z domem: daje żołędzie i leczy'));
+    } else {
+      if (own === them && hold > 0) lines.push(L(`Just lit by them: you can take it in ${hold} s`, `Właśnie zapalona przez nich: przejmiesz ją za ${hold} s`));
+      else if (can & us) lines.push(who === 3 ? L('Both teams here: whoever has more pets wins it', 'Obie drużyny tutaj: wygrywa ta z większą liczbą zwierzaków') : L('Stand by the post to light it', 'Stój przy latarni, żeby ją zapalić'));
+      else lines.push(L('Not touching your light yet: light a lamp next to it first', 'Nie dotyka jeszcze waszego światła: najpierw zapal sąsiednią'));
+      if (my.buffs?.jar > 0 && (can & us)) lines.push(L('Your firefly jar lights it at once', 'Twój słoik ze świetlikami zapali ją od razu'));
+    }
+    if (guard) lines.push(L('A wild pet guards it', 'Pilnuje jej dziki zwierzak'));
+    if (q.k === 'heart' && !(S.t > 0 && S.t / 1000 > 300)) lines.push(L('The Nimbowhale comes here after 4:00', 'Chmurowal przylatuje tu po 4:00'));
+    const bar = `<i class="bc-lbar" style="background:linear-gradient(90deg, ${oc} ${ourP}%, #f4efe2 ${ourP}%, #f4efe2 ${100 - theirP}%, ${tc} ${100 - theirP}%)"></i>`;
+    setHtml(el, `<div class="bc-lhead"><span class="bc-abi">${icon('lamp')}</span><b>${esc(L(...k))}</b>${tag}</div>${bar}<small>${lit && own ? L('Fully lit', 'W pełni zapalona') : theirP > 0 ? L(`${theirP}% their light`, `${theirP}% ich światła`) : L(`${ourP}% your light`, `${ourP}% waszego światła`)}</small>${lines.map(t => `<span>${esc(t)}</span>`).join('')}`);
+    if (el.hidden) el.hidden = false;
+  }
+  function renderFly() {
+    const el = $('bc-fly'), left = inPlay() && my?.fly > 0 ? Math.max(0, my.fly - sinceRecv()) : 0;
+    if (!left) { if (!el.hidden) el.hidden = true; return; }
+    setHtml(el, `<span class="bc-abi">${icon('home')}</span><b>${L('Flying home', 'Lecisz do domu')}</b><i style="--f:${(1 - left / (RECALL * 1000)).toFixed(3)}"></i><em>${Math.ceil(left / 1000)}</em>`);
+    if (el.hidden) el.hidden = false;
+  }
   function renderDown() {
     const el = $('bc-down'), r = myRow(), down = inPlay() && playing() && r && (r[8] & 1) && my;
     if (!down) { if (!el.hidden) el.hidden = true; return; }
@@ -686,6 +732,8 @@ export function mount(app, ctx) {
     if (t === 'buff') { if (e.to === S.me) { ctx.toast(e.k === 'cozy' ? L('Cozy buff: +10 hearts a second, 20% shorter cooldowns', 'Przytulność: +10 serc na sekundę, o 20% krótsze odnowienie') : L('Buzz buff: walk 15% faster, attack 25% faster', 'Bzyk: chodzisz o 15% i atakujesz o 25% szybciej')); sfx.set(); } return; }
     if (t === 'whale') { const ours = e.tm === myTeam; big(ours ? L('The Nimbowhale is with us!', 'Chmurowal jest z nami!') : L('They calmed the Nimbowhale', 'Uspokoili Chmurowala'), ours ? L('+15% damage for 90 s and a firefly jar each', '+15% obrażeń na 90 s i słoik ze świetlikami dla każdego') : '', 2000, ours ? '#7fd1ff' : '#ff7a6a'); sfx.win(); return; }
     if (t === 'back') { if (mineB) { adopt(); sfx.join(); } return; }
+    if (t === 'homed') { if (mineB) { adopt(); sfx.join(); } return; }
+    if (t === 'homeX') { if (mineB) { ctx.toast(L('Flying home stopped', 'Lot do domu przerwany')); sfx.bad(); } return; }
     if (t === 'bell') { if (mineA) snd.crit(); return; }
     if (t === 'ping') { const col = e.k === 'go' ? '#7be36a' : e.k === 'care' ? '#ffd34d' : '#ff5a4a'; pings.push({ x: e.x, z: e.z, c: col, t: performance.now() }); sfx.tick(); if (e.s !== S.me) ctx.toast(`${nameOf(e.s)}: ${e.k === 'go' ? L('Go!', 'Naprzód!') : e.k === 'care' ? L('Careful!', 'Uwaga!') : L('Help!', 'Pomocy!')}`); return; }
     if (t === 'wave') { if (e.v === 1) { big(L('The parades set off!', 'Parady ruszają!'), L('Walk out with yours', 'Wyjdź ze swoją'), 1800); sfx.turn(); } return; }
@@ -796,7 +844,8 @@ export function mount(app, ctx) {
     if (k === 'q' || k === 'e' || k === 'r') { arm(k); e.preventDefault(); return; }
     if (k === 'd') { bell(); e.preventDefault(); return; }
     if (k === 'f') { seed(); e.preventDefault(); return; }
-    if (k === 's' || k === 'h') { stop(); return; }
+    if (k === 's') { stop(); return; }
+    if (k === 'h') { flyHome(); e.preventDefault(); return; }
     if (k === '1' || k === '2' || k === '3') { ping(['go', 'care', 'help'][+k - 1]); return; }
   };
   const onKeyUp = e => { if (castStyle !== 'release' || !armed || e.key.toLowerCase() !== armed) return; const p = aimPoint(); cast(armed, p.x, p.z); };
@@ -809,7 +858,7 @@ export function mount(app, ctx) {
   root.addEventListener('pointerdown', e => {
     const b = e.target.closest('.bc-ab'); if (!b) return; e.preventDefault(); e.stopPropagation();
     const k = b.dataset.k;
-    if (k === 'd') { bell(); return; } if (k === 'f') { seed(); return; }
+    if (k === 'd') { bell(); return; } if (k === 'f') { seed(); return; } if (k === 'h') { flyHome(); return; }
     if (!touch) { arm(k); return; }
     if (!canAct()) return; if (cdLeft(KI[k]) > 0) { notReady(k); return; }
     const hero = myHero(), sp = AB[abOf(hero, k)];

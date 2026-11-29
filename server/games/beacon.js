@@ -14,7 +14,7 @@
 import {
   Q, SIZES, PICK_MS, TEAM_MS, LOAD_MS, MATCH, ECON, WAVE, RESPAWN, MAX_LV, XP_NEED, VR, HOME_R, BEATS, HEROES, HERO_KEYS, AB, CDS, MOVES, abOf, ITEMS,
   STARTER, BAG, SEEDS_MAX, WARDS_MAX, SELL, BELL, BUFF_S, stat, costFor, bagAfter, mapOf, grassAt, blocked, los, sight,
-  findPath, stepTo, nearestFree, moveEnd, DASH_SPD, LIGHT, LIGHT_ROLE, CAMP, JAR, WEB, STARTERS, freeOn, AB_LV,
+  findPath, stepTo, nearestFree, moveEnd, DASH_SPD, LIGHT, LIGHT_ROLE, CAMP, JAR, WEB, STARTERS, freeOn, AB_LV, RECALL,
 } from '../../public/games/beacon/rules.js';
 import { randomAv } from '../../public/avatar.js';
 import { cleanSeats } from '../seats.js';
@@ -263,6 +263,7 @@ function nearestFoe(G, a, range, pref) {
 }
 function hit(G, src, dst, dmg, c = 0, now = Date.now()) {
   if (!alive(dst)) return 0;
+  if (dst.homeAt && dmg > 0) stopHome(G, dst);
   let mult = 1; const sh = src && src.k === 'h';
   if (src && src.k === 'c' && dst.k === 'h') mult *= LIGHT_ROLE[HEROES[dst.hero].role].campHit || 1;
   if (sh) {
@@ -396,8 +397,16 @@ function firstOnLine(G, a, dx, dz, len, w) {
   return best;
 }
 function push(G, e, dx, dz, d) { if (e.k === 't' || e.k === 'B' || e.k === 'w') return; const p = { x: e.x, z: e.z }; for (let k = 0; k < 12; k++) if (!stepTo(G.map, p, dx, dz, d / 12)) break; e.x = p.x; e.z = p.z; if (e.k === 'h') e.snap++; }
+// Fly home: stand still for RECALL seconds and float back to the home pad
+function startHome(G, e, now) {
+  if (e.down > 0 || e.dash || e.homeAt || atHome(G, e)) return false;
+  e.homeAt = now + RECALL * 1000; e.homeX = e.x; e.homeZ = e.z; e.moving = false; e.tgt = 0;
+  pushEv(G, { t: 'home', b: e.id }); G.dirty = true; return true;
+}
+function stopHome(G, e) { if (!e.homeAt) return; e.homeAt = 0; pushEv(G, { t: 'homeX', b: e.id }); G.dirty = true; }
 export function cast(G, a, k, tx, tz, now = Date.now()) {
   if (!alive(a) || a['cd' + k] > 0 || (a.lv || 1) < (AB_LV[k] || 1)) return false; // powers open with match levels
+  if (a.homeAt) stopHome(G, a);
   const kind = abOf(a.hero, k), spec = AB[kind], T = HEROES[a.hero], M = G.map;
   if (a.rooted > 0 && MOVES.has(kind)) return false;
   let dx = tx - a.x, dz = tz - a.z; const dl = Math.hypot(dx, dz);
@@ -610,6 +619,11 @@ function heroStep(G, e, dt, now) {
     if (u >= 1) { e.dash = null; e.repAt = now; e.bad = 0; }
     return;
   }
+  if (e.homeAt) {
+    if (e.moving || e.rooted > 0 || Math.hypot(e.x - e.homeX, e.z - e.homeZ) > .4) stopHome(G, e);
+    else if (now >= e.homeAt) { e.homeAt = 0; const sp = M.spawn(e.team); e.x = sp.x; e.z = sp.z + (rnd() - .5) * 3; e.path = null; e.tgt = 0; e.snap++; pushEv(G, { t: 'homed', b: e.id }); G.dirty = true; return; }
+    else return; // standing still while the balloon fills: no walking, no attacks
+  }
   const bot = G.seats[e.s].bot;
   const moved = bot ? botStep(G, e, dt, now) : e.moving;
   if (heroSt(e, 'momentum')) { e.walkT = moved ? e.walkT + dt : Math.max(0, e.walkT - dt); if (e.walkT > 2 && !e.momentumReady) e.momentumReady = true; }
@@ -667,7 +681,10 @@ function botStep(G, e, dt, now) {
   if (Math.hypot(e.x - base.x, e.z - base.z) < HOME_R && (e.shopT = (e.shopT || 0) - dt) <= 0) { e.shopT = 1.5; botBuy(G, e); }
   if (e.hp < e.max * .25) e.retreat = true; if (e.retreat && e.hp > e.max * .9) e.retreat = false;
   e.think -= dt; if (e.think <= 0) { e.think = B.think * (.8 + rnd() * .4); botCast(G, e, now); }
-  if (e.retreat) { const hx = base.x + (e.team === 'b' ? 4 : -4); return walkTo(G, e, hx, base.z, dt); }
+  if (e.retreat) { const hx = base.x + (e.team === 'b' ? 4 : -4);
+    // far from home with nobody close: fly home instead of walking
+    if (Math.hypot(e.x - base.x, e.z - base.z) > 25 && !G.E.some(o => o.k === 'h' && o.team !== e.team && alive(o) && dist(o, e) < 12) && startHome(G, e, now)) return false;
+    return walkTo(G, e, hx, base.z, dt); }
   // our Beacon is being snuffed (someone is at it): everyone close enough runs home to stand guard
   if (G.sn[other(e.team)] > 0 && G.E.some(o => o.k === 'h' && o.team !== e.team && alive(o) && Math.hypot(o.x - base.x, o.z - base.z) < LIGHT.snuffR + 5) && Math.hypot(e.x - base.x, e.z - base.z) < 50) { const f = nearestFoe(G, e, e.range + 2, 'h'); if (f && inReach(G, e, f)) { attackOn(G, e, f, now); return false; } return walkTo(G, e, base.x + (e.team === 'b' ? 3 : -3), base.z - (e.team === 'b' ? 3 : -3), dt); }
   // the way to their Beacon is open: go and snuff it (with the parade, or late, or when they are down)
@@ -753,6 +770,7 @@ export function act(G, s, a) {
   if (a.t === 'buy') return buy(G, e, String(a.k), String(a.el || ''));
   if (a.t === 'sell') return sell(G, e, a.i | 0);
   if (a.t === 'bell') return ringBell(G, e, now);
+  if (a.t === 'home') return startHome(G, e, now);
   if (a.t === 'ward') return plant(G, e, +a.x / Q, +a.z / Q);
   if (a.t === 'ping' && ['go', 'care', 'help'].includes(a.k)) { if (now - (e.pingAt || 0) < 700) return false; e.pingAt = now; pushEv(G, { t: 'ping', tm: e.team, s, k: a.k, x: Math.round(+a.x || 0), z: Math.round(+a.z || 0) }); return true; }
   return false;
@@ -792,12 +810,12 @@ export function view(G, s) {
   if (G.stage === 'load' || G.stage === 'end' || (G.stage === 'play' && (G.full || s < 0))) out.pets = G.seats.map((x, i) => { const f = x.farm?.[G.pick[i]]; return f ? [f.n, f.look || null] : null; });
   if (G.stage === 'play' || G.stage === 'end') {
     // every thing this seat's team can see: [id, kind, team, x, z, hp, max, face, flags, a, b]
-    // flags: 1 down, 2 in grass, 4 rooted, 8 slowed, 16 shield, 32 burning, 64 dashing, 128 targetable, 256 nimbus, 512 carries a jar
+    // flags: 1 down, 2 in grass, 4 rooted, 8 slowed, 16 shield, 32 burning, 64 dashing, 128 targetable, 256 nimbus, 512 carries a jar, 1024 flying home
     out.e = [];
     for (const e of G.E) {
       if (e.k === 'm' && e.hp <= 0) continue;
       if (!seen(G, e, team) && !(e.k === 'h' && e.down > 0)) continue;
-      const f = (e.down > 0 ? 1 : 0) | (e.gp >= 0 ? 2 : 0) | (e.rooted > 0 ? 4 : 0) | (e.slow > 0 ? 8 : 0) | (e.absorb > 0 ? 16 : 0) | (e.burn > 0 ? 32 : 0) | (e.dash ? 64 : 0) | ((e.k === 'B' ? snuffOpen(G, other(e.team)) : targetable(G, e)) ? 128 : 0) | (e.buffs?.nimbus > 0 ? 256 : 0) | (e.buffs?.jar > 0 ? 512 : 0) | ((e.dead > 0) ? 1 : 0);
+      const f = (e.down > 0 ? 1 : 0) | (e.gp >= 0 ? 2 : 0) | (e.rooted > 0 ? 4 : 0) | (e.slow > 0 ? 8 : 0) | (e.absorb > 0 ? 16 : 0) | (e.burn > 0 ? 32 : 0) | (e.dash ? 64 : 0) | ((e.k === 'B' ? snuffOpen(G, other(e.team)) : targetable(G, e)) ? 128 : 0) | (e.buffs?.nimbus > 0 ? 256 : 0) | (e.buffs?.jar > 0 ? 512 : 0) | (e.homeAt ? 1024 : 0) | ((e.dead > 0) ? 1 : 0);
       const a = e.k === 'h' ? HERO_KEYS.indexOf(e.hero) : e.k === 'm' || e.k === 'c' ? SPS.indexOf(e.sp) : e.k === 't' ? e.lane : e.k === 'd' ? e.s : 0;
       const b = e.k === 'h' ? e.s * 100 + e.lv : e.k === 'm' ? (e.ranged ? 1 : 0) : e.k === 't' ? e.tier : e.k === 'c' ? (e.buff === 'cozy' ? 1 : e.buff === 'buzz' ? 2 : 0) : e.k === 'd' ? Math.round(e.life) : 0;
       out.e.push([e.id, KC[e.k], e.team, qn(e.x), qn(e.z), Math.max(0, Math.round(e.hp)), e.max, Math.round(e.face * 100), f, a, b]);
@@ -805,7 +823,7 @@ export function view(G, s) {
     if (me) out.my = { id: me.id, ac: me.ac, items: me.items, seeds: me.seeds, charm: me.charm, lv: me.lv, xp: Math.round(me.xp), down: Math.max(0, me.down), snap: me.snap,
       cd: [me.cdq, me.cde, me.cdr, me.cdd].map(v => Math.round(v * 10) / 10), cdm: ['q', 'e', 'r'].map(k => Math.round(CDS[k] * (1 - Math.min(.4, heroSt(me, 'haste'))) * 10) / 10),
       buffs: Object.fromEntries(Object.entries(me.buffs).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v)])), rooted: me.rooted > 0 ? 1 : 0, slow: me.slow > 0 ? 1 : 0, fx: Object.fromEntries(Object.entries({ root: me.rooted, slow: me.slow, burn: me.burn, cut: me.cutT, shield: me.absorb > 0 ? (me.absorbT || 1) : 0 }).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.ceil(v)])),
-      spd: Math.round(heroSpeed({ ...me, rooted: 0 }) * 100) / 100, reach: Math.round(reachOf(me) * 10) / 10, home: atHome(G, me) ? 1 : 0, dash: me.dash ? [qn(me.dash.tx), qn(me.dash.tz)] : null };
+      spd: Math.round(heroSpeed({ ...me, rooted: 0 }) * 100) / 100, reach: Math.round(reachOf(me) * 10) / 10, home: atHome(G, me) ? 1 : 0, fly: me.homeAt ? Math.max(0, me.homeAt - now) : 0, dash: me.dash ? [qn(me.dash.tx), qn(me.dash.tz)] : null };
     // the glades (everyone sees the whole map of light): [light -50..50, owner 0/1 blue/2 red, joined to home, who stands there, who can light it 1 blue 2 red, seconds it can't be taken yet, a wild pet guards it]
     out.gl = G.gl.map((g, i) => [Math.round(g.p * 50), g.own === 'b' ? 1 : g.own === 'r' ? 2 : 0, g.conn, g.who, G.map.glades[i].k === 'home' ? 0 : (g.own !== 'b' && canLight(G, i, 'b') ? 1 : 0) | (g.own !== 'r' && canLight(G, i, 'r') ? 2 : 0), g.own && g.hold > 0 ? Math.ceil(g.hold) : 0, guarded(G, i) ? 1 : 0]);
     out.lit = G.lit; out.sn = { b: Math.round(G.sn.b * 100), r: Math.round(G.sn.r * 100) };

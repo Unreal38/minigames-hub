@@ -1,7 +1,7 @@
 // Beacon Brawl test: options, teams and seats, the teams and pick stages (hidden enemy picks, one pet per team),
 // moves the server refuses, fog in the view, and whole bot matches on a fake clock that must end with a winner.
 import * as bc from '../server/games/beacon.js';
-import { HEROES, HERO_KEYS, MATCH, PICK_MS, LOAD_MS, Q, STARTERS, freeOn } from '../public/games/beacon/rules.js';
+import { HEROES, HERO_KEYS, MATCH, PICK_MS, LOAD_MS, Q, STARTERS, freeOn, RECALL } from '../public/games/beacon/rules.js';
 import { dayOf } from '../server/day.js';
 import { SPECIES } from '../public/games/farm/data.js';
 
@@ -87,6 +87,23 @@ const toPlay = G => { for (let t = 0; t < PICK_MS + 60000 && G.stage !== 'play';
   me.lv = 2; if (!bc.act(G, a, { t: 'c', k: 'e', x: (me.x + 3) * Q, z: me.z * Q })) fail('E refused at level 2');
   if (bc.act(G, a, { t: 'c', k: 'r', x: (me.x + 3) * Q, z: me.z * Q })) fail('R cast at level 2');
   me.lv = 4; if (!bc.act(G, a, { t: 'c', k: 'r', x: (me.x + 3) * Q, z: me.z * Q })) fail('R refused at level 4');
+}
+
+// ----- fly home: standing still floats you home; walking or a hit stops it -----
+{
+  const G = bc.create(ppl(1), { seats: 6 }); bc.act(G, 0, { t: 'lock', v: 'sproutle' }); toPlay(G);
+  const me = G.heroOf[0], b = G.map.base[G.tm[0]];
+  G.waveAt = now + 1e9; for (const e of G.E) if (e !== me && (e.k === 'h' || e.k === 'c' || e.k === 'w')) e.down = 1e9, e.dead = 1;
+  if (bc.act(G, 0, { t: 'home' })) fail('flew home while at home');
+  const out = () => { me.x = 0; me.z = 0; me.moving = false; me.repAt = now; };
+  out(); if (!bc.act(G, 0, { t: 'home' })) fail('fly home refused away from home');
+  if (!(bc.view(G, 0).my.fly > 0)) fail('view should show the fly-home countdown');
+  step(G, (RECALL - 1) * 1000); if (Math.hypot(me.x, me.z) > .5) fail('flew home too soon');
+  step(G, 1500); if (Math.hypot(me.x - b.x, me.z - b.z) > 9) fail('fly home did not bring the pet home');
+  out(); bc.act(G, 0, { t: 'home' }); step(G, 1000); bc.act(G, 0, { t: 'p', x: .5 * Q, z: 0, f: 0, m: 1 }); step(G, 100);
+  if (me.homeAt) fail('walking should stop flying home');
+  out(); me.moving = false; bc.act(G, 0, { t: 'home' }); step(G, 500); me.hp -= 1; bc.act(G, 0, { t: 'c', k: 'q', x: 3 * Q, z: 0 });
+  if (me.homeAt) fail('a power should stop flying home');
 }
 
 // ----- Light the isle: light a glade that touches ours, not one that doesn't; a cut-off glade dims; no snuffing at the start -----
