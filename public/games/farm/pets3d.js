@@ -1018,7 +1018,7 @@ const BODY = {
     earsR(g, { p: [0, b.p[1] + r * .1, 0], r: r * 1.05 }, K.a, K.b, 1); Sp(g, r * .34, '#fff3df', [0, b.p[1] - r * .12, r * .82], [1.3, .8, .7]);
     for (let i = 0; i < 2; i++) Sp(g, 1, mix(K.a, '#c98a5a', .3), [0, b.p[1] - r * (.25 + i * .32), -.02], [r * (1.0 - i * .09), .07, r * (1.0 - i * .09)]);
     const ring = Grp(g, [0, b.p[1] - r * .05, 0], [.3, 0, .22]); To(ring, [r * 1.45, .09, 4, 22], K.b, [0, 0, 0], [PI / 2, 0, 0], [1, 1, .35]); To(ring, [r * 1.22, .06, 4, 22], mix(K.b, '#ffffff', .5), [0, 0, 0], [PI / 2, 0, 0], [1, 1, .35]);
-    if (F) Sp(g, .14 + F * .03, '#e9e4ff', [r * 1.414, b.p[1] + r * .25 + .12, r * .09], null, 1); // the moon rides on the ring if (F === 2) Oc(g, .09, GL('#fff3a0', .8), [-r * 1.4, b.p[1] + r * 1.1, -.2], [1, 1.5, 1]);
+    if (F) Sp(g, .14 + F * .03, '#e9e4ff', [r * 1.5, b.p[1] + r * .9, .2], null, 1); // its moon floats free on purpose (Kuba likes it): leave it off the ring if (F === 2) Oc(g, .09, GL('#fff3a0', .8), [-r * 1.4, b.p[1] + r * 1.1, -.2], [1, 1.5, 1]);
     return A;
   },
   // ---------- Legend Isle: pets from old stories (far expeditions) ----------
