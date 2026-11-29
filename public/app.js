@@ -3007,7 +3007,7 @@ function showInvite(m) {
   if (!validCode(m.code || '') || st.room?.code === m.code) return;
   const g = esc((GAMES[m.game] || {}).name || ''), busy = st.game && st.lastState?.ph === 'play';
   $inv.innerHTML = `${avatarHtml(m.color, m.av, 46, frameCls(m.fl))}<div class="ivtx"><b>${nameHtml(m.from, m.fl)}</b><span>${g ? L(`invites you to play ${g}`, `zaprasza cię do gry: ${g}`) : L('invites you to their table', 'zaprasza cię do stołu')}</span>${st.room ? `<small>${busy ? L('Joining leaves the game you are in.', 'Dołączenie oznacza wyjście z obecnej gry.') : L('Joining leaves your table.', 'Dołączenie oznacza wyjście od twojego stołu.')}</small>` : ''}</div>
-    <button type="button" class="btn sm m" data-iv="join">${L('Join', 'Dołącz')}</button><button type="button" class="btn sm ghost-ink" data-iv="no" aria-label="${L('No thanks', 'Nie, dziękuję')}">✕</button>`;
+    <button type="button" class="btn sm m" data-iv="join">${L('Join', 'Dołącz')}</button><button type="button" class="ivx" data-iv="no" aria-label="${L('No thanks', 'Nie, dziękuję')}" title="${L('No thanks', 'Nie, dziękuję')}">×</button>`;
   $inv.dataset.code = m.code; $inv.hidden = false; sfx.join();
   clearTimeout(invTimer); invTimer = setTimeout(hideInvite, 60_000);
 }
