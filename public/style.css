@@ -2450,7 +2450,9 @@ body.night .arenaban { background: linear-gradient(135deg, #2a2156, #1b1a44 55%,
 .ab-way:not(.w) span { color: var(--soft-on-acc); }
 .ab-status { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: stretch; margin-top: auto; }
 .ab-badge { display: flex; align-items: center; gap: 10px; border: 2.5px solid var(--ink); border-radius: 14px; padding: 6px 12px 6px 10px; background: var(--card); max-width: 300px; }
-.ab-badge b { font-family: var(--fd); font-size: 15px; display: block; } .ab-badge span { font-size: 12.5px; color: var(--soft-tx); display: block; line-height: 1.25; }
+.ab-badge { color: var(--on-paper); font: inherit; text-align: left; cursor: pointer; } .ab-badge:focus-visible { outline: 3px solid var(--mint); outline-offset: 2px; }
+.ab-bt { min-width: 0; } .ab-badge b { font-family: var(--fd); font-size: 15px; display: block; } .ab-bt span { font-size: 12.5px; color: var(--soft-tx); display: block; line-height: 1.25; }
+.ab-more { font-style: normal; font-family: var(--fd); font-size: 22px; margin-left: auto; padding-left: 4px; opacity: .7; }
 .tgem { display: inline-block; width: 16px; height: 16px; flex: none; border-radius: 4px; border: 2.5px solid var(--ink); background: var(--c); transform: rotate(45deg); margin: 0 5px; vertical-align: -2px; box-sizing: border-box; }
 .tgem.off { background: none; border-style: dashed; border-color: currentColor; opacity: .6; }
 body.night .ab-tabs button:not([aria-selected="true"]) { background: #00000047; color: #b5afe0; }
@@ -2846,3 +2848,10 @@ body:has(.modal) #sitebar .sb.tsb:not(.hot) { display: none; }
 body.night .atwait i { background: #fff; }
 @media (prefers-reduced-motion: no-preference) { .atwait i { animation: atw 1.2s infinite ease-in-out; } .atwait i:nth-child(2) { animation-delay: .2s; } .atwait i:nth-child(3) { animation-delay: .4s; } }
 @keyframes atw { 0%, 80%, 100% { opacity: .25; transform: none; } 40% { opacity: 1; transform: translateY(-5px); } }
+
+/* the Arena's ranks list */
+.arlist { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.arlist li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; border: 2.5px solid var(--ink); border-radius: 12px; padding: 7px 12px 7px 8px; background: var(--card); color: var(--on-paper); }
+.arlist li .tgem { width: 20px; height: 20px; border-radius: 5px; } .arlist b { font-family: var(--fd); font-size: 17px; } .arlist span { color: var(--soft-tx); font-variant-numeric: tabular-nums; }
+.arlist li.you { background: var(--hi-tint, var(--card)); box-shadow: 0 0 0 3px var(--lantern); }
+.arlist em { grid-column: 2; font-style: normal; font-family: var(--fd); font-size: 14px; } .arlist .arbar { grid-column: 2 / 4; height: 8px; border-radius: 999px; border: 2px solid var(--ink); background: var(--paper); overflow: hidden; display: block; } .arbar > i { display: block; height: 100%; background: var(--lantern); }

@@ -11,7 +11,7 @@ import { EMOJI, FOODS, floatAt } from './react.js';
 import { COS, WORN, decorOf, DECOR_SLOTS, PIECES, PIECE_SLOTS, piecesOf, cosItem, cosPrice, cosOnSale, cosSeason, cosHas, earnProgress, flairOf, stickersOf, STICKERS, nameHtml, titleHtml, frameCls, cardBg, cardBgCls, pbSync, cosPackIds, emotesOf, EMOTE_BAR, EMOTE_ICO } from './cosmetics.js';
 import { playWinFx, setSeatFx, setMyFx, winPic } from './winfx.js';
 import { petImg, petPics } from './petpic.js';
-import { seasonLabel, daysLeft, tierName, tierCol, BADGE_MIN } from './arena.js';
+import { seasonLabel, daysLeft, tierName, tierCol, tierPart, TIERS, START, BADGE_MIN } from './arena.js';
 import { skinPic, skinPicNow } from './skinpic.js';
 import { progress, rankOf, nextRankOf, RANKS, STAR_EVERY } from './ranks.js';
 import { srvText } from './lang/server.js';
@@ -2438,9 +2438,23 @@ const arenaName = m => m === 'b' ? GAMES.beacon?.name || 'Beacon Brawl' : PB_NAM
 const tierGem = (t, cls = '') => `<i class="tgem ${cls}" style="--c:${tierCol(t)}" aria-hidden="true"></i>`;
 function arenaBadgeHtml(m) {
   const a = st.me?.ar, x = a?.[m], season = a ? seasonLabel(a.s, PL) : '';
-  if (!st.me?.user) return `<div class="ab-badge none"><div><b>${L('Ranked needs an account', 'Rankingowe wymagają konta')}</b><span>${season}</span></div></div>`;
-  if (!x?.n) return `<div class="ab-badge none">${tierGem(1, 'off')}<div><b>${L('No rank yet', 'Jeszcze bez rangi')}</b><span>${L(`${season} · play ${BADGE_MIN} ranked games for a badge`, `${season} · zagraj ${BADGE_MIN} gier rankingowych po odznakę`)}</span></div></div>`;
-  return `<div class="ab-badge">${tierGem(x.t)}<div><b>${tierName(x.t, PL)} · ${num(x.r)}</b><span>${season} · ${L(`${x.w} won of ${x.n}`, `wygrane: ${x.w} z ${x.n}`)}${x.n < BADGE_MIN ? L(` · badge after ${BADGE_MIN - x.n} more`, ` · odznaka za ${BADGE_MIN - x.n}`) : ''}</span></div></div>`;
+  if (!st.me?.user) return `<button type="button" class="ab-badge none" data-act="aranks" data-mode="${m}" title="${L('See all ranks', 'Zobacz wszystkie rangi')}"><span class="ab-bt"><b>${L('Ranked needs an account', 'Rankingowe wymagają konta')}</b><span>${season}</span></span><i class="ab-more" aria-hidden="true">›</i></button>`;
+  if (!x?.n) return `<button type="button" class="ab-badge none" data-act="aranks" data-mode="${m}" title="${L('See all ranks', 'Zobacz wszystkie rangi')}">${tierGem(1, 'off')}<span class="ab-bt"><b>${L('No rank yet', 'Jeszcze bez rangi')}</b><span>${L(`${season} · play ${BADGE_MIN} ranked games for a badge`, `${season} · zagraj ${BADGE_MIN} gier rankingowych po odznakę`)}</span></span><i class="ab-more" aria-hidden="true">›</i></button>`;
+  return `<button type="button" class="ab-badge" data-act="aranks" data-mode="${m}" title="${L('See all ranks', 'Zobacz wszystkie rangi')}">${tierGem(x.t)}<span class="ab-bt"><b>${tierName(x.t, PL)} · ${num(x.r)}</b><span>${season} · ${L(`${x.w} won of ${x.n}`, `wygrane: ${x.w} z ${x.n}`)}${x.n < BADGE_MIN ? L(` · badge after ${BADGE_MIN - x.n} more`, ` · odznaka za ${BADGE_MIN - x.n}`) : ''}</span></span><i class="ab-more" aria-hidden="true">›</i></button>`;
+}
+// The ranks list (Kuba 2026-11-29: pressing the rank shows every rank): each tier with the rating it starts at, yours marked.
+function openArenaRanks(m) {
+  m = m === 'p' ? 'p' : 'b'; const a = st.me?.ar, x = a?.[m], cur = x?.n ? x.t : -1;
+  const rows = TIERS.map((t, i) => ({ t, i })).reverse().map(({ t, i }) => { const hi = TIERS[i + 1]?.[1], mine = i === cur;
+    return `<li class="${mine ? 'you' : ''}">${tierGem(i)}<b>${tierName(i, PL)}</b><span>${hi ? `${num(t[1])} – ${num(hi - 1)}` : `${num(t[1])}+`}</span>${mine ? `<em>${L(`You: ${num(x.r)}`, `Ty: ${num(x.r)}`)}</em><i class="arbar"><i style="width:${Math.round(tierPart(x.r) * 100)}%"></i></i>` : ''}</li>`; }).join('');
+  const sheet = modal(`<h2>${L('Ranks', 'Rangi')} · ${esc(arenaName(m))}</h2>
+    <p class="rknote">${a ? `${seasonLabel(a.s, PL)}. ` : ''}${L(`Everyone starts a season at ${num(START)} rating. Ranked wins raise it and losses lower it, more against stronger opponents. When the season ends the rating starts again, and the best rank you reached stays on your profile as a badge if you played ${BADGE_MIN} ranked games.`, `Każdy zaczyna sezon z rankingiem ${num(START)}. Wygrane w grach rankingowych go podnoszą, a porażki obniżają, mocniej w starciu z silniejszymi. Po sezonie ranking zaczyna się od nowa, a najwyższa zdobyta ranga zostaje na profilu jako odznaka, jeśli masz ${BADGE_MIN} gier rankingowych.`)}</p>
+    <ol class="arlist">${rows}</ol>
+    <div class="row" style="margin-top:14px"><button type="button" class="btn" data-x="close">${L('Done', 'Gotowe')}</button><button type="button" class="btn w" data-board>${L('Season ranking', 'Ranking sezonu')}</button></div>`);
+  sheet.el.addEventListener('click', e => {
+    if (e.target.closest('[data-x]')) { sfx.click(); return sheet.close(); }
+    if (e.target.closest('[data-board]')) { sfx.click(); sheet.close(); st.rkTab = 'ar-' + m; LS.set('ct_rk', st.rkTab); send({ t: 'rankings', game: st.rkTab }); paintRankings(); openRankings(); }
+  });
 }
 function arenaOpenHtml(m) {
   if (m === 'b') {
@@ -3871,6 +3885,7 @@ $app.addEventListener('click', e => {
   if (act === 'home') { if (st.room) send({ t: 'leave' }); else go('hub'); }
   else if (act === 'htab') setHubTab(b.dataset.tab);
   else if (act === 'atab') { st.atab = b.dataset.tab === 'p' ? 'p' : 'b'; LS.set('ct_atab', st.atab); sfx.click(); paintArena(); }
+  else if (act === 'aranks') { sfx.click(); openArenaRanks(b.dataset.mode); }
   else if (act === 'away') { sfx.click(); arenaWay(b.dataset.mode, b.dataset.way); }
   else if (act === 'gfilt') { st.gFilt = b.dataset.cat; LS.set('ct_gf', st.gFilt); filterGames(); }
   else if (act === 'acct') openAcct();
