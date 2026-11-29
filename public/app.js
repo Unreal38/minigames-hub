@@ -234,7 +234,8 @@ const GAMES = {
       <li>Watch for <b>windmills</b>, <b>bumper posts</b>, <b>ramps</b> and <b>sand</b> (it slows the ball a lot). A ball in the <b>water</b> goes back where you hit it from and costs a <b>penalty stroke</b> on top of the putt. Penalties show as a small +1 next to the score.</li>
       <li>You get <b>7 strokes</b> a hole. Not in by then and you score 8.</li>
       <li>Hit it <b>too hard</b> and the ball skips right over the hole, so slow down near the cup.</li>
-      <li><b>Random</b> courses are built fresh every round, so no two are the same. <b>Classic</b> plays the nine hand-made holes.</li>
+      <li>Random holes can also have <b>ice</b> (the ball hardly slows), orange <b>speed arrows</b> that push the ball, <b>sliding gates</b>, Pet Farm <b>pets</b> wandering across (they bounce the ball back), humps and <b>tunnels</b>: roll into the purple hole and the ball pops out of the pipe further up.</li>
+      <li><b>Random</b> courses are built fresh every round, so no two are the same, and they get <b>harder as the round goes on</b>. <b>Classic</b> plays the nine hand-made holes.</li>
       <li>The hole goes to the <b>fewest strokes</b>. A tie goes to whoever holed out first.</li>
       <li>After the last hole the <b>fewest strokes in total</b> wins the round. Empty seats are played by bots.</li>
     </ol>`,
@@ -3026,7 +3027,7 @@ function showInvite(m) {
   if (!validCode(m.code || '') || st.room?.code === m.code) return;
   const g = esc((GAMES[m.game] || {}).name || ''), busy = st.game && st.lastState?.ph === 'play';
   $inv.innerHTML = `${avatarHtml(m.color, m.av, 46, frameCls(m.fl))}<div class="ivtx"><b>${nameHtml(m.from, m.fl)}</b><span>${g ? L(`invites you to play ${g}`, `zaprasza cię do gry: ${g}`) : L('invites you to their table', 'zaprasza cię do stołu')}</span>${st.room ? `<small>${busy ? L('Joining leaves the game you are in.', 'Dołączenie oznacza wyjście z obecnej gry.') : L('Joining leaves your table.', 'Dołączenie oznacza wyjście od twojego stołu.')}</small>` : ''}</div>
-    <button type="button" class="btn sm m" data-iv="join">${L('Join', 'Dołącz')}</button><button type="button" class="btn sm ghost-ink" data-iv="no" aria-label="${L('No thanks', 'Nie, dziękuję')}">✕</button>`;
+    <button type="button" class="btn sm m" data-iv="join">${L('Join', 'Dołącz')}</button><button type="button" class="ivx" data-iv="no" aria-label="${L('No thanks', 'Nie, dziękuję')}" title="${L('No thanks', 'Nie, dziękuję')}">×</button>`;
   $inv.dataset.code = m.code; $inv.hidden = false; sfx.join();
   clearTimeout(invTimer); invTimer = setTimeout(hideInvite, 60_000);
 }

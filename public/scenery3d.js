@@ -293,6 +293,12 @@ export function island(w, d, { round = false, grass = '#8bca60', patch = '#7fbf5
   else { const s = new THREE.Shape(), r = Math.min(W, D) * .3; s.moveTo(-W + r, -D); s.lineTo(W - r, -D); s.quadraticCurveTo(W, -D, W, -D + r); s.lineTo(W, D - r); s.quadraticCurveTo(W, D, W - r, D); s.lineTo(-W + r, D); s.quadraticCurveTo(-W, D, -W, D - r); s.lineTo(-W, -D + r); s.quadraticCurveTo(-W, -D, -W + r, -D);
     top = new THREE.ExtrudeGeometry(s, { depth: .5, bevelEnabled: true, bevelThickness: .08, bevelSize: .12, bevelSegments: 2, curveSegments: 6 }); top.rotateX(Math.PI / 2); }
   const lawn = put(root, top, flat(grass), 0, round ? -.25 : 0); lawn.receiveShadow = true;
+  // A point on a square island pulled in off the rounded corners, so it stands at least inset inside the lawn's edge
+  // (props and lamps were placed on the square's corners and hung off the rounded lawn into the sky).
+  const cornerR = Math.min(W, D) * .3, onLawn = (x, z, inset) => {
+    const cx = W - cornerR, cz = D - cornerR, ax = Math.abs(x) - cx, az = Math.abs(z) - cz, room = cornerR - inset, d = Math.hypot(ax, az);
+    if (ax <= 0 || az <= 0 || d <= room) return [x, z];
+    return [Math.sign(x) * (cx + ax / d * room), Math.sign(z) * (cz + az / d * room)]; };
   if (SL?.icicles) { let edge; const n = Math.round((round ? R * 6.283 : (W + D) * 4) / .8);
     if (round) edge = Array.from({ length: n }, (_, i) => [Math.cos(i / n * 6.283) * (R - .1), Math.sin(i / n * 6.283) * (R - .1)]);
     else { const s = new THREE.Shape(), r = Math.min(W, D) * .3, X = W + .04, Z = D + .04; s.moveTo(-X + r, -Z); s.lineTo(X - r, -Z); s.quadraticCurveTo(X, -Z, X, -Z + r); s.lineTo(X, Z - r); s.quadraticCurveTo(X, Z, X - r, Z); s.lineTo(-X + r, Z); s.quadraticCurveTo(-X, Z, -X, Z - r); s.lineTo(-X, -Z + r); s.quadraticCurveTo(-X, -Z, -X + r, -Z);
@@ -328,14 +334,20 @@ export function island(w, d, { round = false, grass = '#8bca60', patch = '#7fbf5
   bake(deco); deco.traverse(m => { if (m.isMesh) { m.receiveShadow = true; m.userData.noInk = true; } }); root.add(deco);
   // props round the rim: trees, pines, bushes, rocks and mushrooms
   kinds ||= ['tree', 'bush', 'pine', 'rock', 'bush', 'shroom', 'tree', 'flowers', 'pine', 'bush'];
+  // Each prop is built first and measured, so a big tree stands far enough in for its whole crown to stay over the lawn:
+  // a crown hanging past the edge was crossed by the lawn's dark outline (Mini Golf, Kuba 2026-11-29).
+  const box = new THREE.Box3();
   for (let i = 0; i < props; i++) {
-    const a = (i + hash(i, seed + 60) * .6) / props * 6.283;
-    let x = Math.cos(a), z = Math.sin(a); const k = round ? R - .6 : 1;
-    if (round) { x *= k; z *= k; } else { const s = Math.min((W - .55) / Math.abs(x || 1e-6), (D - .55) / Math.abs(z || 1e-6)); x *= s; z *= s; }
+    const a = (i + hash(i, seed + 60) * .6) / props * 6.283, kind = kinds[(i + seed) % kinds.length], g = new THREE.Group();
+    (typeof kind === 'function' ? kind : PROPS[kind])(g, (.7 + hash(i, seed + 61) * .5) * size); g.rotation.y = hash(i, 62) * 6.283; g.updateMatrixWorld(true);
+    box.setFromObject(g); const ex = Math.max(-box.min.x, box.max.x), ez = Math.max(-box.min.z, box.max.z), inset = Math.max(.55, Math.max(ex, ez) + .1);
+    let x = Math.cos(a), z = Math.sin(a);
+    if (round) { const k = R - Math.max(.6, inset); x *= k; z *= k; }
+    else { const s = Math.min((W - Math.max(.55, ex + .1)) / Math.abs(x || 1e-6), (D - Math.max(.55, ez + .1)) / Math.abs(z || 1e-6)); [x, z] = onLawn(x * s, z * s, inset); if (Math.abs(x) < w / 2 + .25 && Math.abs(z) < d / 2 + .25) continue; }
     if (open && z > (R - .6) * (1 - open)) continue;
-    const g = new THREE.Group(), kind = kinds[(i + seed) % kinds.length]; (typeof kind === 'function' ? kind : PROPS[kind])(g, (.7 + hash(i, seed + 61) * .5) * size); g.position.set(x, 0, z); g.rotation.y = hash(i, 62) * 6.283; g.traverse(o => { if (o.isMesh) o.castShadow = true; }); root.add(g);
+    g.position.set(x, 0, z); g.traverse(o => { if (o.isMesh) o.castShadow = true; }); root.add(g);
   }
-  for (let i = 0; i < lamps; i++) { const a = (i + .5) / lamps * 6.283, g = new THREE.Group(); PROPS.lamp(g, 1); let x = Math.cos(a), z = Math.sin(a); const s = round ? R - .5 : Math.min((W - .4) / Math.abs(x || 1e-6), (D - .4) / Math.abs(z || 1e-6)); g.position.set(x * s, 0, z * s); if (autoLamps) { g.userData.nightOnly = true; g.visible = isNight(); } root.add(g); }
+  for (let i = 0; i < lamps; i++) { const a = (i + .5) / lamps * 6.283, g = new THREE.Group(); PROPS.lamp(g, 1); let x = Math.cos(a), z = Math.sin(a); const s = round ? R - .5 : Math.min((W - .4) / Math.abs(x || 1e-6), (D - .4) / Math.abs(z || 1e-6)); if (round) g.position.set(x * s, 0, z * s); else { const [px, pz] = onLawn(x * s, z * s, .4); g.position.set(px, 0, pz); } if (autoLamps) { g.userData.nightOnly = true; g.visible = isNight(); } root.add(g); }
   lightBulbs(root);
   bake(root);
   root.traverse(m => { if (m.isMesh && m.userData.baked) m.receiveShadow = true; });

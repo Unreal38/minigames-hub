@@ -5,16 +5,25 @@
 // nearest the camera (the tee side).
 //   '#' nothing   '.' fairway   'T' tee   'H' cup   's' sand   'w' water   'o' bumper post
 //   'r' ramp running up/down the hole   'R' ramp running across it
+//   'i' ice (hardly slows the ball)   '^' 'v' '<' '>' speed arrows that push the ball that way
+//   'P' tunnel mouth: a ball that rolls in comes out of 'Q' (rolling up the hole) a moment later
 // `lv` gives each tile a height level (digits, missing = 0). A ramp takes its heights from the two tiles
 // either side of it along its direction, so a ramp joins two levels. Two tiles are open to each other only
 // when their shared edge is at the same height on both sides; every other edge is a wall.
 // `spin` adds windmill bars: { c, r } tile (can be fractional), hl half length, w turn speed (rad/s).
+// `slide` adds gates that slide across the hole: { c, r } middle, hl half length, amp how far either way, w speed, ph start.
+// `pets` adds Pet Farm pets wandering across the hole the same way: { sp species, c, r, amp, w, ph }. Both bounce the ball.
 
 export const BALL_R = .13, CUP_R = .23, LV = .5, WALL_T = .07;
 export const MAX_STROKES = 7, CAP_SCORE = 8; // not in after 7 strokes (or when the clock runs out): you score 8
 export const PATH_HZ = 30;                   // path samples per second sent to clients
 const DT = 1 / 120, EVERY = 120 / PATH_HZ, MAX_T = 14;
-const GS = 7.2, FRICTION = .75, DRAG = .32, SAND = 4.2, SINK_V = 2.7, VMAX = 10.5;
+const GS = 7.2, FRICTION = .75, DRAG = .32, SAND = 4.2, ICE = .2, BOOST = 8, SINK_V = 2.7, VMAX = 10.5;
+export const PET_R = .3, GATE_T = .1, TUNNEL_R = .27, TUNNEL_MS = 520;
+const PUSH = { '^': [0, -1], v: [0, 1], '<': [-1, 0], '>': [1, 0] }, FLIP = { '<': '>', '>': '<' };
+// where a gate or a wandering pet is at time t (seconds since the hole started), and how fast it is going
+export const moverX = (m, t) => m.x + m.amp * Math.sin(m.w * t + m.ph);
+export const moverV = (m, t) => m.amp * m.w * Math.cos(m.w * t + m.ph);
 
 export const HOLES = [
   { name: 'First Putt', par: 2, map: [
@@ -155,12 +164,12 @@ const level = (def, r, c) => +((def.lv?.[r] || '')[c] || 0);
 export function buildHole(i, mirror = false) {
   const def = typeof i === 'object' ? i : HOLES[i];
   const rows = def.map.length, cols = Math.max(...def.map.map(s => s.length));
-  const ch = (r, c) => { if (r < 0 || r >= rows || c < 0 || c >= cols) return '#'; const cc = mirror ? cols - 1 - c : c; return def.map[r][cc] || '#'; };
+  const ch = (r, c) => { if (r < 0 || r >= rows || c < 0 || c >= cols) return '#'; const cc = mirror ? cols - 1 - c : c, k = def.map[r][cc] || '#'; return mirror ? FLIP[k] || k : k; };
   const lvl = (r, c) => level(def, r, mirror ? cols - 1 - c : c);
   const X = c => c - (cols - 1) / 2, Z = r => r - (rows - 1) / 2;
   const t = [];
   let tee = null, cup = null;
-  const posts = [];
+  const posts = [], tun = {};
   for (let r = 0; r < rows; r++) {
     t.push([]);
     for (let c = 0; c < cols; c++) {
@@ -170,7 +179,8 @@ export function buildHole(i, mirror = false) {
       if (k === 'r') { const a = lvl(r - 1, c) * LV, b = lvl(r + 1, c) * LV; h = [a, a, b, b]; }
       else if (k === 'R') { const a = lvl(r, c - 1) * LV, b = lvl(r, c + 1) * LV; h = [a, b, b, a]; }
       else { const v = lvl(r, c) * LV; h = [v, v, v, v]; }
-      t[r].push({ k, h, r, c, x: X(c), z: Z(r) });
+      t[r].push({ k, h, r, c, x: X(c), z: Z(r), ...(PUSH[k] ? { push: PUSH[k] } : {}) });
+      if (k === 'P' || k === 'Q') tun[k] = { x: X(c), z: Z(r), r, c, h: h[0] };
       if (k === 'T') tee = { x: X(c), z: Z(r) };
       if (k === 'H') cup = { x: X(c), z: Z(r), h: h[0] };
       if (k === 'o') posts.push({ x: X(c), z: Z(r), r: .17 });
@@ -190,7 +200,12 @@ export function buildHole(i, mirror = false) {
     if (r < rows) edge(at(r, c - 1), 1, 2, at(r, c), 0, 3, x0, z0, x0, z0 + 1); // vertical edge left of tile (r, c)
   }
   const spins = (def.spin || []).map(s => ({ x: mirror ? -X(s.c) : X(s.c), z: Z(s.r), hl: s.hl, w: mirror ? -s.w : s.w, a0: .3 }));
-  const H = { i, mirror, name: def.name, par: def.par, rows, cols, t, tee, cup, posts, walls, spins };
+  const mover = m => ({ x: mirror ? -X(m.c) : X(m.c), z: Z(m.r), amp: mirror ? -m.amp : m.amp, w: m.w, ph: m.ph || 0 });
+  const slides = (def.slide || []).map(m => ({ ...mover(m), hl: m.hl }));
+  const pets = (def.pets || []).map(m => ({ ...mover(m), sp: m.sp, r: PET_R }));
+  const tunnel = tun.P && tun.Q ? { a: tun.P, b: tun.Q } : null;
+  if (tunnel) posts.push({ x: tunnel.b.x, z: tunnel.b.z, r: .26, pipe: true }); // the pipe end is solid
+  const H = { i, mirror, name: def.name, par: def.par, rows, cols, t, tee, cup, posts, walls, spins, slides, pets, tunnel };
   H.dist = distField(H);
   return H;
 }
@@ -205,6 +220,8 @@ function distField(H) {
   while (q.length) {
     q.sort((a, b) => D[b[0] * cols + b[1]] - D[a[0] * cols + a[1]]);
     const [r, c] = q.pop(), A = t[r][c], d = D[r * cols + c];
+    // a tunnel: a ball rolled into its mouth comes out next to the exit, so the mouth is one step further than the tile above the exit
+    if (H.tunnel && r === H.tunnel.b.r - 1 && c === H.tunnel.b.c) { const P = H.tunnel.a, i = P.r * cols + P.c; if (d + 1 < D[i]) { D[i] = d + 1; q.push([P.r, P.c]); } }
     const nb = [[r - 1, c, 0, 1, 3, 2], [r + 1, c, 3, 2, 0, 1], [r, c - 1, 0, 3, 1, 2], [r, c + 1, 1, 2, 0, 3]];
     for (const [rr, c2, ai, aj, bi, bj] of nb) {
       const B = t[rr]?.[c2]; if (!open(A, B, ai, aj, bi, bj)) continue;
@@ -251,14 +268,15 @@ export function simulate(H, x, z, ang, pow, t0 = 0, seed = 1) {
     const T = g.tile, sp2 = Math.hypot(vx, vz);
     // forces: the slope, rolling friction (much more in sand), a little drag
     let ax = -GS * g.gx, az = -GS * g.gz;
-    const fr = FRICTION * (T?.k === 's' ? SAND : 1) + DRAG * sp2;
+    const ice = T?.k === 'i', fr = FRICTION * (T?.k === 's' ? SAND : ice ? ICE : 1) + DRAG * sp2 * (ice ? .5 : 1);
+    if (T?.push) { ax += T.push[0] * BOOST; az += T.push[1] * BOOST; }
     if (sp2 > 1e-6) { ax -= vx / sp2 * fr; az -= vz / sp2 * fr; }
     // the cup: a gentle pull when the ball is close and slow
     const cdx = H.cup.x - x, cdz = H.cup.z - z, cd = Math.hypot(cdx, cdz);
     if (cd < CUP_R + .15 && cd > 1e-4 && sp2 < 4) { ax += cdx / cd * 2; az += cdz / cd * 2; }
     vx += ax * DT; vz += az * DT;
     // friction can stop the ball but not push it backwards
-    if (sp2 > 1e-6 && vx * (vx - ax * DT) + vz * (vz - az * DT) < 0 && Math.hypot(g.gx, g.gz) * GS < fr) { vx = vz = 0; }
+    if (sp2 > 1e-6 && vx * (vx - ax * DT) + vz * (vz - az * DT) < 0 && Math.hypot(g.gx, g.gz) * GS < fr && !T?.push) { vx = vz = 0; }
     const s3 = Math.hypot(vx, vz); if (s3 > VMAX) { vx *= VMAX / s3; vz *= VMAX / s3; }
     x += vx * DT; z += vz * DT;
     // walls: short segments with rounded ends
@@ -289,8 +307,37 @@ export function simulate(H, x, z, ang, pow, t0 = 0, seed = 1) {
       const vn = (vx - bvx) * nx + (vz - bvz) * nz;
       if (vn < 0) { vx -= 1.6 * vn * nx; vz -= 1.6 * vn * nz; hit('s', -vn); }
     }
+    const tt = t0 + t;
+    // sliding gates: a bar across the hole that moves side to side
+    for (const s of H.slides) {
+      const cx = moverX(s, tt), dz0 = z - s.z; if (Math.abs(dz0) > BALL_R + GATE_T + .05 || Math.abs(x - cx) > s.hl + BALL_R + GATE_T) continue;
+      const px = Math.max(cx - s.hl, Math.min(cx + s.hl, x)), dx = x - px, d = Math.hypot(dx, dz0), min = BALL_R + GATE_T;
+      if (d >= min) continue;
+      const nx = d > 1e-6 ? dx / d : 0, nz = d > 1e-6 ? dz0 / d : (vz > 0 ? -1 : 1), bvx = moverV(s, tt);
+      x = px + nx * min; z = s.z + nz * min;
+      const vn = (vx - bvx) * nx + vz * nz;
+      if (vn < 0) { vx -= 1.6 * vn * nx; vz -= 1.6 * vn * nz; hit('g', -vn); }
+    }
+    // pets wandering across: round, a little bouncy
+    for (const p of H.pets) {
+      const cx = moverX(p, tt), dx = x - cx, dz = z - p.z, d = Math.hypot(dx, dz), min = BALL_R + p.r;
+      if (d >= min) continue;
+      const nx = d > 1e-6 ? dx / d : 0, nz = d > 1e-6 ? dz / d : 1, bvx = moverV(p, tt);
+      x = cx + nx * min; z = p.z + nz * min;
+      const vn = (vx - bvx) * nx + vz * nz;
+      if (vn < 0) { vx -= 1.8 * vn * nx; vz -= 1.8 * vn * nz; vx += (rnd() - .5) * .25; hit('k', Math.max(1, -vn)); }
+    }
     t += DT; step++;
     if (step % EVERY === 0) path.push(Math.round(x * 100), Math.round(z * 100));
+    // into a tunnel: the ball waits out of sight, then pops out of the exit rolling up the hole
+    if (H.tunnel && Math.hypot(x - H.tunnel.a.x, z - H.tunnel.a.z) < TUNNEL_R) {
+      const A = H.tunnel.a, B = H.tunnel.b, v = Math.hypot(vx, vz);
+      x = A.x; z = A.z; path.push(Math.round(x * 100), Math.round(z * 100)); fx.push([path.length / 2 - 1, 't']);
+      for (let k = 0; k < TUNNEL_MS / 1000 / DT; k++) { t += DT; step++; if (step % EVERY === 0) path.push(Math.round(x * 100), Math.round(z * 100)); }
+      x = B.x; z = B.z - .47; vx = 0; vz = -Math.max(2.2, Math.min(6, v * .85));
+      fx.push([path.length / 2, 'u']); lastFx = path.length / 2;
+      continue;
+    }
     // in the cup?
     const cd2 = Math.hypot(H.cup.x - x, H.cup.z - z), v = Math.hypot(vx, vz);
     if (cd2 < CUP_R) {
@@ -307,8 +354,10 @@ export function simulate(H, x, z, ang, pow, t0 = 0, seed = 1) {
     if (v < .05) {
       ground(H, x, z, g);
       const steep = Math.hypot(g.gx, g.gz) * GS > FRICTION * 1.4;
-      const inSpin = H.spins.some(s => Math.hypot(x - s.x, z - s.z) < s.hl + BALL_R + .1);
-      if (!steep && !inSpin) { vx = vz = 0; break; }
+      const inSpin = H.spins.some(s => Math.hypot(x - s.x, z - s.z) < s.hl + BALL_R + .1)
+        || H.slides.some(s => Math.abs(z - s.z) < BALL_R + GATE_T + .04 && Math.abs(x - s.x) < Math.abs(s.amp) + s.hl + BALL_R + GATE_T)
+        || H.pets.some(p => Math.abs(z - p.z) < BALL_R + p.r + .04 && Math.abs(x - p.x) < Math.abs(p.amp) + p.r + BALL_R);
+      if (!steep && !inSpin && !g.tile?.push) { vx = vz = 0; break; }
     }
   }
   if (path.length < 4 || path.at(-2) !== Math.round(x * 100) || path.at(-1) !== Math.round(z * 100)) path.push(Math.round(x * 100), Math.round(z * 100));
