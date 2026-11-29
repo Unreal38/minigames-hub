@@ -11,6 +11,7 @@ import { reactHtml } from '../../react.js';
 import { nameHtml, frameCls, pbRowCls, pbRows, rowBg } from '../../cosmetics.js';
 import { tagPlacer, tagFace, tagCls, tagBg } from '../../nametag.js';
 import { petImg, petPics } from '../../petpic.js';
+import { morph } from '../../morph.js';
 import {
   Q, MATCH, HEROES, HERO_KEYS, ROLES, RN, STARTER, AB, CDS, MOVES, abOf, ITEMS, ITEM_KEYS, BAG, SEEDS_MAX, BELL, ELS, BEATS, EL_COL, TEAM_COL, HOME_R,
   stat, costFor, bagAfter, mapOf, findPath, stepTo, blocked, los, moveEnd, DASH_SPD, laneAt, inIsle,
@@ -128,6 +129,7 @@ export function mount(app, ctx) {
       <div class="bc-down" id="bc-down" hidden></div>
       <canvas class="bc-mini" id="bc-mini" width="180" height="180" aria-label="${L('Map. Click to walk there.', 'Mapa. Kliknij, by tam iść.')}"></canvas>
       <div class="bc-dock" id="bc-dock" hidden>
+        <div class="bc-fxrow" id="bc-fx"></div>
         <div class="bc-me"><div class="bc-face" id="bc-face"></div><div class="bc-bars"><div class="bc-hp"><i id="bc-hpf"></i><span id="bc-hpt"></span></div><div class="bc-xp"><i id="bc-xpf"></i></div></div><b class="bc-lv" id="bc-lv"></b></div>
         <div class="bc-abs" id="bc-abs"></div>
         <div class="bc-bag"><div class="bc-items" id="bc-items"></div>
@@ -155,7 +157,8 @@ export function mount(app, ctx) {
     sync();
   }).catch(err => { console.warn('3D unavailable', err); root.classList.add('flat'); });
 
-  const setHtml = (el, html) => { if (el._h !== html) { el._h = html; el.innerHTML = html; } };
+  // patched, not rebuilt: a screen redrawn every server update (pick, teams, loading, HUD) keeps its nodes, so nothing blinks or restarts its animation
+  const setHtml = (el, html) => { if (el._h !== html) { el._h = html; morph(el, html); } };
   const nameOf = i => esc(info?.[i]?.name);
   const sinceRecv = () => performance.now() - recvAt;
   const playing = () => S && S.me >= 0 && S.ph === 'play' && info?.[S.me] && !info[S.me].bot;
@@ -325,6 +328,22 @@ export function mount(app, ctx) {
       return `<li class="${pbRowCls(p.fl)}${i === S.me ? ' bc-meh' : ''}${down ? ' bc-out' : ''}">${avatarHtml(p.color, p.av, 26, frameCls(p.fl))}<b>${nameHtml(p.name, p.fl)}${p.bot && p.human ? L(' (away)', ' (poza grą)') : ''}</b>${hk ? `<span class="bc-pet">${petImg({ sp: hk, lv: 20 }, 26, 'bc-pi')}<em>${r ? r[10] % 100 : 1}</em></span>` : ''}<span class="bc-mhp"><i style="width:${hp}%"></i></span>${rowBg(p.fl)}</li>`; }).join(''));
     pbRows($('bc-mates')); petPics($('bc-mates'));
   }
+  // buffs and debuffs on your pet, over the dock: an icon, seconds left, and what it does (hover, or tap on a phone)
+  const FX = {
+    cozy: { ic: '💗', good: 1, n: ['Cozy', 'Przytulność'], d: ['From the pink wild camp: +10 hearts a second and 20% shorter cooldowns.', 'Z różowego dzikiego obozu: +10 serc na sekundę i o 20% krótsze odnowienie mocy.'] },
+    buzz: { ic: '⚡', good: 1, n: ['Buzz', 'Bzyk'], d: ['From the yellow wild camp: walk 15% faster and attack 25% faster.', 'Z żółtego dzikiego obozu: chodzisz o 15% i atakujesz o 25% szybciej.'] },
+    nimbus: { ic: '☁️', good: 1, n: ['Nimbus', 'Obłoczek'], d: ['Your team calmed the Nimbowhale: +15% damage.', 'Twoja drużyna uspokoiła Chmurowala: +15% obrażeń.'] },
+    rally: { ic: '📣', good: 1, n: ['Rally', 'Zryw'], d: ['A teammate rallied you: walk faster for a moment.', 'Ktoś z drużyny cię poderwał: przez chwilę chodzisz szybciej.'] },
+    shield: { ic: '🛡️', good: 1, n: ['Shield', 'Tarcza'], d: ['A shield soaks up the next hits before your hearts.', 'Tarcza przyjmuje kolejne trafienia, zanim stracisz serca.'] },
+    root: { ic: '🌿', good: 0, n: ['Rooted', 'Unieruchomiony'], d: ["Vines hold you: you can't walk, but you can still attack and use powers.", 'Pnącza cię trzymają: nie możesz chodzić, ale możesz atakować i używać mocy.'] },
+    slow: { ic: '🐌', good: 0, n: ['Slowed', 'Spowolniony'], d: ['You walk slower for a moment.', 'Przez chwilę chodzisz wolniej.'] },
+    burn: { ic: '🔥', good: 0, n: ['Burning', 'Płoniesz'], d: ['Embers burn you: you lose hearts every second.', 'Żar cię pali: co sekundę tracisz serca.'] },
+    cut: { ic: '🌾', good: 0, n: ['Thistled', 'Osty'], d: ['Healing on you is 40% weaker.', 'Leczenie działa na ciebie o 40% słabiej.'] },
+  };
+  function renderFx() {
+    const list = [...Object.entries(my.buffs || {}), ...Object.entries(my.fx || {})].filter(([k, v]) => FX[k] && v > 0);
+    setHtml($('bc-fx'), list.map(([k, v]) => { const f = FX[k]; return `<button type="button" class="bc-fx ${f.good ? 'good' : 'bad'}" data-a="fxi" data-k="${k}" aria-label="${esc(ln(f.n))}"><span>${f.ic}</span><em>${v}</em><span class="bc-tip"><b>${esc(ln(f.n))}</b><small>${esc(ln(f.d))}</small></span></button>`; }).join(''));
+  }
   function renderDock() {
     const dock = $('bc-dock'), show = inPlay() && playing() && !!my;
     if (dock.hidden === show) dock.hidden = !show; if (!show) return;
@@ -335,6 +354,7 @@ export function mount(app, ctx) {
     $('bc-xpf').style.width = Math.min(100, my.xp) + '%'; $('bc-lv').textContent = my.lv;
     $('bc-ac').textContent = my.ac;
     renderAbs(); renderItems();
+    renderFx();
     $('bc-shopb').classList.toggle('home', !!(my.home || my.down > 0));
   }
   function renderAbs() {
@@ -415,6 +435,8 @@ export function mount(app, ctx) {
     mc.strokeStyle = '#ead39b'; mc.lineWidth = 4 * k; for (const l of M.lanes) { mc.beginPath(); l.pts.forEach((p, i) => i ? mc.lineTo(X(p.x), Z(p.z)) : mc.moveTo(X(p.x), Z(p.z))); mc.stroke(); }
     mc.fillStyle = '#3f7f3a'; for (const [x, z] of M.wallPts) mc.fillRect(X(x) - 1.2, Z(z) - 1.2, 2.4, 2.4);
     for (const tm of ['b', 'r']) { mc.fillStyle = TEAM_COL[tm] + '55'; mc.beginPath(); mc.arc(X(M.base[tm].x), Z(M.base[tm].z), HOME_R * k, 0, 7); mc.fill(); }
+    // the same fog as the match: dark where your team can't see (its canvas is the map grid, one pixel a metre)
+    const fogC = scene?.fogCanvas?.(); if (fogC) { mc.save(); mc.beginPath(); mc.roundRect(0, 0, W, W, r); mc.clip(); mc.imageSmoothingEnabled = true; mc.drawImage(fogC, 0, 0, W, W); mc.restore(); }
     // what your team can see
     for (const r2 of rows) {
       const kd = KINDS[r2[1]], x = X(r2[3] / Q), z = Z(r2[4] / Q), col = r2[2] === 'n' ? '#ffb547' : TEAM_COL[r2[2]], gone = r2[5] <= 0;
@@ -517,7 +539,7 @@ export function mount(app, ctx) {
     if (!on) { if (!el.hidden) { el.hidden = true; scene?.setPreview(null); } return; }
     el.hidden = false;
     if (st === 'teams') setHtml(el, teamsHtml());
-    else if (st === 'pick') { setHtml(el, pickHtml()); petPics(el); const k = (S.me >= 0 && S.pk?.[S.me]?.[0]) || pickHover; scene?.setPreview(k || null, myTeam || 'b'); }
+    else if (st === 'pick') { setHtml(el, pickHtml()); petPics(el); const mp = S.me >= 0 ? S.pk?.[S.me] : null, k = mp?.[1] ? mp[0] : pickHover || mp?.[0]; scene?.setPreview(k || null, myTeam || 'b'); }
     else { if (!loadT0) loadT0 = performance.now(); setHtml(el, loadHtml()); petPics(el); scene?.setPreview(null); }
     pbRows(el);
   }
@@ -534,7 +556,7 @@ export function mount(app, ctx) {
       <p class="bc-fine">${L('Pet pick starts when everyone is ready, or in', 'Wybór zwierzaków zaczyna się, gdy wszyscy są gotowi, albo za')} <b id="bc-teamt"></b></p></div>`;
   }
   function pickHtml() {
-    const myPick = S.me >= 0 ? S.pk?.[S.me] : null, locked = !!myPick?.[1], cur = myPick?.[0] || pickHover || '';
+    const myPick = S.me >= 0 ? S.pk?.[S.me] : null, locked = !!myPick?.[1], cur = (locked ? myPick[0] : pickHover || myPick?.[0]) || ''; // my own click wins until the server echoes it: no flicking back
     const mates = info.map((p, i) => i).filter(i => S.tm[i] === myTeam);
     const takenBy = k => mates.find(i => i !== S.me && S.pk?.[i]?.[1] && S.pk[i][0] === k);
     const strip = mates.map(i => { const [k, lk] = S.pk?.[i] || ['', 0]; const p = info[i];
@@ -547,7 +569,7 @@ export function mount(app, ctx) {
     const grid = list.map(k => { const H2 = HEROES[k], t = takenBy(k) != null;
       return `<button type="button" class="bc-pc${k === cur ? ' sel' : ''}${t ? ' taken' : ''}" data-a="hov" data-k="${k}"${t || locked ? ' disabled' : ''} style="--el:${EL_COL[H2.el]}">${petImg({ sp: k, lv: 20 }, 64, 'bc-ppi')}<b>${esc(petN(k))}</b><small><span class="bc-nw"><i class="bc-eld"></i>${esc(ln(ELN[H2.el]))} ·</span> <span class="bc-nw">${esc(ln(ROLE_N[H2.role]))}</span></small>${H2.diff === 1 ? `<em class="bc-badge easy">${L('Easy', 'Łatwy')}</em>` : ''}${t ? `<em class="bc-badge bot">${L('Taken', 'Zajęty')}</em>` : ''}</button>`; }).join('');
     const card = cur ? (() => { const H2 = HEROES[cur];
-      return `<div class="bc-pcard" style="--el:${EL_COL[H2.el]}"><h3>${esc(petN(cur))} <small>${esc(ln(ROLE_N[H2.role]))} · ${esc(ln(ELN[H2.el]))}</small></h3><p>${esc(ln(ROLE_TIP[H2.role]))}</p>
+      return `<div class="bc-pcard" style="--el:${EL_COL[H2.el]}">${petImg({ sp: cur, lv: 20 }, 88, 'bc-pbig')}<h3>${esc(petN(cur))} <small>${esc(ln(ROLE_N[H2.role]))} · ${esc(ln(ELN[H2.el]))}</small></h3><p>${esc(ln(ROLE_TIP[H2.role]))}</p>
         <ul class="bc-pw">${['q', 'e', 'r'].map(k => `<li><kbd>${k.toUpperCase()}</kbd><b>${esc(pName(cur, k))}</b><span>${esc(powerText(cur, k))}</span></li>`).join('')}</ul>
         <p class="bc-stat">${L(`Hearts ${H2.hp} · Reach ${H2.range} m · Bite ${H2.dmg}`, `Serca ${H2.hp} · Zasięg ${H2.range} m · Gryz ${H2.dmg}`)} · ${L(`Strong against ${ln(ELN[BEATS[H2.el]])}`, `Silny na: ${ln(ELN[BEATS[H2.el]])}`)}</p>
         <p class="bc-build">${L('Good first buys', 'Dobre pierwsze zakupy')}: ${(STARTER[H2.role] || []).map(k => `<span>${ITEMS[k].ic} ${esc(ln(ITEMS[k].n))}</span>`).join(' ')}</p></div>`; })() : `<div class="bc-pcard empty"><p>${L('Pick a pet to see what it does.', 'Wybierz zwierzaka, żeby zobaczyć, co potrafi.')}</p></div>`;
@@ -581,8 +603,8 @@ export function mount(app, ctx) {
     if (t === 'sh') { const a = R(e.a); if (!a) return; const k = KINDS[a[1]]; if (mineA) snd.shoot(HEROES[heroKeyOf(a)]?.el, 1); else if (near({ x: e.x, z: e.z }, 13)) { if (k === 't' || k === 'B') snd.tower(); else if (k === 'h') snd.shoot(HEROES[heroKeyOf(a)]?.el, .5); } return; }
     if (t === 'atk') { if (mineA && !e.r) snd.swing(); return; }
     if (t === 'cast') { const a = R(e.a); if (!a || mineA) return; if (near({ x: e.x, z: e.z }, 16)) snd.cast(e.el); if (e.kind === 'stomp' || e.kind === 'ultP' || e.kind === 'ultS') { if (near({ x: e.x2, z: e.z2 }, 16)) snd.boom(.5); } return; }
-    if (t === 'heal') { const p = at(e.b); const r = R(e.b); if (p && r && r[2] === myTeam) { pop(p.x, p.z, top(e.b), '+' + e.n, 'heal'); if (mineB) snd.heal(); } return; }
-    if (t === 'ac') { if (e.to !== S.me) return; pop(e.x, e.z, 1.4, `${I.acorn}+${e.n}`, 'acorn', 1100, 1.8, -48); snd.acorn(); if (e.n <= 5) guideMark('last'); return; }
+    if (t === 'heal') { const p = at(e.b); const r = R(e.b); if (p && r && r[2] === myTeam) { pop(p.x, p.z, top(e.b), '+' + e.v, 'heal'); if (mineB) snd.heal(); } return; }
+    if (t === 'ac') { if (e.to !== S.me) return; pop(e.x, e.z, 1.4, `${I.acorn}+${e.v}`, 'acorn', 1100, 1.8, -48); snd.acorn(); if (e.lh) guideMark('last'); return; }
     if (t === 'lv') { if (mineB) { big(L(`Level ${e.lv}!`, `Poziom ${e.lv}!`), L('+40 hearts, +3 bite', '+40 serc, +3 gryzu'), 1400, '#ffd34d'); sfx.set(); } return; }
     if (t === 'ko') {
       const b = R(e.b), a = R(e.a);
@@ -598,7 +620,7 @@ export function mount(app, ctx) {
     if (t === 'back') { if (mineB) { adopt(); sfx.join(); } return; }
     if (t === 'bell') { if (mineA) snd.crit(); return; }
     if (t === 'ping') { const col = e.k === 'go' ? '#7be36a' : e.k === 'care' ? '#ffd34d' : '#ff5a4a'; pings.push({ x: e.x, z: e.z, c: col, t: performance.now() }); sfx.tick(); if (e.s !== S.me) ctx.toast(`${nameOf(e.s)}: ${e.k === 'go' ? L('Go!', 'Naprzód!') : e.k === 'care' ? L('Careful!', 'Uwaga!') : L('Help!', 'Pomocy!')}`); return; }
-    if (t === 'wave') { if (e.n === 1) { big(L('The parades set off!', 'Parady ruszają!'), L('Walk out with yours', 'Wyjdź ze swoją'), 1800); sfx.turn(); } return; }
+    if (t === 'wave') { if (e.v === 1) { big(L('The parades set off!', 'Parady ruszają!'), L('Walk out with yours', 'Wyjdź ze swoją'), 1800); sfx.turn(); } return; }
     if (t === 'storm') { big(L('Storm tide!', 'Sztorm!'), L('Lookouts and Beacons take double damage', 'Wieże i Latarnie dostają podwójne obrażenia'), 2400, '#ffb547'); sfx.warn(); return; }
     if (t === 'go') { big(L('Go!', 'Start!'), L('Pop the other team’s Beacon', 'Zgaś Latarnię drugiej drużyny'), 1600); sfx.turn(); return; }
     if (t === 'pick') { sfx.turn(); return; }
@@ -756,8 +778,9 @@ export function mount(app, ctx) {
     else if (a === 'team') { sfx.click(); ctx.act({ t: 'team', v: b.dataset.v }); }
     else if (a === 'ready') { sfx.click(); ctx.act({ t: 'ready', v: !S.ready?.[S.me] }); }
     else if (a === 'role') { sfx.click(); roleFilter = b.dataset.v; renderPre(); }
+    else if (a === 'fxi') { const f = FX[b.dataset.k]; if (f) ctx.toast(`${ln(f.n)}: ${ln(f.d)}`); }
     else if (a === 'hov') { sfx.pop(); pickHover = b.dataset.k; ctx.act({ t: 'hov', v: pickHover }); renderPre(); }
-    else if (a === 'lock') { const k = (S.pk?.[S.me]?.[0]) || pickHover; if (k) { ctx.act({ t: 'lock', v: k }); sfx.set(); } }
+    else if (a === 'lock') { const k = pickHover || S.pk?.[S.me]?.[0]; if (k) { ctx.act({ t: 'lock', v: k }); sfx.set(); } }
   });
   root.addEventListener('pointerover', e => { const b = e.target.closest('.btn, .round, .bc-pc, .bc-card'); if (b && !b.disabled && !b.contains(e.relatedTarget)) sfx.hover(); });
 

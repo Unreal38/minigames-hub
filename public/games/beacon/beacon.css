@@ -80,7 +80,7 @@ body.night .bc .bc-fn.bc-tb { color: #8cc4ff; } body.night .bc .bc-fn.bc-tr { co
 @keyframes bcfeed { from { transform: translateX(30px) scale(.8); opacity: 0; } }
 
 /* first-match guide */
-.bc .bc-coach { position: absolute; left: 248px; top: 70px; width: 270px; background: var(--paper); color: var(--on-paper); border: 3px solid var(--ink); box-shadow: 0 3px 0 #23401c55; border-radius: 16px; padding: 8px 12px 10px; font-size: 13.5px; }
+.bc .bc-coach { position: absolute; left: 14px; top: 72px; width: 270px; max-height: calc(100vh / var(--vz, 1) - 420px); overflow: auto; background: var(--paper); color: var(--on-paper); border: 3px solid var(--ink); box-shadow: 0 3px 0 #23401c55; border-radius: 16px; padding: 8px 12px 10px; font-size: 13.5px; }
 .bc .bc-coach[hidden] { display: none; }
 .bc .bc-chead { display: flex; align-items: center; gap: 8px; font-family: var(--fd); }
 .bc .bc-chead b { font-size: 15px; flex: 1; } .bc .bc-chead span { color: var(--soft-tx); font-weight: 700; }
@@ -288,7 +288,7 @@ body.night .bc .bc-tb h3 { color: #8cc4ff; } body.night .bc .bc-tr h3 { color: #
 
 body:has(.bc) #toasts { top: 118px; }
 @media (max-width: 1150px) { body:has(.bc) #chat { bottom: auto; top: 66px; right: 12px; flex-direction: column-reverse; } body:has(.bc) .chatbtn .lbl, body:has(.bc) .scorebtn .lbl { display: none; } .bc .bc-feed { top: 120px; } }
-@media (max-width: 1180px) { .bc .bc-coach { left: auto; right: 14px; top: 180px; width: 240px; } }
+@media (max-width: 1180px) { .bc .bc-coach { width: 240px; } }
 
 /* phones and small windows */
 @media (max-width: 760px), (max-height: 560px) {
@@ -356,3 +356,13 @@ body.night .bc .bc-ab.bc-sm { color: var(--on-paper); }
   .bc .bc-ab { width: 58px; height: 58px; border-radius: 18px; }
   .bc .bc-coach { max-height: calc(100vh / var(--vz, 1) - 190px); overflow: auto; }
 }
+/* the chosen pet's big picture on its card (the 3D pet waits on the home pad behind the panel) */
+.bc .bc-pcard .bc-pbig { align-self: center; width: 88px; height: 88px; margin: -4px 0 -6px; filter: drop-shadow(0 3px 0 #0002); animation: bcpbig .35s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes bcpbig { from { transform: scale(.6); opacity: 0; } }
+/* buffs and debuffs over the dock */
+.bc .bc-fxrow { position: absolute; left: 6px; bottom: calc(100% + 8px); display: flex; gap: 6px; pointer-events: none; }
+.bc .bc-fx { pointer-events: auto; position: relative; width: 38px; height: 38px; border-radius: 12px; border: 3px solid var(--ink); background: var(--paper); display: grid; place-items: center; font-size: 18px; padding: 0; cursor: help; box-shadow: 0 3px 0 #23401c55; animation: popin .25s cubic-bezier(.3, 1.6, .5, 1) both; }
+.bc .bc-fx.good { background: #dff6d2; } .bc .bc-fx.bad { background: #ffd9d2; }
+.bc .bc-fx em { position: absolute; right: -6px; bottom: -6px; font-style: normal; font: 700 11px/1 var(--fd); background: var(--ink); color: #fff; border-radius: 7px; padding: 2px 4px; }
+.bc .bc-fx .bc-tip { left: 0; transform: none; }
+.bc:not(.touch) .bc-fx:hover .bc-tip { opacity: 1; }

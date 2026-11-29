@@ -132,7 +132,7 @@ function foe(a, b) {
 // a Beacon opens once one of its lanes has no Lookouts left; an inner Lookout once the outer one of its lane fell
 function targetable(G, e) {
   if (e.k === 'B') return G.map.lanes.some((_, li) => !G.E.some(t => t.k === 't' && t.team === e.team && t.hp > 0 && t.lane === li));
-  if (e.k === 't' && e.tier === 1) return !G.E.some(t => t.k === 't' && t.team === e.team && t.hp > 0 && t.lane === e.lane && t.tier === 0);
+  if (e.k === 't' && e.tier === 0) return !G.E.some(t => t.k === 't' && t.team === e.team && t.hp > 0 && t.lane === e.lane && t.tier === 1); // tier 1 stands further out: it falls first
   return true;
 }
 
@@ -204,7 +204,8 @@ function hit(G, src, dst, dmg, c = 0, now = Date.now()) {
   if (dst.hp <= 0) kill(G, src, dst, now);
   return dmg;
 }
-function give(G, e, n, x, z) { if (!e || e.k !== 'h') return; e.ac += n; if (G.seats[e.s].human) pushEv(G, { t: 'ac', to: e.s, n, x, z }); }
+// acorns for a hero; the amount travels as v (n is every event's running number), lh marks a last hit for the first-match goals
+function give(G, e, n, x, z, lh = 0) { if (!e || e.k !== 'h') return; e.ac += n; if (G.seats[e.s].human) pushEv(G, { t: 'ac', to: e.s, v: n, x, z, lh }); }
 function giveXp(G, dead, n) {
   for (const h of G.E) {
     if (h.k !== 'h' || !alive(h) || h.team === dead.team || dist(h, dead) > 11) continue;
@@ -217,7 +218,7 @@ function kill(G, src, dst, now) {
   if (dst.k === 'h' && dst.down > 0) return;
   const st = src && src.k === 'h' ? G.stats[src.s] : null;
   if (dst.k === 'm') {
-    if (src && src.k === 'h') { give(G, src, ECON.last + (G.rainbow ? ECON.rainbow : 0), dst.x, dst.z); st.last++; }
+    if (src && src.k === 'h') { give(G, src, ECON.last + (G.rainbow ? ECON.rainbow : 0), dst.x, dst.z, 1); st.last++; }
     giveXp(G, dst, 18);
     pushEv(G, { t: 'die', b: dst.id, x: dst.x, z: dst.z, by: src?.id || 0 });
   } else if (dst.k === 't') {
@@ -344,7 +345,7 @@ export function cast(G, a, k, tx, tz, now = Date.now()) {
     for (const e of G.E) if (e.k === 'h' && e.team === a.team && alive(e) && dist(e, a) < spec.r) {
       const n = heal(e, spec.heal * (1 + heroSt(a, 'heal') + heroSt(a, 'glow')));
       if (heroSt(a, 'sticky')) { e.absorb = Math.max(e.absorb || 0, 50); e.absorbT = 3; }
-      if (n > 0) pushEv(G, { t: 'heal', b: e.id, n: Math.round(n) });
+      if (n > 0) pushEv(G, { t: 'heal', b: e.id, v: Math.round(n) });
     }
   } else if (kind === 'ultS') {
     for (const e of G.E) if (e.k === 'h' && e.team === a.team && alive(e) && dist(e, a) < rad) { e.absorb = Math.max(e.absorb || 0, 120); e.absorbT = 4; heal(e, 70); pushEv(G, { t: 'fx', k: 'wall', b: e.id }); }
@@ -443,7 +444,7 @@ function spawnWave(G) {
     addE(G, { k: 'm', team: tm, lane: li, s, off: (i - 1) * .9, sp: PARADE[(i + G.wave) % 3], x: p.x, z: p.z, hp: Math.round((ranged ? 110 : 160) * big), max: Math.round((ranged ? 110 : 160) * big),
       range: ranged ? 5 : 1.6, dmg: Math.round((ranged ? 14 : 12) * big), rate: 1.1, cd: rnd(), r: .45, spd: 2.6, ranged });
   } }));
-  pushEv(G, { t: 'wave', n: G.wave }); G.dirty = true;
+  pushEv(G, { t: 'wave', v: G.wave }); G.dirty = true;
 }
 function minionStep(G, e, dt, now) {
   const lane = G.map.lanes[e.lane];
@@ -661,7 +662,7 @@ export function view(G, s) {
     }
     if (me) out.my = { id: me.id, ac: me.ac, items: me.items, seeds: me.seeds, charm: me.charm, lv: me.lv, xp: Math.round(me.xp), down: Math.max(0, me.down), snap: me.snap,
       cd: [me.cdq, me.cde, me.cdr, me.cdd].map(v => Math.round(v * 10) / 10), cdm: ['q', 'e', 'r'].map(k => Math.round(CDS[k] * (1 - Math.min(.4, heroSt(me, 'haste'))) * 10) / 10),
-      buffs: Object.fromEntries(Object.entries(me.buffs).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v)])), rooted: me.rooted > 0 ? 1 : 0, slow: me.slow > 0 ? 1 : 0,
+      buffs: Object.fromEntries(Object.entries(me.buffs).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v)])), rooted: me.rooted > 0 ? 1 : 0, slow: me.slow > 0 ? 1 : 0, fx: Object.fromEntries(Object.entries({ root: me.rooted, slow: me.slow, burn: me.burn, cut: me.cutT, shield: me.absorb > 0 ? (me.absorbT || 1) : 0 }).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.ceil(v)])),
       spd: Math.round(heroSpeed({ ...me, rooted: 0 }) * 100) / 100, reach: Math.round(reachOf(me) * 10) / 10, home: atHome(G, me) ? 1 : 0, dash: me.dash ? [qn(me.dash.tx), qn(me.dash.tz)] : null };
     // projectiles in the air that this team can see either end of
     out.sh = G.shots.filter(x => { const a = byId(G, x.a), b = byId(G, x.b); return a && b && (seen(G, a, team) || seen(G, b, team)); }).length;
