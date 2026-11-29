@@ -2743,3 +2743,11 @@ body:has(.modal) #sitebar .sb.tsb:not(.hot) { display: none; }
 .hidgame .hidhead { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .hidgame .hidhead b { font-size: 18px; }
 .hidgame .mlist { margin: 6px 0; }
+.hidpick { position: relative; flex: 1 1 200px; min-width: 0; display: flex; }
+.hidpick input { flex: 1; }
+.hidsug { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 5; display: flex; flex-direction: column; gap: 2px; padding: 6px; max-height: 260px; overflow-y: auto;
+  background: var(--card); border: 2px solid var(--card-edge); border-radius: 14px; box-shadow: 0 8px 20px rgba(0, 0, 0, .18); }
+.hidsug button { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 0; border-radius: 10px; background: none; color: var(--on-paper, var(--ink)); text-align: left; cursor: pointer; font: inherit; min-width: 0; }
+.hidsug button:hover, .hidsug button:focus-visible { background: var(--lantern); color: var(--ink); outline: none; }
+.hidsug button b, .hidsug button small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hidsug .nthint { margin: 4px 6px; }

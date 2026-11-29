@@ -103,16 +103,23 @@ ana.send({ t: 'join', code }); await until(() => ana.room?.code === code, 'ana j
 ana.send({ t: 'leave' }); await until(() => !ana.room, 'ana leaves');
 
 // It is still hidden after a restart, with the same list.
-await stop(); await start();
+await stop();
+// A game the server has never seen before (here: Sky Pool taken off the known list) starts hidden after the restart.
+const saved = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'hidden.json'), 'utf8'));
+if (!saved.known?.includes('pool') || saved.games.pool) fail('every game known at first, none hidden by that ' + JSON.stringify(saved));
+saved.known = saved.known.filter(x => x !== 'pool'); fs.writeFileSync(path.join(DATA_DIR, 'hidden.json'), JSON.stringify(saved));
+await start();
 const ana2 = await player('Ana', ana.token).connect(), boss2 = await player('Kuba', boss.token).connect(), bea2 = await player('Bea', bea.token).connect();
 if (!ana2.me.test?.includes('ttt') || !ana2.me.hide?.includes('pop')) fail('ana access after restart ' + JSON.stringify(ana2.hide));
 if (!bea2.me.hide?.includes('ttt')) fail('bea access after restart');
+if (!bea2.me.hide?.includes('pool') || !boss2.me.test?.includes('pool')) fail('a new game starts hidden ' + JSON.stringify(bea2.me.hide));
+if (!JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'hidden.json'), 'utf8')).known.includes('pool')) fail('the new game is known now');
 
 // Removing Ana and showing the game again.
 r = await boss2.change({ op: 'del', game: 'ttt', pt: ana2.me.pt });
 if (r.games.find(g => g.id === 'ttt').people.length) fail('ana removed');
 await until(() => ana2.hide?.hide?.includes('ttt'), 'ana lost ttt');
-await boss2.change({ op: 'show', game: 'ttt' }); await boss2.change({ op: 'show', game: 'pop' });
+await boss2.change({ op: 'show', game: 'ttt' }); await boss2.change({ op: 'show', game: 'pop' }); await boss2.change({ op: 'show', game: 'pool' });
 await until(() => !bea2.hide?.hide?.length, 'bea sees everything again');
 bea2.send({ t: 'create', game: 'ttt' }); await until(() => bea2.room?.code, 'bea makes a ttt table again');
 if (!(await page('/gry')).includes('/gry/kolko-i-krzyzyk')) fail('the game list links Tic-Tac-Toe again');

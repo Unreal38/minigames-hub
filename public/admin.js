@@ -126,6 +126,21 @@ export function openAdmin(start) {
   w.el.querySelector('.sheet').classList.add('listsheet', 'ntsheet', 'admsheet');
   w.onClose = () => { stopTab?.(); stopTab = null; if (panel === w) panel = null; };
   w.el.addEventListener('click', onPanelClick);
+  // Hidden games: names to pick from while typing in a game's Add box (the Players tab's search, accounts only)
+  w.el.addEventListener('input', e => {
+    const f = e.target.closest('.hidadd'); if (!f) return;
+    clearTimeout(hidT); const q = e.target.value.trim().replace(/^@/, '');
+    if (q.length < 2) { hidQ = null; return showSug(f, []); }
+    hidT = setTimeout(() => { hidQ = { game: f.dataset.game, q }; d.send({ t: 'mod', op: 'find', q }); }, 180);
+  });
+  w.el.addEventListener('keydown', e => {
+    const f = e.target.closest('.hidadd'); if (!f) return;
+    const opts = [...f.querySelectorAll('.hidsug button')]; if (!opts.length) return;
+    const at = opts.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown') { e.preventDefault(); opts[Math.min(at + 1, opts.length - 1)].focus(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); if (at <= 0) f.querySelector('input').focus(); else opts[at - 1].focus(); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); hidQ = null; showSug(f, []); f.querySelector('input').focus(); }
+  });
   w.el.addEventListener('submit', e => {
     if (e.target.matches('.hidadd')) { // add a player to a hidden game's list, by username
       e.preventDefault(); const i = e.target.querySelector('input'), user = i.value.trim(); if (!user) return i.focus();
@@ -236,6 +251,7 @@ function onPanelClick(e) {
   if (b.dataset.mod) { d.sfx.click(); return openModerate(b.dataset.mod, b.dataset.k); }
   if (b.dataset.dismiss) { d.sfx.click(); return d.send({ t: 'mod', op: 'act', pt: b.dataset.dismiss, k: 'dismiss' }); }
   if (b.dataset.closed !== undefined) { showClosed = !showClosed; return paint(); }
+  if (b.dataset.hpick) { d.sfx.click(); hidWant = { game: b.dataset.hgame, user: b.dataset.hpick }; hidQ = null; return d.send({ t: 'hide', op: 'add', game: b.dataset.hgame, user: b.dataset.hpick }); }
   if (b.dataset.hshow) { d.sfx.click(); return d.send({ t: 'hide', op: 'show', game: b.dataset.hshow }); }
   if (b.dataset.hdel) { d.sfx.click(); return d.send({ t: 'hide', op: 'del', game: b.dataset.hgame, pt: b.dataset.hdel }); }
   if (b.dataset.sea) { setPeek(b.dataset.sea); d.onPeek('season'); return paintLooks(panel.el.querySelector('.admbody')); }
@@ -244,7 +260,16 @@ function onPanelClick(e) {
 }
 
 // ---------- Hidden games: only hosts and the players on a game's list see it (server/hidden.js) ----------
-let hid = null, hidWant = null, hidErr = '';
+let hid = null, hidWant = null, hidErr = '', hidQ = null, hidT = 0;
+// The suggestion list under a game's Add box: accounts matching what was typed, without the people already on the list.
+function showSug(f, rows) {
+  const box = f.querySelector('.hidsug'), inp = f.querySelector('input'); if (!box) return;
+  const on = new Set(hid?.find(g => g.id === f.dataset.game)?.people.map(x => x.pt) || []);
+  rows = rows.filter(x => x.user && !on.has(x.pt)).slice(0, 8);
+  box.innerHTML = rows.map(x => `<button type="button" role="option" data-hgame="${esc(f.dataset.game)}" data-hpick="${esc(x.user)}">${d.avatarHtml(x.color, x.av, 28)}<b>${esc(x.name)}</b> <small>@${esc(x.user)}</small></button>`).join('')
+    || (hidQ ? `<p class="nthint">${L('No account with that name.', 'Brak konta o takiej nazwie.')}</p>` : '');
+  box.hidden = !box.innerHTML; inp.setAttribute('aria-expanded', String(!box.hidden));
+}
 function paintHidden(body) {
   if (!hid) { body.innerHTML = `<p class="rknote">${L('Loading…', 'Wczytywanie…')}</p>`; return; }
   const on = new Set(hid.map(g => g.id)), rest = d.hideable().filter(id => !on.has(id)).sort((a, b) => d.gameName(a).localeCompare(d.gameName(b), LOCALE));
@@ -257,9 +282,9 @@ function paintHidden(body) {
     ${hid.length ? hid.map(g => `<article class="mcase hidgame"><div class="row hidhead"><b>${esc(d.gameName(g.id))}</b><button type="button" class="btn sm w" data-hshow="${esc(g.id)}">👀 ${L('Show to everyone', 'Pokaż wszystkim')}</button></div>
       <p class="nthint">${g.people.length ? L('Also sees it:', 'Widzą ją też:') : L('Only the hosts see it. Add players who should test it.', 'Widzą ją tylko gospodarze. Dodaj graczy, którzy mają ją testować.')}</p>
       ${g.people.length ? `<div class="mlist">${g.people.map(x => `<div class="mrow">${whoHead(x)}<button type="button" class="btn sm w" data-hgame="${esc(g.id)}" data-hdel="${esc(x.pt)}" aria-label="${L('Remove', 'Usuń')} ${esc(x.name)}">✕ ${L('Remove', 'Usuń')}</button></div>`).join('')}</div>` : ''}
-      <form class="hidadd row" data-game="${esc(g.id)}"><input class="field" maxlength="24" autocomplete="off" spellcheck="false" placeholder="${L('Username', 'Nazwa użytkownika')}" aria-label="${L('Add a player by username', 'Dodaj gracza po nazwie użytkownika')}" value="${esc(typed[g.id] || '')}"><button class="btn sm">➕ ${L('Add', 'Dodaj')}</button></form>
+      <form class="hidadd row" data-game="${esc(g.id)}"><div class="hidpick"><input class="field" maxlength="24" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" spellcheck="false" placeholder="${L('Username', 'Nazwa użytkownika')}" aria-label="${L('Add a player by username', 'Dodaj gracza po nazwie użytkownika')}" value="${esc(typed[g.id] || '')}"><div class="hidsug" role="listbox" hidden></div></div><button class="btn sm">➕ ${L('Add', 'Dodaj')}</button></form>
     </article>`).join('') : `<p class="nthint">${L('No hidden games. Everyone sees every game.', 'Brak ukrytych gier. Wszyscy widzą wszystkie gry.')}</p>`}
-    <p class="nthint small">${L('Players need an account to be added. Tables already open when you hide a game carry on for the people at them.', 'Dodać można tylko graczy z kontem. Stoły otwarte przed ukryciem gry grają dalej dla osób, które przy nich siedzą.')}</p>`;
+    <p class="nthint small">${L('A brand new game starts hidden after the update that brings it: show it here when it is ready. ', 'Nowa gra po aktualizacji, która ją dodaje, jest najpierw ukryta: pokaż ją tutaj, gdy będzie gotowa. ')}${L('Players need an account to be added. Tables already open when you hide a game carry on for the people at them.', 'Dodać można tylko graczy z kontem. Stoły otwarte przed ukryciem gry grają dalej dla osób, które przy nich siedzą.')}</p>`;
   if (keep) body.querySelector(`.hidadd[data-game="${CSS.escape(keep)}"] input`)?.focus();
 }
 /** A {t:'hidden'} answer: the list of hidden games, or why a change didn't go through. */
@@ -344,7 +369,10 @@ export function onMod(m) {
     return;
   }
   if (m.op === 'list') { data = m; mins = m.mins || mins; return paint(); }
-  if (m.op === 'find') { if (m.q === findQ) { found = m.rows; paint(); } return; }
+  if (m.op === 'find') {
+    if (hidQ && m.q === hidQ.q) { const f = panel?.el.querySelector(`.hidadd[data-game="${CSS.escape(hidQ.game)}"]`); if (f && f.querySelector('input').value.trim().replace(/^@/, '') === m.q) showSug(f, m.rows || []); }
+    if (m.q === findQ) { found = m.rows; paint(); } return;
+  }
   if (m.op === 'peek') { mins = m.mins || mins; if (modWin && (!m.p || m.p.pt === modPt)) { modWin.p = m.p; paintModerate(); } return; }
   if (m.op === 'done') {
     d.sfx.pop();
