@@ -13,7 +13,7 @@ import { petModel, wiggle } from '../farm/pets3d.js';
 import { itemModel } from '../farm/models.js';
 import { litePet } from '../plaza/scene3d.js';
 import { frameLoop, autoResolution, AA, gfx } from '../../frames.js';
-import { Q, mapOf, HEROES, HERO_KEYS, EL_COL, TEAM_COL, VR, sight, inIsle, mulberry, AB, abOf, HOME_R, buildOn } from './rules.js';
+import { Q, mapOf, HEROES, HERO_KEYS, EL_COL, TEAM_COL, VR, sight, inIsle, mulberry, AB, abOf, HOME_R, buildOn, BUILDS, LIGHT } from './rules.js';
 
 const SPS = ['fluffcoon', 'buzzlet', 'acornip', 'mossbun', 'puddlepup', 'cindercub']; // camp + parade species, as the server numbers them
 const KINDS = ['h', 'm', 't', 'B', 'c', 'w', 'd'];
@@ -330,7 +330,7 @@ export function createScene(canvas, opts = {}) {
       for (let iz = Math.max(0, Math.floor(cz - r + o)); iz <= Math.min(N - 1, Math.ceil(cz + r + o)); iz++) for (let ix = Math.max(0, Math.floor(cx - r + o)); ix <= Math.min(N - 1, Math.ceil(cx + r + o)); ix++) {
         const j = iz * N + ix; if (vis[j]) continue; const x = ix - o + .5, z = iz - o + .5; if ((x - cx) ** 2 + (z - cz) ** 2 > r * r) continue; if (e.k === 'h' && !sight(M, cx, cz, x, z)) continue; vis[j] = 1; }
     }
-    if (glState) M.glades.forEach((q, gi) => { const st = glState[gi], own = q.k === 'home' ? (q.t === 'b' ? 1 : 2) : st?.[1]; if (!own || (own === 1 ? 'b' : 'r') !== myTeam) return; const r = Math.max(q.r, VR.glade || 7);
+    if (glState) M.glades.forEach((q, gi) => { const st = glState[gi], own = q.k === 'home' ? (q.t === 'b' ? 1 : 2) : st?.[1]; if (!own || (own === 1 ? 'b' : 'r') !== myTeam) return; const r = Math.max(q.r, LIGHT.vis, buildOn(q.k) === 'tower' ? BUILDS.tower.r : 0); /* same as the server: a held watchtower lifts the fog far round it */
       for (let iz = Math.max(0, Math.floor(q.z - r + o)); iz <= Math.min(N - 1, Math.ceil(q.z + r + o)); iz++) for (let ix = Math.max(0, Math.floor(q.x - r + o)); ix <= Math.min(N - 1, Math.ceil(q.x + r + o)); ix++)
         if ((ix - o + .5 - q.x) ** 2 + (iz - o + .5 - q.z) ** 2 <= r * r) vis[iz * N + ix] = 1; });
     const x = fogCv.getContext('2d'), img = x.createImageData(N, N), night = isNight(), k = Math.min(1, dt * 7);
