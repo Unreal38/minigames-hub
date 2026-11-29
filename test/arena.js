@@ -88,6 +88,11 @@ ana.send({ t: 'leave' }); bea.send({ t: 'leave' }); await until(() => !ana.room 
 // Pet Battles from the hub: no buildings needed, and the ranked queue only meets the ranked queue
 r = await ana.farmDo({ t: 'fight', mode: 'practice', pets: [ana.farm.pets[0].id] });
 if (r.err || !r.battle) fail('practice from the Arena needs no Training Yard ' + r.err);
+// the hub's team window: the pets, the saved team; a practice battle left half way never blocks the next one
+r = await ana.farmDo({ t: 'team', way: 'practice' });
+if (r.team?.way !== 'practice' || r.team.pets.length !== 1 || r.team.pets[0].el !== 'Tide' || r.team.def[0] !== ana.farm.pets[0].id || r.team.live) fail('team window ' + JSON.stringify(r.team));
+r = await ana.farmDo({ t: 'fight', mode: 'practice', pets: [ana.farm.pets[0].id], fresh: true });
+if (r.err || !r.battle || r.battle.over !== null) fail('from the hub a new battle replaces the one left behind ' + r.err);
 await ana.farmDo({ t: 'bquit' });
 r = await ana.farmDo({ t: 'pals' }); if (!Array.isArray(r.pals)) fail('friends to challenge');
 r = await ana.farmDo({ t: 'queue', ranked: true, pets: [ana.farm.pets[0].id] });
