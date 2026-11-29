@@ -16,8 +16,8 @@ const rel = p => path.relative(root, p);
 // the text of a call's arguments, from the opening bracket to its partner
 const argsAt = (src, open) => { let d = 0; for (let i = open; i < src.length; i++) { if (src[i] === '(') d++; else if (src[i] === ')' && !--d) return src.slice(open + 1, i); } return ''; };
 const lineOf = (src, i) => src.slice(0, i).split('\n').length;
-// Small pops that use confetti bits but are not a success shower (an item box, wood chips, a ball dropping in a pocket...)
-const POPS = new Set(['games/kart/scene3d.js', 'games/ladders/scene3d.js', 'games/pool/scene3d.js', 'games/darts/scene3d.js', 'games/golf/scene3d.js', 'hero3d.js']);
+// Small pops that use confetti bits but are not a success shower (an item box, wood chips, a ball dropping in a pocket, a Lookout's planks...)
+const POPS = new Set(['games/kart/scene3d.js', 'games/ladders/scene3d.js', 'games/pool/scene3d.js', 'games/darts/scene3d.js', 'games/golf/scene3d.js', 'hero3d.js', 'games/beacon/scene3d.js']);
 let showers = 0, own = 0;
 for (const f of files) {
   const src = fs.readFileSync(f, 'utf8'), name = rel(f);
