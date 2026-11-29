@@ -254,7 +254,7 @@ export function mount(app, ctx) {
   function walkTo(x, z, quiet) {
     if (!canAct() || !M) return;
     if (me.tgt) { me.tgt = 0; ctx.act({ t: 'tg', id: 0 }); scene?.target(0); }
-    if (!inIsle(M, x, z)) { x = Math.max(-M.S + 2, Math.min(M.S - 2, x)); z = Math.max(-M.S + 2, Math.min(M.S - 2, z)); }
+    for (let k = 0; k < 60 && !inIsle(M, x, z); k++) { x *= .97; z *= .97; } // a click out at sea walks to the shore on that side
     me.path = findPath(M, me.x, me.z, x, z); me.goal = { x, z };
     if (!quiet) { scene?.mark(x, z); guideMark('walk'); }
   }

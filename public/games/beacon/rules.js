@@ -428,7 +428,7 @@ export function sight(M, ax, az, bx, bz) {
 }
 export function nearestFree(M, x, z) {
   if (!blocked(M, x, z)) return [x, z];
-  for (let r = 1; r < 9; r++) for (let a = 0; a < 16; a++) { const nx = x + Math.cos(a / 16 * 6.283) * r, nz = z + Math.sin(a / 16 * 6.283) * r; if (!blocked(M, nx, nz)) return [nx, nz]; }
+  for (let r = .5; r < 16; r += .5) for (let a = 0; a < 16; a++) { const nx = x + Math.cos(a / 16 * 6.283) * r, nz = z + Math.sin(a / 16 * 6.283) * r; if (!blocked(M, nx, nz)) return [nx, nz]; }
   return [x, z];
 }
 // A walk from (ax, az) to (bx, bz): grid A* (8 ways, no corner cutting), then pulled tight with line of sight.
@@ -454,8 +454,9 @@ export function findPath(M, ax, az, bx, bz, roads = false) { // roads: keep to t
       const ng = g[i] + (dx && dz ? 1.414 : 1) * (OFF && OFF[j] ? 9 : 1); if (ng < g[j]) { g[j] = ng; from[j] = i; push(ng + hf(j), j); }
     }
   }
-  if (!found) return [[bx, bz]];
-  const cells = []; for (let i = gI; i !== -1 && i !== sI; i = from[i]) cells.push(i); cells.reverse();
+  // no way there (walled in, or too far): walk to the reachable spot nearest to it, never straight into the walls
+  let eI = gI; if (!found) { let bh = 1e9; eI = sI; for (let i = 0; i < N * N; i++) if (closed[i]) { const h = hf(i); if (h < bh) { bh = h; eI = i; } } bx = eI % N - o + .5; bz = ((eI / N) | 0) - o + .5; if (eI === sI) return [[ax, az]]; }
+  const cells = []; for (let i = eI; i !== -1 && i !== sI; i = from[i]) cells.push(i); cells.reverse();
   const pts = cells.map(i => [i % N - o + .5, ((i / N) | 0) - o + .5]); if (pts.length) pts[pts.length - 1] = [bx, bz]; else pts.push([bx, bz]);
   const out = []; let cx = ax, cz = az, k = 0;
   while (k < pts.length) { let far = k; for (let m = pts.length - 1; m > k; m--) if (los(M, cx, cz, pts[m][0], pts[m][1]) && sl(cx, cz, pts[m][0], pts[m][1])) { far = m; break; } out.push(pts[far]); cx = pts[far][0]; cz = pts[far][1]; k = far + 1; }

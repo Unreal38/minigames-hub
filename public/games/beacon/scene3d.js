@@ -1166,6 +1166,8 @@ export function createScene(canvas, opts = {}) {
       // generous: small pets (parade babies, camps) get a fat target so a quick click still lands on them
       const side = toScreen(e.x + e.R, e.fly || 0, e.z), w = Math.abs(side.x - f.x), small = e.k === 'm' || e.k === 'c' || e.k === 'h';
       const hr = Math.max(Math.abs(t.y - f.y) * (small ? .95 : .6), w * (small ? 1.7 : 1), small ? 34 : 18) + pad, d = Math.hypot(sx - a.x, (sy - a.y) * .85);
+      // tall buildings: only the tower itself counts (foot to top, as wide as its base), so a click on the ground beside or behind one is a walk, not an attack
+      if (e.k === 't' || e.k === 'B') { const hw = w * 1.1 + pad, dx = Math.abs(sx - f.x); if (dx < hw && sy > t.y - pad && sy < f.y + w * .45 + pad && dx / hw < bd) { bd = dx / hw; best = e.id; } continue; }
       if (d < hr && d / hr < bd) { bd = d / hr; best = e.id; }
     }
     return best;
