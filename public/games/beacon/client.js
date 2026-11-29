@@ -305,8 +305,9 @@ export function mount(app, ctx) {
     const hs = scene.heroes();
     for (const [s, el] of tagEls) el._on = false;
     for (const h of hs) { const el = tagEls.get(h.seat); if (!el) continue; const p = scene.toScreen(h.x, h.top + .2, h.z); if (!p.on) continue; el._on = true; if (el.hidden) el.hidden = false; el.style.transform = `translate3d(${p.x.toFixed(1)}px,${(p.y - 4).toFixed(1)}px,0) translate(-50%,-100%) scale(.86)`; // pinned right above the health bar
-      // the pet's match level, a round badge at the left end of its health bar (Kuba)
-      const lv = el._lv, q = scene.toScreen(h.lx, h.ly, h.lz); if (lv) { if (lv._v !== h.lv) { lv._v = h.lv; lv.textContent = h.lv; } if (lv.hidden) lv.hidden = false; lv.style.transform = `translate3d(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px,0) translate(-80%,-50%)`; } }
+      // the pet's match level: the number on the square welded to the bar's left end (the square itself is drawn in 3D)
+      const lv = el._lv; if (lv) { const q = scene.toScreen(h.lx, h.ly, h.lz), t = scene.toScreen(h.lx + h.ux * h.ls / 2, h.ly + h.uy * h.ls / 2, h.lz + h.uz * h.ls / 2), fs = Math.max(8, Math.round(Math.abs(q.y - t.y) * 2 * (h.lv > 9 ? .74 : .92)));
+        if (lv._v !== h.lv) { lv._v = h.lv; lv.textContent = h.lv; } if (lv._fs !== fs) { lv._fs = fs; lv.style.fontSize = fs + 'px'; } if (lv.hidden) lv.hidden = false; lv.style.transform = `translate3d(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px,0) translate(-50%,-50%)`; } }
     for (const [, el] of tagEls) if (!el._on && !el.hidden) { el.hidden = true; if (el._lv) el._lv.hidden = true; }
     // floating numbers
     for (let i = pops.length - 1; i >= 0; i--) { const p = pops[i], u = (performance.now() - p.t0) / p.life; if (u >= 1) { p.el.remove(); pops.splice(i, 1); continue; }

@@ -261,7 +261,7 @@ body.night .bc .bc-tb h3 { color: #8cc4ff; } body.night .bc .bc-tr h3 { color: #
 .bc .bc-lb { width: 100%; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 20%, transparent); overflow: hidden; }
 .bc .bc-lb i { display: block; height: 100%; background: #5fd35a; transition: width .25s; }
 .bc .bc-tipl { margin: 4px 0 0; font-size: 14px; text-align: center; }
-.bc .bc-pick { margin-bottom: 40vh; } /* room to see your pet on its pad under the card */
+.bc .bc-pick { margin: auto; } /* dead centre of the screen (Kuba); auto margins keep the top reachable when it is taller than the screen */
 .bc .bc-pick { background: color-mix(in srgb, var(--paper) 96%, transparent); }
 
 /* results */
@@ -334,7 +334,7 @@ body:has(.bc) #toasts { top: 118px; }
   .bc .bc-ppi { width: 48px; height: 48px; }
   .bc .bc-pc b { font-size: 12.5px; } .bc .bc-pc small { font-size: 10px; text-align: center; }
   .bc .bc-strip li { min-width: 0; flex: 1 1 140px; }
-  .bc .bc-pick { margin-bottom: 0; }
+  .bc .bc-pick { margin: auto; }
   .bc .bc-lrow li { width: 104px; } .bc .bc-lpi { width: 52px; height: 52px; }
   .bc .bc-rcols { grid-template-columns: 1fr; }
   .bc .bc-rst { font-size: 11.5px; gap: 4px; }
@@ -476,9 +476,8 @@ body.night .bc .bc-ab.bc-sm { color: var(--on-paper); }
 .bc .bc-lamp span:not(.bc-abi) { font-size: 13px; line-height: 1.3; }
 
 /* hero level: a round badge at the left end of each pet's health bar */
-.bc .bc-hlv { position: absolute; left: 0; top: 0; will-change: transform; min-width: 20px; height: 20px; padding: 0 4px; box-sizing: border-box; display: grid; place-items: center; border-radius: 999px; border: 2px solid #2a2336; background: #fff7d6; color: #2a2336; font-family: var(--fd); font-weight: 800; font-size: 12px; line-height: 1; pointer-events: none; }
+.bc .bc-hlv { position: absolute; left: 0; top: 0; will-change: transform; color: #2a2336; font-family: var(--fd); font-weight: 800; font-size: 12px; line-height: 1; letter-spacing: -.02em; pointer-events: none; }
 .bc .bc-hlv[hidden] { display: none; }
-.bc .bc-hlv.bc-tb { background: #d6ebff; } .bc .bc-hlv.bc-tr { background: #ffdcd6; }
 
 .bc .bc-lbld { margin-top: 2px; padding-top: 5px; border-top: 2px dashed #3b221933; display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: baseline; }
 .bc .bc-lbld b { font-family: var(--fd); font-size: 14px; } .bc .bc-lbld em { font-style: normal; font-weight: 800; font-size: 12px; color: var(--acc-tx); }
@@ -495,3 +494,9 @@ body.night .bc .bc-ab.bc-sm { color: var(--on-paper); }
 .bc .bc-badge.ctr { background: #ffe0d6; color: #a2321c; border-color: #a2321c; }
 @media (max-width: 560px) { .bc .bc-sides { gap: 6px; } .bc .bc-sides .bc-strip li { font-size: 12px; padding-right: 4px; } .bc .bc-sides .bc-strip li small { font-size: 10.5px; } }
 .bc .bc-pc .bc-badge.ctr { top: 26px; padding: 0 4px; }
+
+/* the pick card sits dead centre (Kuba), so keep it short enough to fit a laptop screen: one row of role pills, snug team rows */
+.bc .bc-pick .bc-roles { flex-wrap: nowrap; gap: 4px; } .bc .bc-pick .bc-roles .pill { padding: 5px 10px; font-size: 13.5px; min-height: 0; white-space: nowrap; }
+.bc .bc-pick .bc-sides .bc-strip { gap: 4px; } .bc .bc-pick .bc-sides .bc-strip li { padding-top: 1px; padding-bottom: 1px; }
+@media (max-width: 760px) { .bc .bc-pick .bc-roles { flex-wrap: wrap; } }
+@media (min-width: 761px) { .bc .bc-pick .bc-pcard { position: relative; } .bc .bc-pick .bc-pcard .bc-pbig { position: absolute; right: 8px; top: 2px; width: 64px; height: 64px; margin: 0; } .bc .bc-pick .bc-pcard h3 { padding-right: 66px; min-height: 48px; } }

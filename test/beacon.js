@@ -128,6 +128,23 @@ const toPlay = G => { for (let t = 0; t < PICK_MS + 60000 && G.stage !== 'play';
   hold(wing); step(G, 300); if (!seeAt()) fail('a held watchtower should lift the fog 14 m away');
 }
 
+// ----- fog of war on lamps: a lamp you can't see shows what you saw there last -----
+{
+  const G = bc.create(ppl(1), { seats: 6 }); bc.act(G, 0, { t: 'lock', v: 'sproutle' }); toPlay(G);
+  const M = G.map, me = G.heroOf[0], t = G.tm[0], o = t === 'b' ? 'r' : 'b', oc = o === 'b' ? 1 : 2;
+  G.waveAt = now + 1e9; for (const e of G.E) if (e.k === 'h' && e !== me) e.down = 1e9;
+  for (const e of G.E) if (e.k === 'm') e.hp = 0;
+  step(G, 300); bc.view(G, 0);
+  const vis = i => { const q = M.glades[i], ix = Math.floor(q.x + M.off), iz = Math.floor(q.z + M.off); return !!G.vis[t][iz * M.NG + ix]; };
+  const i = M.glades.findIndex((q, j) => q.k !== 'home' && q.k !== 'lh' && !G.gl[j].own && !vis(j));
+  if (i < 0) fail('map should have an unlit lamp in the mist');
+  G.gl[i].own = o; G.gl[i].p = o === 'b' ? 1 : -1; step(G, 300);
+  if (bc.view(G, 0).gl[i][1] === oc) fail('a lamp the other team lit in the mist should still look unlit to us');
+  if (!bc.view(G, G.tm.indexOf(o)).gl[i][1]) fail('the team that lit it should see it lit');
+  me.x = M.glades[i].x + .5; me.z = M.glades[i].z; me.moving = false; step(G, 400);
+  if (bc.view(G, 0).gl[i][1] !== oc) fail('walking up to the lamp should show it is theirs');
+}
+
 // ----- Light the isle: light a glade that touches ours, not one that doesn't; a cut-off glade dims; no snuffing at the start -----
 {
   const G = bc.create(ppl(1), { seats: 6 }); bc.act(G, 0, { t: 'lock', v: 'tricerock' }); toPlay(G); // a Bruiser: lights 1.2x

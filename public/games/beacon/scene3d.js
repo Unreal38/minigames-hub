@@ -436,7 +436,10 @@ export function createScene(canvas, opts = {}) {
     bar(e.x, y, e.z, w * fr, h, col, -w / 2 + w * fr / 2);
     if (e.k === "h" && e.max >= 300) { const st = e.max >= 900 ? 200 : 100; for (let i = 1; i * st < e.max; i++) { const u = i * st / e.max; if (u < fr) bar(e.x, y, e.z, .025, h, "#2a2336", -w / 2 + w * u); } } // a notch every 100 (200 on big pets) hearts
     if (e.fl & 16) bar(e.x, y + h * .9, e.z, w, h * .35, '#ffffff');
+    // the match level: a square welded onto the bar's left end (Kuba); the number on it is drawn by the page at heroes().lx
+    if (e.k === 'h' && !(e.fl & 1)) { const o = -(w + .1) / 2 - LV_SQ / 2 + .05; bar(e.x, y, e.z, LV_SQ, LV_SQ, '#2a2336', o); bar(e.x, y, e.z, LV_SQ - .1, LV_SQ - .1, e.team === 'b' ? '#d6ebff' : '#ffdcd6', o); }
   }
+  const LV_SQ = .46, LV_OFF = -(1.6 + .1) / 2 - LV_SQ / 2 + .05; // hero bars are 1.6 wide
 
   // each seat's own farm pet for its hero: [name, look] or null (set before the heroes appear)
   let petLooks = [];
@@ -859,7 +862,7 @@ export function createScene(canvas, opts = {}) {
   return {
     build, setEnts, setGlades, glowGlade, setMine, setMeId, setSeats, setPets, onEv, aim, mark, hover, target, setPreview, lookAt, setZoom, toScreen, ground, pick, entInfo, cheer,
     shake: a => shake.kick(a),
-    fogCanvas: () => fogCv, heroes: () => [...ents.values()].filter(e => e.k === 'h' && !e.gone && e.g.visible && !(e.fl & 1)).map(e => ({ id: e.id, seat: e.seat, x: e.x, z: e.z, top: e.sy || 2, team: e.team, lv: e.lv || 1, lx: e.x - right.x * 1.02, ly: (e.sy || 2) - right.y * 1.02, lz: e.z - right.z * 1.02 })), // lx/ly/lz: just left of the health bar
+    fogCanvas: () => fogCv, heroes: () => [...ents.values()].filter(e => e.k === 'h' && !e.gone && e.g.visible && !(e.fl & 1)).map(e => ({ id: e.id, seat: e.seat, x: e.x, z: e.z, top: e.sy || 2, team: e.team, lv: e.lv || 1, lx: e.x + right.x * LV_OFF, ly: (e.sy || 2) + right.y * LV_OFF, lz: e.z + right.z * LV_OFF, ls: LV_SQ - .1, ux: upv.x, uy: upv.y, uz: upv.z })), // lx/ly/lz: the middle of the level square left of the health bar, ls its inner size
     built: () => M?.size,
     stats: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, fps: loop.fps(), ents: ents.size, fx: fx.count() }),
     dispose() {
