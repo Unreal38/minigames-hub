@@ -108,8 +108,8 @@ export const FEAT = {
     for (const s of [-1, 1]) { const e = Grp(g, [s * (F === 2 ? .52 : .3), F === 2 ? -.2 : -.12, -.05], [-.1, 0, F === 2 ? -s * 2.35 : -s * .16]); e.userData.wig = 'ear'; Sp(e, 1, K.a, [0, h * .48, 0], [.19, h * .54, .1]); Sp(e, 1, '#f59ab0', [0, h * .47, .06], [.11, h * .4, .06], 1); }
   } },
   sproutle: { slot: 'top', name: 'a sprout', b(g, F) {
-    if (F === 0) { Cy(g, [.03, .04, .2, 4], '#5fa646', [0, .1, 0]); leaf(g, [-.14, .24, 0], [0, 0, .5], .8); leaf(g, [.14, .24, 0], [0, 0, -.5], .8); }
-    else if (F === 1) { Cy(g, [.04, .06, .5, 5], '#8a5a3c', [0, .25, 0]); for (let i = 0; i < 4; i++) leaf(g, [Math.cos(i * 1.6) * .18, .42 + i * .07, Math.sin(i * 1.6) * .18], [0, -i * 1.6, .5], 1); }
+    if (F === 0) { Cy(g, [.03, .04, .2, 4], '#5fa646', [0, .1, 0]); leaf(g, [-.1, .2, 0], [0, 0, .5], .8); leaf(g, [.1, .2, 0], [0, 0, -.5], .8); }
+    else if (F === 1) { Cy(g, [.04, .06, .5, 5], '#8a5a3c', [0, .25, 0]); for (let i = 0; i < 4; i++) leaf(g, [Math.cos(i * 1.6) * .13, .4 + i * .03, Math.sin(i * 1.6) * .13], [0, -i * 1.6, .5], 1); }
     else { Cy(g, [.07, .11, .6, 5], '#8a5a3c', [0, .3, 0]); Sp(g, .48, '#5fb04a', [0, .85, 0], [1.1, .85, 1.1]); Gm(g, .26, '#86cc5a', [.3, .7, .15]); Gm(g, .24, '#86cc5a', [-.3, .75, -.1]); for (const [x, y, z] of [[.25, 1.15, .2], [-.3, 1.05, .2], [0, 1.25, -.2]]) flower(g, [x, y, z], '#ffb3d1', .8, [.5, 0, -x]); }
   } },
   petalpuff: { slot: 'top', name: 'a flower crown', b(g, F) {
@@ -157,11 +157,11 @@ export const FEAT = {
     if (F === 2) { for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2; Oc(g, .2, i % 2 ? '#ff9ec4' : '#ffd0e2', [Math.cos(a) * .15, .16, Math.sin(a) * .15], [.5, 1.2, .5], [Math.sin(a) * .6, 0, -Math.cos(a) * .6]); } Gm(g, .08, '#ffd65a', [0, .2, 0]); }
   } },
   nimbowhale: { slot: 'top', name: 'a rain cloud', b(g, F) {
-    const c = F === 2 ? '#aab4c8' : '#ffffff', y = .45;
+    const c = F === 2 ? '#aab4c8' : '#ffffff', y = F ? .45 : .26; // the baby's small cloud sits on its head
     Sp(g, .34, c, [0, y, 0], [1.2, .8, 1]);
     if (F) { Sp(g, .26, c, [-.36, y - .04, .02], [1, .8, 1]); Sp(g, .28, c, [.36, y - .02, -.02], [1, .8, 1]); Gm(g, .2, c, [.1, y + .2, 0]); }
     if (F === 1) Oc(g, .06, '#7cc4ee', [0, y - .35, .1], [1, 1.8, 1]);
-    if (F === 2) { for (const [x, z] of [[-.3, .1], [.05, -.1], [.32, .12]]) Oc(g, .06, '#7cc4ee', [x, y - .38, z], [1, 1.8, 1]); Bx(g, [.07, .26, .05], GL('#ffe066', .8), [.12, y - .3, .2], [0, 0, .5]); Bx(g, [.07, .22, .05], GL('#ffe066', .8), [.08, y - .48, .2], [0, 0, -.4]); }
+    if (F === 2) { for (const [x, z] of [[-.3, .1], [.05, -.1], [.32, .12]]) Oc(g, .06, '#7cc4ee', [x, y - .3, z], [1, 1.8, 1]); Bx(g, [.07, .26, .05], GL('#ffe066', .8), [.12, y - .3, .2], [0, 0, .5]); Bx(g, [.07, .22, .05], GL('#ffe066', .8), [.08, y - .48, .2], [0, 0, -.4]); }
   } },
   shrimplet: { slot: 'tail', name: 'a fan tail', b(g, F, K) {
     const k = [.6, .85, 1.1][F], c = mix(K.a, '#ff5a4a', .4), t = Grp(g, [0, 0, 0], [-.7, 0, 0], k);
@@ -174,9 +174,10 @@ export const FEAT = {
   } },
   skipfin: { slot: 'top', name: 'a beach ball', b(g, F) {
     const r = [.15, .26, .34][F], cs = ['#ff6b6b', '#ffffff', '#ffd23e', '#ffffff', '#4aa8e8', '#ffffff'];
-    Sp(g, r, '#ffffff', [0, r, 0]);
-    for (let i = 0; i < 6; i += F ? 1 : 2) { const a = i / 6 * PI * 2; Sp(g, r * .66, cs[i], [Math.cos(a) * r * .5, r, Math.sin(a) * r * .5], [1, 1.2, 1], 1); }
-    Gm(g, r * .22, '#ff6b6b', [0, r * 1.95, 0], [1, .5, 1]);
+    const y = r - [.02, .06, .08][F]; // it rests on the head
+    Sp(g, r, '#ffffff', [0, y, 0]);
+    for (let i = 0; i < 6; i += F ? 1 : 2) { const a = i / 6 * PI * 2; Sp(g, r * .66, cs[i], [Math.cos(a) * r * .5, y, Math.sin(a) * r * .5], [1, 1.2, 1], 1); }
+    Gm(g, r * .22, '#ff6b6b', [0, y + r * .97, 0], [1, .5, 1]);
     if (F === 2) for (const [x, y] of [[-.42, .5], [.4, .7]]) Oc(g, .07, GL('#fff6c8', 1), [x, y, 0], [1, 1.7, 1]);
   } },
   gingersnap: { slot: 'tail', name: 'a striped tail', b(g, F, K) { const d = mix(K.a, '#b3501c', .6); catTail(g, F, [K.a, d, K.a, d, K.a, K.b]); } },
@@ -205,8 +206,8 @@ export const FEAT = {
   } },
   rocktopus: { slot: 'top', name: 'a pebble stack', b(g, F) {
     const c = ['#9a9088', '#b9b2a8', '#8a8794'];
-    for (let i = 0; i <= F; i++) Gm(g, .2 - i * .045, c[i], [i % 2 ? .03 : -.02, .08 + i * .2, 0], [1.25, .7, 1.1], [0, i * 1.3, 0]);
-    if (F === 2) Oc(g, .07, GL('#7fe0d0', .6), [0, .66, 0], [1, 1.5, 1]);
+    for (let i = 0; i <= F; i++) Gm(g, .2 - i * .045, c[i], [i % 2 ? .03 : -.02, .08 + i * .17, 0], [1.25, .7, 1.1], [0, i * 1.3, 0]);
+    if (F === 2) Oc(g, .07, GL('#7fe0d0', .6), [0, .57, 0], [1, 1.5, 1]);
   } },
   driftle: { slot: 'back', name: 'a starfish', b(g, F) {
     const k = [.55, .8, 1.05][F], t = Grp(g, [.1, .04, 0], [-.15, .4, 0], k);
@@ -215,7 +216,7 @@ export const FEAT = {
   } },
   zapuff: { slot: 'back', name: 'puffer spikes', b(g, F) {
     const k = [.6, .9, 1.15][F], c = F === 2 ? GL('#ffd21f', .6) : '#e8a81c';
-    for (const [x, z, r] of [[0, 0, 0], [-.28, .05, .5], [.28, .05, -.5], [0, -.3, 0], [0, .3, 0]].slice(0, F ? 5 : 3)) Co(g, [.09 * k, .34 * k, 4], c, [x * k, .12 * k, z * k], [z * 1.6, 0, r]);
+    for (const [x, z, r] of [[0, 0, 0], [-.28, .05, .5], [.28, .05, -.5], [0, -.3, 0], [0, .3, 0]].slice(0, F ? 5 : 3)) Co(g, [.09 * k, .34 * k, 4], c, [x * k, (x || z ? .03 : .12) * k, z * k], [z * 1.6, 0, r]); // the outer ones sit lower, on the curve of the back
   } },
   ottershell: { slot: 'tail', name: 'a paddle tail', b(g, F, K) {
     const k = [.6, .9, 1.15][F]; // thick at the root and tapering to a rounded tip, lying on the ground
@@ -318,7 +319,7 @@ export const FEAT = {
   } },
   // themed sets
   strawbun: { slot: 'top', name: 'a strawberry top', b(g, F) { for (let i = 0; i < 5; i++) { const a = i / 5 * PI * 2; leaf(g, [Math.sin(a) * .16, 0, Math.cos(a) * .16], [.3, -a + PI / 2, 0], .7 + F * .1); } Cy(g, [.03, .04, .14, 5], '#4a9a45', [0, .08, 0]); } },
-  chilipup: { slot: 'top', name: 'a chili stem', b(g, F) { Sp(g, .2 + F * .03, '#5fb04a', [0, 0, 0], [1, .5, 1]); for (let i = 0; i < 4; i++) Sp(g, .05 - i * .006, '#4a9a45', [i * .04, .1 + i * .07, -i * i * .02], null, 1); } },
+  chilipup: { slot: 'top', name: 'a chili stem', b(g, F) { Sp(g, .2 + F * .03, '#5fb04a', [0, 0, 0], [1, .5, 1]); for (let i = 0; i < 4; i += .5) Sp(g, .05 - i * .006, '#4a9a45', [i * .04, .08 + i * .07, -i * i * .016], null, 1); } },
   melonwhale: { slot: 'back', name: 'a melon slice', b(g, F, K) { const k = [.6, .85, 1.1][F]; Sp(g, .46 * k, '#5fb85a', [0, 0, 0], [.22, 1, 1]); Sp(g, .4 * k, '#ff7a8a', [0, 0, 0], [.26, 1, 1]); for (const s of [-1, 1]) for (let i = 0; i < 3; i++) Sp(g, .03, '#3b2f3a', [s * .1 * k, .14 * k + (i % 2) * .1 * k, (i - 1) * .16 * k], null, 0); } },
   lemonzest: { slot: 'top', name: 'a peel curl', b(g, F) { for (let i = 0; i < 6 + F * 2; i++) { const a = i * .9, rr = .15 - i * .008; Sp(g, .07 - i * .003, '#f7d23a', [Math.cos(a) * rr, .08 + i * .055, Math.sin(a) * rr], null, 1); } leaf(g, [.14, .03, -.05], [0, 0, -.5], .8); } },
   coconutkin: { slot: 'back', name: 'a palm sprout', b(g, F) { Cy(g, [.04, .05, .3, 5], '#5fa646', [0, .12, 0]); for (let i = 0; i < 4 + F; i++) { const a = i / (4 + F) * PI * 2; leaf(g, [Math.sin(a) * .2, .3, Math.cos(a) * .2], [.5, -a + PI / 2, 0], 1 + F * .15); } } },
@@ -370,8 +371,8 @@ export const FEAT = {
     for (const s of [-1, 1]) { const h = Grp(g, [s * .3, .02, 0], [0, 0, -s * .55], k); Co(h, [.1, .3, 6], '#efe6d6', [0, .14, 0]); Co(h, [.065, .2, 6], GL('#bfe8ff', .35), [s * .05, .36, 0], [0, 0, -s * .7]); }
   } },
   gargoylet: { slot: 'tail', name: 'a stone tail', b(g, F) { // a tail of stone beads ending in a spade
-    const n = 3 + F; for (let i = 0; i < n; i++) Gm(g, .12 - i * .012, i % 2 ? '#8a8794' : '#9a97a8', [0, .04 + i * i * .035, -.1 - i * .17], null, [i, i, 0]);
-    Oc(g, .18, '#6f6c78', [0, .1 + n * n * .035, -.1 - n * .17], [1, 1.25, .35], [-.7, 0, 0]);
+    const n = 3 + F; for (let i = 0; i < n; i += .5) Gm(g, Math.max(.09, .12 - i * .012), i % 1 ? '#8a8794' : '#9a97a8', [0, .04 + i * i * .025, -.06 - i * .17], null, [i, i, 0]); // beads close enough to touch
+    Oc(g, .18, '#6f6c78', [0, .14 + (n - .5) ** 2 * .025, -.1 - (n - .5) * .17], [1, 1.25, .35], [-.7, 0, 0]);
   } },
   nessling: { slot: 'back', name: 'lake monster humps', b(g, F, K) { // two or three round humps, like the ones you spot in a lake
     const k = [.6, .8, 1][F]; for (let i = 0; i < 2 + (F > 0); i++) Sp(g, .26 * k - i * .04, i % 2 ? mix(K.a, '#20403a', .15) : K.a, [0, -.08 + i * .02, -i * .32 * k], [.8, 1, 1]);
@@ -464,9 +465,9 @@ function ball(g, F, K, X, { r = [.62, .72, .82][F], h = 1, feetC = K.a, faceO = 
 // 'hook' tall and thin with a crook at the tip, 'side' thick and swept along the ground, 'bob' a pom.
 function catTail(g, F, cols, fat = 1, kind = 's') {
   const k = [.55, .85, 1.05][F], t = Grp(g, [0, 0, 0], null, k), n = cols.length; t.userData.wig = 'tail';
-  const m = kind === 'bob' ? 3 : n * 2 - 1;
+  const m = kind === 'bob' ? 3 : kind === 'hook' ? n * 4 - 3 : n * 2 - 1; // the thin hook needs more beads, or they come apart
   for (let i = 0; i < m; i++) { const u = i / (m - 1), c = cols[Math.round(u * (n - 1))];
-    if (kind === 'hook') Sp(t, (.1 - u * .015) * fat, c, [u * .34 + (u > .7 ? (u - .7) * 1.3 : 0), .08 + Math.min(u, .78) * 1.75 - (u > .78 ? (u - .78) * .9 : 0), -.2 - u * .22], [1, 1.15, 1], 1);
+    if (kind === 'hook') Sp(t, (.1 - u * .015) * fat, c, [u * .34 + (u > .7 ? (u - .7) * 1.3 : 0), .08 + Math.min(u, .78) * 1.75 - (u > .78 ? (u - .78) * .9 : 0), -.06 - u * .36], [1, 1.15, 1], 1);
     else if (kind === 'side') Sp(t, (.2 - u * .05) * fat, c, [.1 + Math.sin(u * 1.5) * .95, .02, -.1 - Math.sin(u * PI) * .5 - u * .25], [1, .9, 1], 1);
     else if (kind === 'bob') Sp(t, (.2 - Math.abs(i - 1) * .04) * fat, c, [(i - 1) * .1, .16 + (i === 1 ? .1 : 0), -.2 - (i === 1 ? .08 : 0)], null, 1);
     else Sp(t, (.15 - u * .03) * fat, c, [Math.sin(u * 2.6) * .16, .08 + u * .82, -.12 - Math.sin(u * PI) * .3 + u * .12], [1, 1.15, 1], 1); }
@@ -490,7 +491,7 @@ function cat(g, F, K, X, { ear = K.a, inner = '#f59ab0', paws = K.b, chest = K.b
     : { head: { p: [0, F === 1 ? 1.38 : 1.7, .12], r: F === 1 ? .67 : .69 }, body: { p: [0, F === 1 ? .6 : .72, -.1], r: F === 1 ? [.5 * fat, .6, .5 * fat] : [.52 * fat, .76, .55 * fat] } };
   const h = A.head, b = A.body;
   Sp(g, 1, K.a, b.p, b.r);
-  if (F) catSit(g, b, K.a, chest, paws, fat); else feet(g, paws, .26, .42, [.24, .16, .3]);
+  if (F) catSit(g, b, K.a, chest, paws, fat); else feet(g, paws, .25, .38, [.24, .22, .3]);
   Sp(g, h.r, K.a, h.p, [1.1, .9, .95]);
   for (const s of [-1, 1]) {
     const e = Grp(g, [s * h.r * .66, h.p[1] + h.r * .62, h.p[2] + earFold * .12], [earFold, 0, -s * (.25 + earFold * .3)], [earK[0], earK[1], 1]); e.userData.wig = 'ear';
@@ -591,7 +592,7 @@ const BODY = {
     for (const s of [-1, 1]) {
       const wl = [.4, .62, .95][F], wc = mix(K.a, '#ffffff', .35), wg = Grp(g, [s * r * (F === 2 ? 1.0 : .92), by + (F === 2 ? r * .5 : .05), -.1], [F === 2 ? -.5 : -.15, 0, s * (F === 2 ? .45 : .1)]); // a soft rounded wing with feather tips
       Sp(wg, wl * .8, wc, [0, 0, 0], [.2, [.62, .62, .9][F], 1]); for (let i = 0; i < 1 + F; i++) Sp(wg, wl * .34, i % 2 ? K.a : wc, [0, wl * (.1 + i * .22), -wl * (.62 - i * .1)], [.22, .7, 1.25], 1);
-      Rd(g, [.28, .08, .36], '#f0a23c', [s * r * .4, .03, .12]); if (F) Cy(g, [.04, .04, .14, 4], '#f0a23c', [s * r * .4, .1, .05]);
+      Rd(g, [.28, .08, .36], '#f0a23c', [s * r * .4, .03, .12]); Cy(g, [.04, .04, F ? .14 : .22, 4], '#f0a23c', [s * r * .4, F ? .1 : .13, .05]);
     }
     face(g, X.eyes, hp, hr, { eye: [1.4, 1.25, 1.15][F], nose: null, mouth: false, gap: .4 });
     tuft(g, [0, by + r * .2, r * L * .78], K.b, .9 + F * .15, [1.9, 0, 0]);
@@ -632,13 +633,13 @@ const BODY = {
     Gm(g, hr * 1.1, K.a, A.head.p, [1, .9, 1], [.2, .9, 0]);
     for (const s of [-1, 1]) {
       Bx(g, [.3, .2, .36], st, [s * w * .5, .1, .08]);
-      const arm = Grp(g, [s * (w + .12), by * 1.45, 0], [0, 0, s * .2]);
+      const arm = Grp(g, [s * (w + .01), by * 1.45, 0], [0, 0, s * .2]);
       if (F === 2) Gm(arm, .38, st, [s * .05, .1, 0], null, [s, 1, 0]);
       Bx(arm, [.24, by * .9, .24], K.a, [s * .08, -by * .45, .05]); Gm(arm, F === 2 ? .3 : .22, st, [s * .1, -by * .95, .08], null, [1, s, 0]);
     }
     if (F === 2) { Sp(g, .3, '#6cc24f', [-.3, by * 1.9, -.2], [1.3, .4, 1.2]); flower(g, [-.34, by * 1.9 + .14, -.15], '#fff1a8', .9); }
     face(g, X.eyes, [0, hy - .02, .1], hr, { eye: [0, 1.25, 1.1][F], nose: null, z: .93 });
-    if (F) { Oc(g, .13 + F * .03, GL('#8fe3ff', .6), [0, by * 1.25, w * .86], [1, 1.4, .5]); for (const [x, yy, zr] of [[-.3, 1.0, .6], [.34, .7, -.5]]) Bx(g, [.03, .22, .03], st, [x * w, by * yy, w * .88], [0, 0, zr]); }
+    if (F) { Oc(g, .13 + F * .03, GL('#8fe3ff', .6), [0, by * 1.25, w * .86], [1, 1.4, .5]); for (const [x, yy, zr] of [[-.3, 1.0, .6], [.34, .7, -.5]]) Bx(g, [.03, .22, .12], st, [x * w, by * yy, w * .8], [0, 0, zr]); }
     A.top = [0, hy + hr * .88, .05]; A.tail = [0, .4, -w * .8]; A.back = [0, by * 1.7, -w * .7]; A.fs = [0, .9, 1][F];
     if (X.own('top')) X.sig(A.top, A.fs);
     return A;
@@ -674,8 +675,9 @@ const BODY = {
       Rd(g, [.2, .3, .2], K.a, [s * r * .85, by * 1.15, rz * .5], [-.6, 0, s * .3]); Rd(g, [.32, .2, .44], K.a, [s * r * .6, .1, rz * .5]);
       for (let i = 0; i < 3; i++) Co(g, [.035, .09, 4], horn, [s * r * .6 + (i - 1) * .09, .08, rz * .5 + .25], [PI / 2, 0, 0]);
     }
-    const tn = 3 + F; for (let i = 0; i < tn; i++) Sp(g, .22 - i * .035, K.a, [0, .2 + i * i * .012, -rz * .8 - i * .2], null, 1);
-    const tip = [0, .24 + tn * tn * .012, -rz * .8 - tn * .2], mouth = [0, hy - hr * .3, hz + hr * 1.25];
+    const tn = 3 + F; for (let i = 0; i < tn; i++) Sp(g, .22 - i * .03, K.a, [0, .2 + i * i * .012, -rz * .8 - i * .2], null, 1);
+    const tip = [0, .26 + (tn - 1) ** 2 * .012, -rz * .8 - (tn - 1) * .2 - .1], // on the last bead of the tail
+      mouth = [0, hy - hr * .3, hz + hr * 1.25];
     if (K.el === 'Leaf') { leaf(g, tip, [.5, 0, 0], 1.1); leaf(g, [tip[0], tip[1] + .1, tip[2] + .05], [-.6, 0, 0], .8, '#4a9a45'); }
     else if (K.el === 'Tide') for (const s of [-1, 1]) Oc(g, .16, D.wing, [s * .12, tip[1] + .04, tip[2] - .06], [1.3, .25, .8], [0, s * .5, s * .5]); // a tail fluke
     else if (K.el === 'Stone') { Gm(g, .2, '#8a8794', tip); for (const s of [-1, 1]) Co(g, [.05, .14, 4], spike, [s * .19, tip[1], tip[2]], [0, 0, -s * PI / 2]); } // a club tail
@@ -774,7 +776,7 @@ const BODY = {
     Sp(g, h.r * .5, K.b, [0, h.p[1] - h.r * .62, h.p[2] + h.r * .25], [1, .7, 1]); Sp(g, 1, K.b, [0, b.p[1] - b.r[1] * .45, b.p[2]], [b.r[0] * .8, b.r[1] * .7, b.r[2] * .92]); // a cream bib and tummy
     for (const s of [-1, 1]) { Sp(g, h.r * .1, K.b, [s * h.r * .34, h.p[1] + h.r * .42, h.p[2] + h.r * .82], [1.3, .7, .5], 1); for (const z of [b.r[2] * .55, -b.r[2] * .6]) Sp(g, .12, K.b, [s * b.r[0] * .55, .07, b.p[2] + z + .06], [1, .6, 1.2], 1); }
     for (const s of [-1, 1]) Rd(g, [.2, .62, .38], mix(K.a, '#4a1410', .6), [s * h.r * 1.0, h.p[1] - h.r * .18, h.p[2] - .02], [0, 0, s * .22]); // long floppy ears, darker than the coat
-    if (X.own('top')) { Sp(g, h.r * .32, '#5fb04a', [0, h.p[1] + h.r * .86, h.p[2] - .05], [1, .5, 1]); for (let i = 0; i < 4; i++) Sp(g, .05 - i * .006, '#4a9a45', [i * .04, h.p[1] + h.r * 1.0 + i * .07, h.p[2] - .05 - i * i * .02], null, 1); }
+    if (X.own('top')) { Sp(g, h.r * .32, '#5fb04a', [0, h.p[1] + h.r * .86, h.p[2] - .05], [1, .5, 1]); for (let i = 0; i < 4; i += .5) Sp(g, .05 - i * .006, '#4a9a45', [i * .04, h.p[1] + h.r * .98 + i * .07, h.p[2] - .05 - i * i * .016], null, 1); }
     Sp(g, .14, '#ffffff', [-b.r[0] * .5, b.p[1] + b.r[1] * .7, b.p[2] + b.r[2] * .3], [.5, .3, 1.6], 1);
     const n = 5 + F; for (let i = 0; i < n; i++) { const t = i / (n - 1), a = t * 2.4; Sp(g, b.r[0] * .8 * (1 - t * .8), K.a, [0, A.tail[1] - .08 + (1 - Math.cos(a)) * .3, A.tail[2] + .12 - Math.sin(a) * .42 * (.7 + F * .15)], null, 1); }
     if (F === 2) for (let i = 0; i < 3; i++) Sp(g, .1 - i * .02, TR('#ffffff', .7), [0, A.tail[1] + .7 + i * .2, A.tail[2] - .1 - i * .06], null, 1);
@@ -809,7 +811,7 @@ const BODY = {
     Co(g, [h.r * .32, h.r * .55, 6], mix(K.a, '#fff3df', .5), [0, h.p[1] - h.r * .2, h.p[2] + h.r * .95], [PI / 2, 0, 0]); Sp(g, .07, INK, [0, h.p[1] - h.r * .2, h.p[2] + h.r * 1.22], null, 1);
     for (const s of [-1, 1]) Co(g, [.13, .3, 4], K.a, [s * h.r * .55, h.p[1] + h.r * .85, h.p[2] - .05], [0, 0, -s * .3], [1, 1, .5]);
     for (const [x, yy] of [[0, .25], [-.2, -.05], [.2, -.05]]) Sp(g, .07, dk, [x * b.r[0], b.p[1] + yy * b.r[1] + .1, -.05 - b.r[2] * .97], [1, 1, .4], 1);
-    if (F && X.own('back')) { Cy(g, [.05, .06, .3 + F * .2, 5], '#5fa646', [0, A.back[1] + .1 + F * .1, A.back[2]]); for (let i = 0; i < 3 + F; i++) { const a = i / (3 + F) * PI * 2; leaf(g, [Math.sin(a) * .26, A.back[1] + .28 + F * .2, A.back[2] + Math.cos(a) * .26], [.5, -a + PI / 2, 0], 1 + F * .45); } }
+    if (F && X.own('back')) { const p = Grp(g, [0, A.back[1], A.back[2]]); Cy(p, [.05, .06, .3 + F * .2, 5], '#5fa646', [0, .1 + F * .1, 0]); for (let i = 0; i < 3 + F; i++) { const a = i / (3 + F) * PI * 2; leaf(p, [Math.sin(a) * .2, .25 + F * .2, Math.cos(a) * .2], [.5, -a + PI / 2, 0], 1 + F * .45); } } // one group, so the leaves stay on their stem
     return A;
   },
   pinepine(g, F, K, X) { // a pineapple hedgehog: diamond scales and a tall leafy crown
@@ -825,9 +827,9 @@ const BODY = {
   },
   croissab(g, F, K, X) { // a croissant crab: one golden crescent whose two tips are its pincers
     const w = [.62, .8, .95][F], dk = mix(K.a, '#8a4a1a', .5), cr = w * .52, cy = cr * .92 + .16, A = { head: { p: [0, cy, .1], r: cr }, body: { p: [0, cy, 0], r: [w * 1.3, cr, w * .6] } };
-    for (let i = -3; i <= 3; i++) { const t = i / 3, rr = cr * (1 - Math.abs(t) * .62), p = [t * w * 1.15, .16 + rr * .92, t * t * w * .85 - .05]; if (i) Sp(g, rr, Math.abs(i) % 2 ? mix(K.a, '#fff0c8', .3) : K.a, p, [1.1, 1, 1.1]); if (i) To(g, [rr * 1.0, .04, 4, 12], dk, [p[0] - Math.sign(t) * rr * .55, p[1], p[2] - Math.abs(t) * rr * .5], [0, PI / 2 - t * .9, 0]); }
+    for (let i = -3; i <= 3; i++) { const t = i / 3, rr = cr * (1 - Math.abs(t) * .55), p = [t * w * 1.15, .16 + rr * .92, t * t * w * .7 - .05]; if (i) Sp(g, rr, Math.abs(i) % 2 ? mix(K.a, '#fff0c8', .3) : K.a, p, [1.1, 1, 1.1]); if (i) To(g, [rr * 1.0, .04, 4, 12], dk, [p[0] - Math.sign(t) * rr * .55, p[1], p[2] - Math.abs(t) * rr * .5], [0, PI / 2 - t * .9, 0]); }
     Sp(g, cr, K.a, [0, cy, -.05], [1.1, 1, 1.1]);
-    for (const s of [-1, 1]) { Co(g, [cr * .3, cr * .7, 5], K.b, [s * w * 1.2, .2 + cr * .34, w * .98], [PI / 2, 0, -s * .5]); for (let i = 0; i < 3; i++) Bx(g, [.34, .08, .09], dk, [s * w * (.5 + i * .22), .1, -.3 - i * .05], [0, s * (i - 1) * .4, -s * .8]); }
+    for (const s of [-1, 1]) { Co(g, [cr * .3, cr * .7, 5], K.b, [s * w * 1.2, .2 + cr * .4, w * .86], [PI / 2, 0, -s * .5]); for (let i = 0; i < 3; i++) { const tx = (.42 + i * .2) / 1.15, rr = cr * (1 - tx * .55); Bx(g, [.34, .08, .09], dk, [s * w * (.42 + i * .2), .1, tx * tx * w * .7 - .05 - rr * .8], [0, s * (i - 1) * .4, -s * .8]); } } // the legs follow the curve of the crescent
     face(g, X.eyes, [0, cy + .02, -.05], cr * 1.08, { eye: [1.4, 1.3, 1.2][F], nose: null });
     A.top = [0, cy + cr * .95, -.05]; A.tail = [0, cy * .7, -cr]; A.back = [0, cy + cr * .7, -cr * .6]; A.fs = [.7, .85, 1][F];
     return A;
@@ -838,7 +840,7 @@ const BODY = {
     const R = [.5, .54, .6][F], d = Grp(g, [0, .56, -.1 - L * .15], [-.2, 0, 0]);
     To(d, [R, .22, 8, 18], '#e8b878', [0, 0, 0]); To(d, [R, .18, 8, 18], K.b, [0, 0, .08], null, [1.03, 1.03, 1]);
     for (let i = 0; i < 12; i++) { const a = i * 2.4 + .4, q = R + ((i % 3) - 1) * .1; if (Math.sin(a) < -.5) continue; Bx(d, [.1, .035, .035], ['#ffffff', '#7cc4ee', '#ffd65a', '#86cc5a'][i % 4], [Math.cos(a) * q, Math.sin(a) * q, .255], [0, 0, a * 3]); }
-    for (const s of [-1, 1]) { Rd(g, [.5, .14, .34], K.a, [s * .7, .16, L * .45], [0, s * .4, -s * .3]); Rd(g, [.36, .12, .78], K.a, [s * .24, .42, -L * 1.12], [.95, s * .5, 0]); Bx(g, [.2, .015, .015], '#8a9aa6', [s * hr * .92, h.p[1] - hr * .16, h.p[2] + hr * .75], [0, -s * .5, s * .12]); }
+    for (const s of [-1, 1]) { Rd(g, [.5, .14, .34], K.a, [s * .62, .17, L * .45], [0, s * .4, -s * .3]); Rd(g, [.36, .12, .78], K.a, [s * .24, .42, -L * 1.05], [.95, s * .5, 0]); Bx(g, [.2, .015, .015], '#8a9aa6', [s * hr * .92, h.p[1] - hr * .16, h.p[2] + hr * .75], [0, -s * .5, s * .12]); }
     Sp(g, hr * .36, mix(K.a, '#ffffff', .6), [0, h.p[1] - hr * .22, h.p[2] + hr * .78], [1.3, .8, .8]);
     face(g, X.eyes, [0, h.p[1] + .03, h.p[2]], hr, { eye: [1.35, 1.2, 1.05][F], nose: '#2b2230', z: .93 });
     A.top = [0, h.p[1] + hr * .9, h.p[2]]; A.tail = [0, .4, -L - .1]; A.back = [0, 1, -.4]; A.fs = [.8, .9, 1][F];
@@ -902,7 +904,7 @@ const BODY = {
     const r = [.6, .74, .88][F], y = r * .8 + .05, J = TR(K.a, .8), A = { head: { p: [0, y + r * .1, .1], r: r * .98 }, body: { p: [0, y, 0], r: [r * 1.05, r * .8, r] } };
     for (let i = 0; i < 3 + F; i++) Sp(g, .1 + (i % 2) * .04, ['#ff7a8a', '#ffd65a', '#ff9a3c', '#c9b5ff', '#ffffff'][i], [Math.sin(i * 2.1) * r * .45, y - r * .1 + (i % 3) * r * .2, -.1 + Math.cos(i * 2.1) * r * .4], null, 1);
     Sp(g, 1, J, A.body.p, A.body.r); Sp(g, 1, K.b, [0, y * .42, 0], [r * .96, r * .22, r * .92]);
-    for (const s of [-1, 1]) { Sp(g, r * .38, J, [s * r * .5, y + r * .8, r * .25]); Sp(g, r * .25, '#ffffff', [s * r * .5, y + r * .85, r * .42], null, 1); eyeAt(g, X.eyes, r * .15, [s * r * .5, y + r * .87, r * .62]); Rd(g, [.5, .2, .72], K.a, [s * r * 1.0, .1, -.1], [0, s * .6, 0]); Rd(g, [.24, .12, .3], K.a, [s * r * .5, .06, r * .7]); }
+    for (const s of [-1, 1]) { Sp(g, r * .38, J, [s * r * .5, y + r * .8, r * .25]); Sp(g, r * .25, '#ffffff', [s * r * .5, y + r * .85, r * .42], null, 1); eyeAt(g, X.eyes, r * .15, [s * r * .5, y + r * .87, r * .62]); Rd(g, [.5, .2, .72], K.a, [s * r * .93, .1, -.1], [0, s * .6, 0]); Rd(g, [.24, .18, .3], K.a, [s * r * .45, .09, r * .5]); }
     Bx(g, [r * .5, .03, .03], INK, [0, y + r * .12, r * .98]); for (const s of [-1, 1]) { Bx(g, [.08, .03, .03], INK, [s * r * .27, y + r * .15, r * .96], [0, 0, s * .6]); V(g, new THREE.Mesh(G('Circle', .1, 10), MX('blush#ff8a9a', '#ff8a9a', { transparent: true, opacity: .55 })), [s * r * .62, y + r * .2, r * .8], [0, s * .6, 0]); }
     A.top = [0, y + r * .8, 0]; A.tail = [0, y * .6, -r]; A.back = [0, y + r * .6, -r * .5]; A.fs = [.8, .9, 1][F];
     return A;
@@ -934,7 +936,7 @@ const BODY = {
       if (awake) face(g, X.eyes, [x, yy, .05], r * (i === 1 ? 1 : .88), { eye: 1.3, nose: null }); else for (const s of [-1, 1]) Bx(g, [.1, .03, .03], INK, [x + s * r * .3, yy, .05 + r * .82], [0, 0, s * .2]); }
     for (const s of [-1, 1]) Co(g, [r * .3, r * .8, 5], pod, [s * r * 3.5, r * .75, -.05], [0, 0, -s * 1.9]);
     Cy(g, [.03, .04, .3, 5], '#5fa646', [-r * 3.6, r * 1.2, -.05], [0, 0, .7]); leaf(g, [-r * 3.75, r * 1.45, -.05], [0, 0, .9], 1);
-    for (let i = 0; i < 6; i++) { const a = i * .9; Sp(g, .05, '#86cc5a', [r * 3.7 + i * .05, r + .1 + i * .07, -.05 + Math.sin(a) * .1], null, 1); }
+    for (let i = 0; i < 6; i += .5) { const a = i * .9; Sp(g, .05, '#86cc5a', [r * 3.58 + i * .05, r + i * .07, -.05 + Math.sin(a) * .1], null, 1); } // a curling tendril
     A.top = [0, r * 2 + .16, .05]; A.tail = [r * 3.6, r, 0]; A.back = [0, r * 1.2, -r]; A.fs = [.7, .8, .9][F];
     return A;
   },
@@ -943,7 +945,7 @@ const BODY = {
     earsR(g, { p: [h.p[0], h.p[1] - h.r * .3, h.p[2]], r: h.r * 1.5 }, K.a, '#f59ab0', 1.45);
     if (X.own('top')) Cy(g, [R * .5, R * .62, .1, 10], '#fff3df', [0, A.top[1] - .02, h.p[2] - .05]), Sp(g, R, cap, [0, A.top[1] + .03, h.p[2] - .05], [1, .55, 1]);
     if (X.own('top')) for (let i = 0; i < 5 + F; i++) { const a = i * 2.4, e = .3 + (i % 3) * .3; Sp(g, R * .14, '#ffffff', [Math.sin(a) * Math.sin(e) * R, A.top[1] + .03 + Math.cos(e) * R * .55, h.p[2] - .05 + Math.cos(a) * Math.sin(e) * R], [1, .5, 1], 1); }
-    for (let i = 0; i < 12 + F * 3; i++) { const t = i / 10; Sp(g, .075 - t * .02, '#f3c9b5', [Math.sin(t * 2.2) * .3, .1 + t * t * .7, -b.r[2] - t * .75], null, 1); }
+    for (let i = 0; i < 24 + F * 6; i++) { const t = i / 20; Sp(g, .075 - t * .012, '#f3c9b5', [Math.sin(t * 2.2) * .3, .16 + t * t * .45, -b.r[2] * .85 - t * .75], null, 1); } // beads close enough to make one tail
     for (const s of [-1, 1]) Bx(g, [.26, .015, .015], '#8a7a70', [s * h.r * .95, h.p[1] - h.r * .2, h.p[2] + h.r * .6], [0, -s * .5, s * .12]);
     return A;
   },
@@ -960,25 +962,25 @@ const BODY = {
     const A = sitter(g, F, K, X, { faceO: { nose: '#c9703c' } }), h = A.head, n = [8, 12, 14][F];
     for (let i = 0; i < n; i++) { const a = i / n * PI * 2; Co(g, [.2, [.45, .7, .95][F], 4], i % 2 ? GL('#ff9a3c', .25) : GL('#ffd21f', .3), [Math.sin(a) * h.r * 1.12, h.p[1] + Math.cos(a) * h.r * 1.08, h.p[2] - .02], [0, 0, -a], [1, 1, .5]); }
     earsR(g, h, K.a, '#ff9a3c', .9); Sp(g, h.r * .4, K.b, [0, h.p[1] - h.r * .26, h.p[2] + h.r * .76], [1.3, .8, .8]);
-    const b = A.body; for (let i = 0; i < 6; i++) Sp(g, .09, K.a, [0, .2 + i * .14, -b.r[2] - i * .17], null, 1); Co(g, [.22, .46, 4], GL('#ff9a3c', .25), [0, 1.12, -b.r[2] - 1.08], [-.6, 0, 0]);
+    const b = A.body; for (let i = 0; i < 6; i += .5) Sp(g, .09, K.a, [0, .22 + i * .14, -b.r[2] * .9 - i * .17], null, 1); Co(g, [.22, .46, 4], GL('#ff9a3c', .25), [0, 1.1, -b.r[2] * .9 - 1.04], [-.6, 0, 0]);
     return A;
   },
   dripfrog(g, F, K, X) { // a raindrop-shaped frog; grown up it carries a leaf umbrella
     const r = [.58, .7, .82][F], y = r * .85 + .05, A = { head: { p: [0, y + r * .05, .05], r: r * .98 }, body: { p: [0, y, 0], r: [r, r * .85, r] } };
     Sp(g, 1, K.a, A.body.p, A.body.r); Co(g, [r * .72, r * 1.1, 10], K.a, [0, y + r * .95, 0]); Sp(g, 1, K.b, [0, y - r * .25, r * .2], [r * .75, r * .55, r * .8]);
     Sp(g, r * .16, '#ffffff', [-r * .4, y + r * .6, r * .55], [1, 1.6, .4], 1);
-    for (const s of [-1, 1]) { Sp(g, r * .26, K.a, [s * r * .5, y + r * .6, r * .4]); Sp(g, r * .18, '#ffffff', [s * r * .5, y + r * .63, r * .52], null, 1); eyeAt(g, X.eyes, r * .12, [s * r * .5, y + r * .65, r * .68]); Rd(g, [.4, .16, .5], K.a, [s * r * .82, .08, -.05], [0, s * .5, 0]); Rd(g, [.24, .12, .3], K.a, [s * r * .45, .06, r * .72]); V(g, new THREE.Mesh(G('Circle', .1, 10), MX('blush#ff8a9a', '#ff8a9a', { transparent: true, opacity: .55 })), [s * r * .62, y + r * .15, r * .8], [0, s * .6, 0]); }
+    for (const s of [-1, 1]) { Sp(g, r * .26, K.a, [s * r * .5, y + r * .6, r * .4]); Sp(g, r * .18, '#ffffff', [s * r * .5, y + r * .63, r * .52], null, 1); eyeAt(g, X.eyes, r * .12, [s * r * .5, y + r * .65, r * .68]); Rd(g, [.4, .18, .5], K.a, [s * r * .72, .09, -.05], [0, s * .5, 0]); Rd(g, [.24, .18, .3], K.a, [s * r * .42, .09, r * .5]); V(g, new THREE.Mesh(G('Circle', .1, 10), MX('blush#ff8a9a', '#ff8a9a', { transparent: true, opacity: .55 })), [s * r * .62, y + r * .15, r * .8], [0, s * .6, 0]); }
     Bx(g, [r * .4, .03, .03], INK, [0, y + r * .1, r * .99]); for (const s of [-1, 1]) Bx(g, [.08, .03, .03], INK, [s * r * .22, y + r * .125, r * .975], [0, 0, s * .6]); // a little smile
-    if (F === 2) { const u = Grp(g, [r * .95, 0, .2], [0, 0, -.15]); Cy(u, [.03, .03, y * 2.6, 5], '#5fa646', [0, y * 1.3, 0]); Sp(u, .8, '#6cc24f', [0, y * 2.6, 0], [1, .3, 1]); for (let i = 0; i < 3; i++) Oc(g, .06, '#bfe6fb', [r * .95 - .5 + i * .5, y * 2.3 - (i % 2) * .2, .2 + (i - 1) * .5], [1, 1.8, 1]); }
+    if (F === 2) { const u = Grp(g, [r * .86, 0, .2], [0, 0, -.15]); Cy(u, [.03, .03, y * 2.6, 5], '#5fa646', [0, y * 1.3, 0]); Sp(u, .8, '#6cc24f', [0, y * 2.6, 0], [1, .3, 1]); for (let i = 0; i < 3; i++) Oc(g, .06, '#bfe6fb', [r * .86 + y * .39 - .5 + i * .5, y * 2.6 - .2 - (i % 2) * .05, .2 + (i - 1) * .4], [1, 1.8, 1]); }
     A.top = [0, y + r * 1.45, 0]; A.tail = [0, y * .6, -r]; A.back = [0, y + r * .6, -r * .6]; A.fs = [.8, .9, 1][F];
     return A;
   },
   twistret(g, F, K, X) { // a ferret whose body is a little whirlwind, with leaves caught in the spin
-    const n = [4, 6, 8][F], hr = [.58, .54, .56][F], top = .3 + n * .2, A = { head: { p: [0, top + hr * .75, .1], r: hr }, body: { p: [0, top / 2, 0], r: [.6, top / 2, .6] } }, h = A.head;
+    const n = [4, 6, 8][F], hr = [.58, .54, .56][F], top = .3 + n * .2, A = { head: { p: [0, top + hr * [.56, .68, .75][F], .1], r: hr }, body: { p: [0, top / 2, 0], r: [.6, top / 2, .6] } }, h = A.head;
     for (let i = 0; i < n; i++) { const t = i / (n - 1 || 1), rr = .16 + t * (.3 + F * .08); Sp(g, 1, i % 2 ? K.b : K.a, [Math.sin(i * 1.3) * .08, .14 + i * .2, Math.cos(i * 1.3) * .08], [rr, .15, rr]); }
     Sp(g, hr, K.a, h.p, [1.05, .92, 1]); earsR(g, h, K.a, '#f59ab0', .8); Sp(g, hr * .38, '#ffffff', [0, h.p[1] - hr * .26, h.p[2] + hr * .76], [1.3, .8, .8]);
     for (const s of [-1, 1]) { Sp(g, hr * .22, mix(K.a, '#5b6a80', .5), [s * hr * .36, h.p[1] + hr * .06, h.p[2] + hr * .8], [1.1, 1, .4], 1); Rd(g, [.16, .26, .16], K.a, [s * .34, top - .1, .3], [-.8, 0, s * .3]); }
-    for (let i = 0; i < 2 + F; i++) leaf(g, [Math.sin(i * 2.3) * (.5 + i * .12), .3 + i * .32, Math.cos(i * 2.3) * (.5 + i * .12)], [i, i * 2, .5], .7, i % 2 ? '#ffb14a' : '#86cc5a');
+    for (let i = 0; i < 2 + F; i++) { const ly = .3 + i * .32, lr = .16 + (ly - .14) / .2 / (n - 1) * (.3 + F * .08) + .1; leaf(g, [Math.sin(i * 2.3) * lr, ly, Math.cos(i * 2.3) * lr], [i, i * 2, .5], .7, i % 2 ? '#ffb14a' : '#86cc5a'); } // leaves stuck to the side of the whirl
     face(g, X.eyes, h.p, hr, { eye: [1.3, 1.2, 1.1][F], nose: '#3b2f3a', gap: .36, y: .06 });
     A.top = [0, h.p[1] + hr * .86, h.p[2]]; A.tail = [0, .15, 0]; A.back = [0, top * .8, -.45]; A.fs = [.8, .9, 1][F];
     return A;
@@ -996,7 +998,7 @@ const BODY = {
     const r = [.56, .68, .8][F], y = [1.0, 1.25, 1.5][F], J = TR(K.a, .8), gold = GL(K.b, .6), A = { head: { p: [0, y, 0], r: r * .98 }, body: { p: [0, y, 0], r: [r, r * .8, r] } };
     Sp(g, 1, K.a, [0, y, 0], [r, r * .8, r]); Sp(g, 1, J, [0, y - r * .42, 0], [r * 1.1, r * .32, r * 1.1]);
     for (let i = 0; i < 5; i++) { const a = i / 5 * PI * 2; Co(g, [r * .42, r * .8, 4], gold, [Math.sin(a + .3) * r * 1.1, y - r * .12, Math.cos(a + .3) * r * 1.1], [Math.cos(a + .3) * 1.75, 0, -Math.sin(a + .3) * 1.75], [1, 1, .6]); }
-    const n = [4, 5, 6][F]; for (let i = 0; i < n; i++) { const a = i / n * PI * 2 + .3, len = 3 + F + (i % 2); for (let j = 0; j < len; j++) Sp(g, .075 - j * .006, j === len - 1 ? gold : K.a, [Math.sin(a) * r * .55 + Math.sin(j * 1.2 + i) * .06, y - r * .55 - j * .15, Math.cos(a) * r * .55 + Math.cos(j * 1.2 + i) * .06], null, 1); }
+    const n = [4, 5, 6][F]; for (let i = 0; i < n; i++) { const a = i / n * PI * 2 + .3, len = 3 + F + (i % 2); const m = Math.round(len * 1.6); for (let q = 0; q < m; q++) { const j = q / 1.6; Sp(g, Math.max(.06, .075 - j * .006), q === m - 1 ? gold : K.a, [Math.sin(a) * r * .55 + Math.sin(j * 1.2 + i) * .06, y - r * .46 - j * .15, Math.cos(a) * r * .55 + Math.cos(j * 1.2 + i) * .06], null, 1); } } // beads close enough to hang as one tentacle
     face(g, X.eyes, [0, y, 0], r, { eye: [1.3, 1.2, 1.1][F], nose: null, y: .08 });
     A.top = [0, y + r * .78, 0]; A.tail = [0, y - r, -r * .4]; A.back = [0, y + r * .5, -r * .6]; A.fs = [.8, .9, 1][F];
     return A;
@@ -1016,7 +1018,7 @@ const BODY = {
     earsR(g, { p: [0, b.p[1] + r * .1, 0], r: r * 1.05 }, K.a, K.b, 1); Sp(g, r * .34, '#fff3df', [0, b.p[1] - r * .12, r * .82], [1.3, .8, .7]);
     for (let i = 0; i < 2; i++) Sp(g, 1, mix(K.a, '#c98a5a', .3), [0, b.p[1] - r * (.25 + i * .32), -.02], [r * (1.0 - i * .09), .07, r * (1.0 - i * .09)]);
     const ring = Grp(g, [0, b.p[1] - r * .05, 0], [.3, 0, .22]); To(ring, [r * 1.45, .09, 4, 22], K.b, [0, 0, 0], [PI / 2, 0, 0], [1, 1, .35]); To(ring, [r * 1.22, .06, 4, 22], mix(K.b, '#ffffff', .5), [0, 0, 0], [PI / 2, 0, 0], [1, 1, .35]);
-    if (F) Sp(g, .14 + F * .03, '#e9e4ff', [r * 1.5, b.p[1] + r * .9, .2], null, 1); if (F === 2) Oc(g, .09, GL('#fff3a0', .8), [-r * 1.4, b.p[1] + r * 1.1, -.2], [1, 1.5, 1]);
+    if (F) Sp(g, .14 + F * .03, '#e9e4ff', [r * 1.414, b.p[1] + r * .25 + .12, r * .09], null, 1); // the moon rides on the ring if (F === 2) Oc(g, .09, GL('#fff3a0', .8), [-r * 1.4, b.p[1] + r * 1.1, -.2], [1, 1.5, 1]);
     return A;
   },
   // ---------- Legend Isle: pets from old stories (far expeditions) ----------
@@ -1045,7 +1047,7 @@ const BODY = {
     for (const s of [-1, 1]) Oc(g, r0 * .2, brow, [s * r0 * .3, h.p[1] + r0 * .4, h.p[2] + front * .88], [1.2, .26, .5], [-.35, 0, s * .4]); // stern little brows over the eyes
     for (const s of [-1, 1]) Co(g, [.11, .34 + F * .06, 4], mix(K.b, K.a, .55), [s * r0 * .55, h.p[1] + r0 * .62, h.p[2] - r0 * .2], [-1.1, 0, -s * .45], [1, 1, .5]); // feather tufts swept back like ears
     if (X.own('top')) for (let i = 0; i < 3; i++) Co(g, [.1, .36 + F * .05, 4], mix(K.b, K.a, .3 + (i !== 1) * .3), [(i - 1) * .14, h.p[1] + r0 * .5, h.p[2] - r0 * .72], [-2, 0, (i - 1) * .35], [1, 1, .5]); // nape feathers swept back
-    if (X.own('tail')) { const n = 5 + F * 2, base = F ? A.tail : [0, A.body.p[1] - r0 * .3, -r0 * .9]; let tp; for (let i = 0; i < n; i++) { const t = i / (n - 1); tp = [0, base[1] - .1 + Math.sin(t * 2.6) * (.3 + F * .1), base[2] - .02 - t * (.3 + F * .1)]; Sp(g, .06 + F * .01, K.a, tp, null, 1); } Sp(g, .13 + F * .04, paw, [0, tp[1] + .06, tp[2] - .05], [1, 1.3, 1]); } // a lion's tail with a dark tuft
+    if (X.own('tail')) { const n = 10 + F * 4, base = F ? A.tail : [0, A.body.p[1] - r0 * .3, -r0 * .9]; let tp; for (let i = 0; i < n; i++) { const t = i / (n - 1); tp = [0, base[1] - .1 + Math.sin(t * 2.6) * (.3 + F * .1), base[2] + .05 - t * (.3 + F * .1)]; Sp(g, .06 + F * .01, K.a, tp, null, 1); } Sp(g, .13 + F * .04, paw, [0, tp[1] + .06, tp[2] - .05], [1, 1.3, 1]); } // a lion's tail with a dark tuft
     if (X.own('back')) X.sig(A.back, A.fs * 1.2);
     return A;
   },
@@ -1069,7 +1071,7 @@ const BODY = {
     const ring = (a, x, c, k) => flower(g, [x, h.p[1] + Math.cos(a) * h.r * .98, h.p[2] - Math.sin(a) * h.r * .98], c, k, [-a, 0, 0]); // a blossom lying on the head
     for (let i = 0; i < 5; i++) ring(.15 + i * .38, i % 2 ? .07 : -.07, mane[i % 4], .95 + F * .12); // a mane of blossoms from the forelock down the back of the head
     if (F) { const n0 = [0, h.p[1] - h.r * .5, h.p[2] - h.r * .75], n1 = [0, b.p[1] + b.r[1] * .85, b.p[2] + b.r[2] * .55]; for (let i = 1; i <= 2 + F; i++) { const t = i / (2 + F); flower(g, [(i % 2 ? .06 : -.06), n0[1] + (n1[1] - n0[1]) * t + .2, n0[2] + (n1[2] - n0[2]) * t - .05], mane[(i + 2) % 4], 1 + F * .1, [-.9, 0, 0]); } } // and down the neck
-    if (X.own('tail')) { const tp = [0, b.p[1] + b.r[1] * .3, b.p[2] - b.r[2]]; for (let i = 0; i < 3 + F; i++) flower(g, [(i % 2 ? .07 : -.07), tp[1] - i * .14, tp[2] - .08 - i * .07], mane[(i + 1) % 4], .9 + F * .1, [-1.2, 0, 0]); }
+    if (X.own('tail')) { const tp = [0, b.p[1] + b.r[1] * .15, b.p[2] - b.r[2]]; for (let i = 0; i < 3 + F; i++) flower(g, [(i % 2 ? .07 : -.07), tp[1] - i * .14, tp[2] - .01 - i * .07], mane[(i + 1) % 4], .9 + F * .1, [-1.2, 0, 0]); }
     face(g, X.eyes, h.p, h.r, { eye: [1.4, 1.25, 1.15][F], nose: '#e58aa8' });
     A.top = [0, h.p[1] + h.r * .85, h.p[2] + .02]; A.tail = [0, b.p[1] + .1, b.p[2] - b.r[2]]; A.back = [0, b.p[1] + b.r[1] * .9, -.15]; A.fs = .85;
     if (X.own('top')) X.sig(A.top, [.9, 1, 1.1][F]);
@@ -1093,8 +1095,8 @@ const BODY = {
     Sp(g, 1, K.a, b.p, b.r); Sp(g, b.r[0] * .7, K.b, [0, by * .8, b.r[2] * .45], [1, 1.05, .62]); // round tummy
     Sp(g, hr, K.a, h.p, [1.08, .94, 1]);
     for (const s of [-1, 1]) { // front flippers splayed out to the sides, back flippers behind
-      Rd(g, [.26, .11, .5], K.a, [s * b.r[0] * .92, .1, b.r[2] * .35], [0, -s * .55, s * .25]);
-      Rd(g, [.24, .09, .46], mix(K.a, '#6b4a3c', .2), [s * .2, .06, -b.r[2] - .12], [0, s * .5, 0]);
+      Rd(g, [.26, .15, .5], K.a, [s * b.r[0] * .64, .13, b.r[2] * .42], [0, -s * .55, s * .25]);
+      Rd(g, [.24, .13, .46], mix(K.a, '#6b4a3c', .2), [s * .2, .09, -b.r[2] * .7], [0, s * .5, 0]);
     }
     const mz = [h.p[0], h.p[1] - h.r * .34, h.p[2] + h.r * .8], pad = h.r * [.3, .32, .34][F];
     for (const s of [-1, 1]) { Sp(g, pad, K.b, [s * pad * .78, mz[1], mz[2]], [1, .82, .78]); for (let i = 0; i < 3; i++) Sp(g, .022, '#6b4a3c', [s * (pad * .55 + (i % 2) * .09), mz[1] + .04 - i * .06, mz[2] + pad * .74], null, 0); } // whisker pads with dots
@@ -1128,7 +1130,7 @@ const BODY = {
     for (const s of [-1, 1]) { const hn = Grp(g, [s * h.r * .32, h.p[1] + h.r * .84, h.p[2] + .05], [-.5, 0, -s * .25], .8 + F * .25); Co(hn, [.08, .2, 5], dk, [0, .09, 0]); Co(hn, [.045, .14, 5], dk, [0, .23, -.04], [-.6, 0, 0]); } // little horns that curl back
     for (const s of [-1, 1]) Co(g, [.03, .07, 4], '#ffffff', [s * .05, h.p[1] - h.r * .2, h.p[2] + h.r * .95], [PI, 0, 0]); // two tiny fangs
     const wk = [.75, 1.05, 1.35][F];
-    for (const s of [-1, 1]) { const w = Grp(g, [s * b.r[0] * .7, b.p[1] + b.r[1] * .9, -b.r[2] * .35], [.1, s * .15, -s * .55], wk); w.userData.wig = s < 0 ? 'wingL' : 'wingR'; // stone bat wings
+    for (const s of [-1, 1]) { const w = Grp(g, [s * b.r[0] * .55, b.p[1] + b.r[1] * .72, -b.r[2] * .3], [.1, s * .15, -s * .55], wk); w.userData.wig = s < 0 ? 'wingL' : 'wingR'; // stone bat wings
       Cy(w, [.035, .045, .62, 5], dk, [s * .2, .3, 0], [0, 0, -s * .6]);
       for (let i = 0; i < 3; i++) Oc(w, .24, i % 2 ? dk : mix(K.a, dk, .4), [s * (.18 + i * .14), .3 - i * .1, 0], [.75, 1, .09], [0, 0, -s * (.25 + i * .35)]); }
     for (let i = 0; i < 3 + F; i++) { const a = i * 2.1 + .4, e = .7 + (i % 2) * .6; Gm(g, .09, mix(K.a, '#ffffff', .25), [b.p[0] + Math.sin(a) * Math.sin(e) * b.r[0] * 1.0, b.p[1] + Math.cos(e) * b.r[1] * 1.0, b.p[2] + Math.cos(a) * Math.sin(e) * b.r[2] * 1.0], [1, .5, 1], [e, a, 0]); } // chips of paler stone
@@ -1143,7 +1145,7 @@ const BODY = {
     const n = 4 + F * 2; let np = null; for (let i = 0; i < n; i++) { const t = i / (n - 1); np = [0, y + r * .3 + t * nl * 1.25, r * .65 + Math.sin(t * 1.6) * nl * .45]; Sp(g, r * (.34 - t * .08), K.a, np, null, 1); } // the neck
     A.head = { p: [0, np[1] + hr * .45, np[2] + hr * .25], r: hr }; const h = A.head;
     Sp(g, hr, K.a, h.p, [1.05, .92, 1]); Sp(g, hr * .5, K.b, [0, h.p[1] - hr * .3, h.p[2] + hr * .62], [1.15, .7, .9]);
-    for (const s of [-1, 1]) { Rd(g, [.42 + F * .06, .1, .26], K.a, [s * r * .95, .1, b.p[2] + r * .7], [0, s * .5, -s * .25]); Rd(g, [.36 + F * .05, .09, .22], K.a, [s * r * .85, .09, b.p[2] - r * .85], [0, -s * .6, -s * .2]); Sp(g, hr * .14, K.a, [s * hr * .35, h.p[1] + hr * .85, h.p[2] - .05], [1, 1.4, 1], 1); } // flippers and two knobbly horns
+    for (const s of [-1, 1]) { Rd(g, [.42 + F * .06, .12, .26], K.a, [s * r * .86, .13, b.p[2] + r * .66], [0, s * .5, -s * .3]); Rd(g, [.36 + F * .05, .13, .22], K.a, [s * r * .66, .15, b.p[2] - r * .7], [0, -s * .6, -s * .3]); Sp(g, hr * .14, K.a, [s * hr * .35, h.p[1] + hr * .85, h.p[2] - .05], [1, 1.4, 1], 1); } // flippers and two knobbly horns
     Co(g, [r * .34, r * 1.1, 6], K.a, [0, y - r * .05, b.p[2] - b.r[2] - r * .4], [-PI / 2 - .25, 0, 0]); // a pointed tail
     for (let i = 0; i < 3 + F; i++) Sp(g, .08, K.b, [(i % 2 ? .18 : -.16) * r, y + r * .66, b.p[2] + r * (.5 - i * .38)], [1, .4, 1], 1); // pale spots on its back
     face(g, X.eyes, h.p, hr, { eye: [1.35, 1.25, 1.15][F], nose: null, y: .08 });
@@ -1158,7 +1160,7 @@ const BODY = {
     const h = A.head, b = A.body;
     if (F) Sp(g, 1, K.a, b.p, b.r);
     Sp(g, h.r, K.a, h.p, [1.05, .93, .98]);
-    feet(g, K.a, F ? .36 : .4, F ? .42 : .55, [.3, .18, .42]);
+    feet(g, K.a, F ? .34 : .36, F ? .36 : .46, [.3, .26, .42]);
     Sp(g, [.22, .26, .36][F], K.b, [0, [.4, .5, .7][F], b.p[2] - b.r[2] * .95]);
     if (F === 0) leaf(g, [0, h.p[1] + h.r * .95, .1], [.5, 0, 0], .9);
     if (F === 1) for (const [x, z] of [[0, 0], [-.25, -.2], [.25, -.2]]) Gm(g, .26, '#5fb04a', [x, b.p[1] + b.r[1] * .9, b.p[2] - .1 + z], [1, .5, 1]);
@@ -1180,7 +1182,7 @@ const BODY = {
     if (F === 2) for (const s of [-1, 1]) Gm(g, .2, '#86cc5a', [s * w * .7, .9, -.5], [1, .5, 1]);
     face(g, X.eyes, A.head.p, A.head.r, { eye: [1.3, 1.15, 1.05][F], nose: null });
     for (let i = 0; i < [3, 5, 6][F]; i++) { const a = i / [3, 5, 6][F] * PI * 2 + .5; Cy(g, [.13, .13, .03, 6], '#93b866', [Math.sin(a) * w * .5, .42 + w * .66, -.1 + Math.cos(a) * w * .52], [Math.cos(a) * .7, 0, -Math.sin(a) * .7]); }
-    A.top = [0, .42 + w * .76, -.1]; A.tail = [0, .35, -w * 1.15]; A.back = [0, .42 + w * .7, -.35]; A.fs = [.8, 1, 1.1][F];
+    A.top = [0, .42 + w * .78 - [.08, .05, .02][F], -.1]; A.tail = [0, .35, -w * 1.15]; A.back = [0, .42 + w * .7, -.35]; A.fs = [.8, 1, 1.1][F];
     if (X.own('top')) X.sig(A.top);
     return A;
   },
@@ -1248,10 +1250,10 @@ const BODY = {
       A = { head: { p: [0, hh * .62, d * .32], r: .62 }, body: { p: [0, hh * .55, 0], r: [w / 2, hh / 2, d / 2] } };
       Rb(g, [w, hh, d], crust, [0, hh / 2 + .08, 0], null, .16); Rb(g, [w - .2, hh - .18, d + .05], K.a, [0, hh / 2 + .09, 0], null, .12);
       for (const s of [-1, 1]) Sp(g, w * .27, crust, [s * w * .25, hh + .05, 0], [1, .6, d * 1.9]);
-      if (F === 2) { for (let i = 0; i < 4; i++) Co(g, [.12, .26, 4], crust, [(i - 1.5) * .34, hh + .32, -.2]); for (const s of [-1, 1]) Bx(g, [.04, .3, .04], '#ffffff', [s * .5, hh + .7, 0], [0, 0, s * .2]); }
+      if (F === 2) { for (let i = 0; i < 4; i++) Co(g, [.12, .26, 4], crust, [(i - 1.5) * .34, hh + .32, -.2]); for (const s of [-1, 1]) Bx(g, [.04, .3, .04], '#ffffff', [s * .5, hh + .58, -.2], [0, 0, s * .2]); }
     }
     const b = A.body;
-    for (const s of [-1, 1]) { Rd(g, [.36, .18, .5], crust, [s * b.r[0] * .8, .08, .3], [0, -s * .4, 0]); if (!F) Sp(g, .2, K.a, [s * .34, b.p[1] + b.r[1], .22]); }
+    for (const s of [-1, 1]) { Rd(g, [.36, .18, .5], crust, [s * b.r[0] * (F ? .8 : .64), .09, .3], [0, -s * .4, 0]); if (!F) Sp(g, .2, K.a, [s * .34, b.p[1] + b.r[1], .22]); }
     if (F) { for (const s of [-1, 1]) Rd(g, [.2, .3, .16], crust, [s * (b.r[0] + .06), b.p[1] - .05, .12], [0, 0, s * .5]); Bx(g, [.5, .05, .04], INK, [0, b.p[1] - .12, b.r[2] + .05]); for (const s of [-1, 1]) Bx(g, [.05, .12, .04], INK, [s * .26, b.p[1] - .07, b.r[2] + .05], [0, 0, -s * .5]); face(g, X.eyes, [0, b.p[1] + .16, b.r[2] + .06 - .62], .7, { gap: .52, y: .1, eye: [1, 1.25, 1.15][F], nose: null, mouth: false }); }
     else { Bx(g, [.6, .04, .04], INK, [0, .38, .62]); face(g, X.eyes, [0, b.p[1] + b.r[1] - .02, .05], .5, { gap: .68, y: .06, z: .78, eye: 1.25, nose: null, mouth: false }); }
     A.top = [0, b.p[1] + b.r[1] + (F ? .16 : .02), -.15]; A.tail = [0, .3, -b.r[2]]; A.back = [0, b.p[1] + b.r[1] * .8, -b.r[2] * .8];
@@ -1295,17 +1297,17 @@ const BODY = {
   },
   puddlepup(g, F, K, X) { // a seal lying on its tummy; a fluffy white ball as a baby
     let A;
-    if (F === 0) { A = { head: { p: [0, .72, .1], r: .7 }, body: { p: [0, .7, 0], r: [.78, .68, .8] }, tail: [0, .3, -.75] }; Sp(g, 1, K.a, A.body.p, A.body.r); for (let i = 0; i < 6; i++) { const a = i * 1.05; Gm(g, .22, '#ffffff', [Math.sin(a) * .62, .8 + (i % 2) * .3, -.25 + Math.cos(a) * .4]); } }
+    if (F === 0) { A = { head: { p: [0, .72, .1], r: .7 }, body: { p: [0, .7, 0], r: [.78, .68, .8] }, tail: [0, .36, -.66] }; Sp(g, 1, K.a, A.body.p, A.body.r); for (let i = 0; i < 6; i++) { const a = i * 1.05; Gm(g, .22, '#ffffff', [Math.sin(a) * .62, .8 + (i % 2) * .3, -.25 + Math.cos(a) * .4]); } }
     else {
       const L = F === 1 ? .95 : 1.2;
-      A = { head: { p: [0, F === 1 ? .95 : 1.25, L * .55], r: .67 }, body: { p: [0, .55, -.1], r: [.66, .5, L] }, tail: [0, .42, -L - .05] };
+      A = { head: { p: [0, F === 1 ? .95 : 1.25, L * .55], r: .67 }, body: { p: [0, .55, -.1], r: [.66, .5, L] }, tail: [0, .46, -L + .04] };
       Cy(g, [L + .25, L + .25, .05, 8], TR('#7cc4ee', .8), [0, .03, 0]);
       Sp(g, 1, K.a, A.body.p, A.body.r);
       if (F === 2) { Sp(g, .5, K.a, [0, .9, L * .4], [1, 1.2, 1]); for (let i = 0; i < 7; i++) { const a = i / 7 * PI * 2; Co(g, [.14, .34, 4], '#7cc4ee', [Math.sin(a) * .62, .88, L * .42 + Math.cos(a) * .58], [Math.cos(a) * 1.2, 0, -Math.sin(a) * 1.2]); } for (let i = 0; i < 5; i++) { const a = i * 1.3; Oc(g, .07, '#bfe6fb', [Math.sin(a) * (L + .1), .16, Math.cos(a) * (L + .1)], [1, 1.8, 1]); } }
       Sp(g, .67, K.a, A.head.p);
     }
     const h = A.head;
-    for (const s of [-1, 1]) { Rd(g, [.54, .14, .36], K.b, [s * (A.body.r[0] + .12), .2, .3], [0, s * .4, -s * .4]); Bx(g, [.2, .015, .015], '#8a9aa6', [s * h.r * .92, h.p[1] - h.r * .12, h.p[2] + h.r * .75], [0, -s * .5, s * .12]); Bx(g, [.2, .015, .015], '#8a9aa6', [s * h.r * .92, h.p[1] - h.r * .24, h.p[2] + h.r * .75], [0, -s * .5, -s * .12]); }
+    for (const s of [-1, 1]) { Rd(g, [.54, .14, .36], K.b, [s * (A.body.r[0] + (F ? .12 : 0)), .22, .3], [0, s * .4, -s * .4]); Bx(g, [.2, .015, .015], '#8a9aa6', [s * h.r * .87, h.p[1] - h.r * .12, h.p[2] + h.r * .75], [0, -s * .5, s * .12]); Bx(g, [.2, .015, .015], '#8a9aa6', [s * h.r * .87, h.p[1] - h.r * .24, h.p[2] + h.r * .75], [0, -s * .5, -s * .12]); }
     Sp(g, h.r * .36, K.b, [0, h.p[1] - h.r * .22, h.p[2] + h.r * .78], [1.3, .8, .8]);
     face(g, X.eyes, [h.p[0], h.p[1] + .03, h.p[2]], h.r, { eye: [1.35, 1.2, 1.05][F], nose: '#2b2230', z: .93 });
     A.top = [0, h.p[1] + h.r * .9, h.p[2]]; A.back = [0, A.body.p[1] + A.body.r[1] * .9, -.3];
@@ -1332,11 +1334,11 @@ const BODY = {
     Sp(g, hr, K.a, A.head.p, [1.25, .85, 1]);
     for (const s of [-1, 1]) {
       for (let i = 0; i < 3; i++) { const gk = [.6, .9, 1.15][F]; Co(g, [.09, .46 * gk, 4], '#ff8fb0', [s * (hr * 1.2 + .1), .62 + (i - 1) * .24, L * .7 - .12], [0, 0, -s * (1.57 - (i - 1) * .6)]); if (F) Gm(g, .1, '#5fb04a', [s * (hr * 1.2 + .3 * gk), .62 + (i - 1) * .36 * gk, L * .7 - .12], [1.3, .3, 1.3]); }
-      for (const z of [L * .3, -L * .6]) Rd(g, [.36, .14, .22], K.a, [s * .5, .08, z], [0, s * .3, 0]);
+      for (const z of [L * .3, -L * .6]) Rd(g, [.36, .2, .22], K.a, [s * .4, .1, z], [0, s * .3, 0]);
     }
     const t = Grp(g, [0, .4, -L - .1], [0, 0, 0]); Co(t, [.3, .9 + F * .3, 4], K.a, [0, 0, -.35 - F * .12], [-PI / 2, 0, 0], [.4, 1, 1]); Co(t, [.26, .8 + F * .3, 4], '#ff8fb0', [0, .14, -.35 - F * .12], [-PI / 2, 0, 0], [.1, 1, 1.4]);
     face(g, X.eyes, [0, .68, L * .7], hr, { gap: .55, eye: [1.15, 1.05, 1][F], nose: null, y: .1, z: .84 });
-    for (let i = 0; i < 2 + F; i++) Sp(g, .07, mix(K.a, '#ff8fb0', .6), [(i % 2 ? .14 : -.14), .42 + .36 * .96, .1 - i * L * .42], [1, .4, 1], 1);
+    for (let i = 0; i < 2 + F; i++) { const z = .1 - i * L * .32; Sp(g, .07, mix(K.a, '#ff8fb0', .6), [(i % 2 ? .14 : -.14), .41 + .36 * Math.sqrt(1 - .111 - ((z + .15) / L) ** 2), z], [1, .4, 1], 1); }
     A.top = [0, .62 + hr * .82, L * .7]; A.tail = [0, .45, -L]; A.back = [0, .76, -.2]; A.fs = [.8, .95, 1.05][F];
     if (X.own('top')) X.sig(A.top, A.fs);
     return A;
@@ -1371,7 +1373,7 @@ const BODY = {
     const A = { head: { p: [0, hy, .12], r: hr }, body: { p: [0, by, -.05], r: [bh * .82, bh, bh * .9] } }, dk = mix(K.a, '#e8823c', .5);
     for (let i = 0; i < n; i++) { const t = -1 + i * .72, rr = R * (1 - i / (n + 2)); Sp(g, .19 * (1 - i / (n + 1.5)) * (F ? 1 : .8) + .05, i % 2 ? dk : K.a, [0, cy - Math.sin(t) * rr, .05 - Math.cos(t) * rr], null, 1); }
     Sp(g, 1, K.a, A.body.p, A.body.r); Sp(g, bh * .7, K.b, [0, by - bh * .05, bh * .4], [.85, 1.05, .7]);
-    if (F) for (let i = 0; i < 2 + F; i++) Bx(g, [bh * (.8 - i * .1), .03, .03], dk, [0, by + bh * (.35 - i * .28), bh * .92 - Math.abs(i - 1) * .04]);
+    if (F) for (let i = 0; i < 2 + F; i++) Bx(g, [bh * (.8 - i * .1), .03, .03], dk, [0, by + bh * (.35 - i * .28), bh * .88 - Math.abs(i - 1) * .04]);
     Sp(g, hr, K.a, A.head.p, [1, .95, 1]);
     const sl = [.22, .4, .52][F]; Cy(g, [.13, .17, sl, 7], K.a, [0, hy - hr * .22, .12 + hr * .85 + sl / 2], [PI / 2, 0, 0]); Cy(g, [.16, .13, .08, 7], dk, [0, hy - hr * .22, .12 + hr * .85 + sl], [PI / 2, 0, 0]);
     if (F) Co(g, [.3 + F * .06, .5 + F * .1, 4], dk, [0, by + bh * .2, -bh * .95], [-1.2, 0, 0], [.22, 1, 1]);
@@ -1402,7 +1404,7 @@ const BODY = {
     Sp(g, 1, K.a, A.body.p, [r, r * 1.05, r]);
     for (let i = 0; i < n; i++) {
       const a = (i + .5) / n * PI * 2, cx = Math.sin(a), cz = Math.cos(a);
-      for (let j = 0; j < 4; j++) { const d = r * .62 + j * .2 * k, up = j === 3 ? .16 * k : 0; Sp(g, (.2 - j * .035) * k, K.a, [cx * d, .14 * k + up + (j === 0 ? .1 : 0), cz * d], null, 1); if (j && j < 3) Sp(g, .07 * k, K.b, [cx * d, .03, cz * d], [1, .5, 1], 1); }
+      for (let j = 0; j < 4; j++) { const d = r * .62 + j * .2 * k, up = j === 3 ? .1 * k : 0; Sp(g, (.2 - j * .03) * k, K.a, [cx * d, .14 * k + up + (j === 0 ? .1 : 0), cz * d], null, 1); if (j && j < 3) Sp(g, .07 * k, K.b, [cx * d, .03, cz * d], [1, .5, 1], 1); }
     }
     for (let i = 0; i < 2 + F; i++) { const a = 2.4 + i * .5; Gm(g, .09, mix(K.a, '#5a3a7a', .4), [Math.sin(a) * r * .8, y + r * .55, Math.cos(a) * r * .5], [1, .5, 1]); }
     face(g, X.eyes, [0, y - r * .12, 0], r, { gap: .36, eye: [1.4, 1.25, 1.15][F], nose: null });
@@ -1428,7 +1430,7 @@ const BODY = {
     const r = [.5, .68, .84][F], y = [.8, 1.05, 1.3][F], spike = '#e8a81c', fin = mix(K.a, '#e8823c', .45);
     const A = { head: { p: [0, y, .05], r: r * .98 }, body: { p: [0, y, 0], r: [r, r * .96, r] } };
     Sp(g, 1, K.a, A.body.p, A.body.r); Sp(g, 1, K.b, [0, y - r * .22, .02], [r * .93, r * .8, r * .95]);
-    if (F && X.own('back')) for (let i = 0, N = F === 2 ? 26 : 16; i < N; i++) { const yy = 1 - (i + .5) / N * 1.7, rr = Math.sqrt(1 - yy * yy), a = i * 2.4, d = new THREE.Vector3(Math.sin(a) * rr, yy, Math.cos(a) * rr); if (d.z > .45 && d.y < .7) continue; Co(g, [.07, .32 + F * .05, 4], spike, [d.x * r * 1.04, y + d.y * r * 1.0, d.z * r * 1.04]).quaternion.setFromUnitVectors(UP, d); }
+    if (F && X.own('back')) for (let i = 0, N = F === 2 ? 26 : 16; i < N; i++) { const yy = 1 - (i + .5) / N * 1.7, rr = Math.sqrt(1 - yy * yy), a = i * 2.4, d = new THREE.Vector3(Math.sin(a) * rr, yy, Math.cos(a) * rr); if (d.z > .45 && d.y < .7) continue; Co(g, [.07, .32 + F * .05, 4], spike, [d.x * r * .98, y + d.y * r * .96, d.z * r * .98]).quaternion.setFromUnitVectors(UP, d); }
     for (const s of [-1, 1]) Co(g, [.26, .46 + F * .1, 4], fin, [s * r * 1.05, y - .05, .05], [0, 0, -s * 1.9], [1, 1, .25]);
     Co(g, [.4, .62 + F * .16, 4], fin, [0, y, -r * 1.2], [-PI / 2, 0, 0], [.22, 1, 1]);
     Sp(g, r * .16, '#ff8fa0', [0, y - r * .26, r * .96], [1.4, .8, .7], 1);
@@ -1524,7 +1526,7 @@ const BODY = {
     const A = F === 0 ? { head: { p: [0, .78, .05], r: .74 }, body: { p: [0, .4, -.2], r: [.45, .36, .5] } }
       : { head: { p: [0, F === 1 ? 1.38 : 1.7, .12], r: F === 1 ? .67 : .69 }, body: { p: [0, F === 1 ? .6 : .72, -.1], r: F === 1 ? [.5, .6, .5] : [.52, .76, .55] } };
     const h = A.head, b = A.body;
-    Sp(g, 1, K.a, b.p, b.r); if (F) catSit(g, b, K.a, K.b, K.b); else feet(g, K.b, .26, .5, [.22, .14, .26]);
+    Sp(g, 1, K.a, b.p, b.r); if (F) catSit(g, b, K.a, K.b, K.b); else feet(g, K.b, .24, .42, [.22, .22, .26]);
     Sp(g, h.r, K.a, h.p, [1.1, .9, .95]);
     for (const s of [-1, 1]) { const e = Grp(g, [s * h.r * .66, h.p[1] + h.r * .62, h.p[2]], [0, 0, -s * .25]); e.userData.wig = 'ear'; Co(e, [.26, .46, 4], K.a, [0, .2, 0], [0, PI / 4, 0], [1, 1, .6]); Co(e, [.14, .28, 4], '#f59ab0', [0, .16, .06], [0, PI / 4, 0], [1, 1, .5]); if (F === 2) Co(e, [.06, .32, 3], dark, [0, .56, 0]); Bx(g, [.34, .02, .02], dark, [s * h.r * .95, h.p[1] - h.r * .2, h.p[2] + h.r * .6], [0, -s * .5, s * .15]); }
     catBrow(g, h, dark);
@@ -1542,7 +1544,7 @@ const BODY = {
     for (let i = 0; i < 2; i++) Cy(g, [r * (.93 - i * .16), r * (.99 - i * .2), r * .26, 8], stripe, [0, y, -r * (.5 + i * .5)], [PI / 2, 0, 0], [.97, 1, .93]);
     Sp(g, A.head.r, K.a, A.head.p);
     Co(g, [.14, .4 + F * .14, 4], F === 2 ? GL('#ffd21f', .7) : stripe, [0, y - .05, -r * 1.62], [-PI / 2, 0, 0]);
-    for (const s of [-1, 1]) { Cy(g, [.02, .02, .36, 3], stripe, [s * .2, A.head.p[1] + A.head.r + .1, A.head.p[2] + .1], [.3, 0, -s * .3]); Gm(g, .08, F ? GL('#ffd21f', .6) : stripe, [s * .26, A.head.p[1] + A.head.r + .28, A.head.p[2] + .16]); if (!F) for (let i = 0; i < 3; i++) Bx(g, [.16, .14, .16], stripe, [s * r * .6, .07, r * .3 - i * r * .5]); }
+    for (const s of [-1, 1]) { Cy(g, [.02, .02, .36, 3], stripe, [s * .2, A.head.p[1] + A.head.r + .1, A.head.p[2] + .1], [.3, 0, -s * .3]); Gm(g, .08, F ? GL('#ffd21f', .6) : stripe, [s * .26, A.head.p[1] + A.head.r + .28, A.head.p[2] + .16]); if (!F) for (let i = 0; i < 3; i++) Bx(g, [.16, .2, .16], stripe, [s * r * .52, .1, r * .3 - i * r * .5]); }
     if (F === 2) for (let i = 0; i < 8; i++) { const a = i / 8 * PI * 2; Gm(g, .2, '#fff3c4', [Math.sin(a) * r * .8, y + .02 + Math.cos(a) * r * .78, r * .05], null, [a, 0, a]); }
     face(g, X.eyes, A.head.p, A.head.r, { eye: [1.3, 1.2, 1.1][F], nose: null });
     tuft(g, [0, A.head.p[1] + A.head.r * .9, A.head.p[2] + .05], K.a, .7 + F * .15); if (F) for (const s of [-1, 1]) for (let i = 0; i < 2; i++) Cy(g, [.025, .02, .22, 4], stripe, [s * r * .4, y - r * .85, r * (.3 - i * .5)], [0, 0, s * .4]);
@@ -1570,7 +1572,7 @@ const BODY = {
   },
   glimmoth(g, F, K, X) { // a caterpillar, then a cocoon with its head poking out, then a moth with glowing wings
     let A;
-    if (F === 0) { A = { head: { p: [0, .62, .75], r: .56 }, body: { p: [0, .42, -.2], r: [.4, .4, .9] } }; for (let i = 0; i < 4; i++) { Sp(g, .44 - i * .04, i % 2 ? K.b : K.a, [0, .42 + (i === 1 ? .12 : 0), .2 - i * .5]); feet(g, '#6b5560', .3, .2 - i * .5, [.14, .12, .14]); } }
+    if (F === 0) { A = { head: { p: [0, .62, .75], r: .56 }, body: { p: [0, .42, -.2], r: [.4, .4, .9] } }; for (let i = 0; i < 4; i++) { Sp(g, .44 - i * .04, i % 2 ? K.b : K.a, [0, .42 + (i === 1 ? .12 : 0), .2 - i * .5]); feet(g, '#6b5560', .22, .2 - i * .5, [.14, .2, .14]); } }
     else if (F === 1) { A = { head: { p: [0, 1.55, .12], r: .56 }, body: { p: [0, .8, 0], r: [.56, .8, .56] } }; Sp(g, 1, mix(K.a, '#b9a27c', .5), A.body.p, A.body.r); for (let i = 0; i < 4; i++) Cy(g, [.5 - Math.abs(i - 1.5) * .09, .5 - Math.abs(i - 1.5) * .09, .06, 7], mix(K.a, '#8a744e', .6), [0, .35 + i * .3, 0]); }
     else { A = { head: { p: [0, 1.6, .15], r: .56 }, body: { p: [0, .95, -.05], r: [.42, .62, .42] } }; Sp(g, 1, K.a, A.body.p, A.body.r); for (let i = 0; i < 7; i++) { const a = i / 7 * PI * 2; Gm(g, .22, K.b, [Math.sin(a) * .42, 1.3, .05 + Math.cos(a) * .4]); } for (const s of [-1, 1]) Bx(g, [.08, .22, .08], '#6b5560', [s * .16, .3, .15], [.3, 0, 0]); }
     const h = A.head;
@@ -1596,8 +1598,8 @@ const BODY = {
     const w = [.7, .9, 1.05][F], A = { head: { p: [0, .6, w * .3], r: w * .62 }, body: { p: [0, .5, 0], r: [w, .36, w * .7] } };
     Sp(g, 1, K.a, A.body.p, A.body.r); Sp(g, 1, K.b, [0, .42, .05], [w * .9, .28, w * .66]);
     for (const s of [-1, 1]) {
-      for (let i = 0; i < 3; i++) Bx(g, [.5, .1, .12], K.a, [s * (w + .1), .22, .15 - i * .32], [0, s * (i - 1) * .4, -s * .7]);
-      const big = F === 2 && s === 1 ? 1.7 : 1, c = Grp(g, [s * w * .95, .5, w * .75], [0, -s * .5, 0], (.7 + F * .18) * big);
+      for (let i = 0; i < 3; i++) Bx(g, [.5, .1, .12], K.a, [s * (w + .04), .22, .18 - i * .25], [0, s * (i - 1) * .4, -s * .7]);
+      const big = F === 2 && s === 1 ? 1.7 : 1, c = Grp(g, [s * (w * .95 - .14), .5, w * .75 - .2], [0, -s * .5, 0], (.7 + F * .18) * big);
       Bx(c, [.22, .2, .4], K.a, [0, 0, 0]); Gm(c, .32, K.a, [0, .02, .42], [1, .8, 1.2]); Co(c, [.13, .4, 4], mix(K.a, '#ffffff', .5), [-s * .12, .08, .78], [PI / 2, 0, 0]); Co(c, [.1, .32, 4], mix(K.a, '#ffffff', .5), [s * .14, -.02, .74], [PI / 2, 0, 0]);
       Cy(g, [.04, .04, .3, 4], K.a, [s * w * .3, .92, w * .5]);
     }
@@ -1611,7 +1613,7 @@ const BODY = {
     const r = [.6, .68, .76][F], hgt = [1.15, 1.35, 1.5][F], y = r * hgt, paw = '#f3c9b5', A = { head: { p: [0, y * 1.35, .05], r: r * .95 }, body: { p: [0, y, 0], r: [r, y, r * .95] } };
     Sp(g, 1, K.a, A.body.p, A.body.r); Sp(g, r * .6, K.b, [0, y * .7, r * .5], [1, 1.2, .6]);
     Co(g, [r * .34, r * .6, 5], paw, [0, y * 1.12, r * .95], [PI / 2, 0, 0]); Gm(g, .1, '#e0708a', [0, y * 1.12, r * 1.28]);
-    for (const s of [-1, 1]) { const p = Grp(g, [s * r * .98, y * .95, r * .3], [0, 0, s * .3], .8 + F * .15); Rd(p, [.36, .44, .16], paw, [0, 0, 0]); for (let i = 0; i < 3; i++) Co(p, [.06, .2, 3], '#ffffff', [(i - 1) * .12, -.3, 0], [PI, 0, 0]); Rd(g, [.32, .14, .4], paw, [s * r * .45, .06, r * .5]); if (F === 2) Bx(g, [.34, .03, .03], '#ffffff', [s * r * .5, y * 1.06, r * .98], [0, -s * .4, -s * .25]); }
+    for (const s of [-1, 1]) { const p = Grp(g, [s * r * .98, y * .95, r * .3], [0, 0, s * .3], .8 + F * .15); Rd(p, [.36, .44, .16], paw, [0, 0, 0]); for (let i = 0; i < 3; i++) Co(p, [.06, .2, 3], '#ffffff', [(i - 1) * .12, -.3, 0], [PI, 0, 0]); Rd(g, [.32, .2, .4], paw, [s * r * .45, .09, r * .5]); if (F === 2) Bx(g, [.34, .03, .03], '#ffffff', [s * r * .5, y * 1.06, r * .98], [0, -s * .4, -s * .25]); }
     if (F === 2) { const pk = Grp(g, [r * .5, y * 1.2, -r * .85], [0, 0, -.7]); Cy(pk, [.04, .04, 1.5, 4], '#8a5a3c', [0, 0, 0]); Bx(pk, [.8, .11, .11], '#8a8794', [0, .7, 0]); }
     face(g, X.eyes, [0, y * 1.3, .05], r * .95, { eye: [.9, .95, .9][F], gap: .34, nose: null, mouth: false, y: .02 });
     A.top = [0, y * 1.35 + r * .78, .05]; A.tail = [0, .3, -r * .9]; A.back = [0, y * 1.5, -r * .7]; A.fs = [1, .95, 1][F];
@@ -1642,7 +1644,7 @@ const BODY = {
     const A = sitter(g, F, K, X, { arms: F > 0, faceO: { gap: .42, nose: null, mouth: false, y: .1 } }), h = A.head, b = A.body, n = 4 + F;
     for (const s of [-1, 1]) { Sp(g, h.r * .82, K.a, [s * h.r * 1.25, h.p[1] + h.r * .0, h.p[2] - .12], [.9, 1.1, .22]); Sp(g, h.r * .56, '#ffc9c0', [s * h.r * 1.27, h.p[1] - h.r * .03, h.p[2] - .06], [.85, 1.05, .18], 1); }
     let tp = null; for (let i = 0; i < n * 2 + 3; i++) { const u = i / (n * 2 + 2); tp = [0, h.p[1] - h.r * .3 + u * u * h.r * 1.9, h.p[2] + h.r * (.9 + Math.sin(u * 2.2) * .75)]; Sp(g, h.r * (.25 - u * .07), K.a, tp, null, 1); } // the trunk curls up
-    Cy(g, [.035, .045, .5, 5], K.a, [0, b.p[1] * .7, -b.r[2] - .15], [-1.0, 0, 0]); Sp(g, .1, mix(K.a, '#3b4a66', .45), [0, b.p[1] * .7 - .14, -b.r[2] - .37], null, 1); // a thin tail with a tuft
+    Cy(g, [.045, .035, .5, 5], K.a, [0, b.p[1] * .7, -b.r[2] - .15], [1.0, 0, 0]); Sp(g, .1, mix(K.a, '#3b4a66', .45), [0, b.p[1] * .7 - .14, -b.r[2] - .37], null, 1); // a thin tail with a tuft
     if (F) for (let i = 0; i < 1 + F; i++) Sp(g, .09 + i * .035, TR('#ffffff', .75), [(i % 2 ? .08 : -.05), tp[1] + .2 + i * .2, tp[2] + .04 + i * .05], null, 1); // steam
     Cy(g, [b.r[0] * 1.01, b.r[0] * 1.01, .07, 12], '#d98a4a', [0, b.p[1] * .55, 0], null, [1, 1, b.r[2] / b.r[0]]); // a copper band
     if (X.own('top')) X.sig(A.top, A.fs);
@@ -1664,7 +1666,7 @@ const BODY = {
     const A = ball(g, F, K, X, { h: .88, feetC: null, faceO: { gap: .36, y: -.04, nose: null } }), b = A.body, r = b.r[0], sh = mix(K.a, '#3b3550', .35);
     Sp(g, 1, sh, [0, b.p[1] + r * .12, -r * .12], [r * 1.04, r * .86, r * .98]); To(g, [r * .93, .03, 4, 18], K.b, [0, b.p[1] + r * .1, -r * .12], [0, PI / 2, 0]); for (const s of [-1, 1]) for (let i = 0; i < 2; i++) Sp(g, .08, GL('#ffe14a', .5), [s * r * (.5 + i * .12), b.p[1] + r * (.72 - i * .22), -r * (.2 + i * .35)], [1, .5, 1], 1); // the seam between its wing cases, and two glowing dots on each
     Sp(g, 1, K.b, [0, b.p[1] - r * .06, r * .3], [r * .84, r * .78, r * .6]);
-    for (const s of [-1, 1]) { for (let i = 0; i < 3; i++) Sp(g, .1, '#3b3550', [s * r * .78, .08, r * (.45 - i * .45)], [1, .8, 1.3], 1);
+    for (const s of [-1, 1]) { for (let i = 0; i < 3; i++) { Sp(g, .1, '#3b3550', [s * r * .7, .08, r * (.45 - i * .45)], [1, .8, 1.3], 1); Cy(g, [.04, .05, b.p[1] * .5, 5], '#3b3550', [s * r * .64, b.p[1] * .25 + .06, r * (.42 - i * .42)], [0, 0, -s * .25]); }
       Cy(g, [.015, .015, r * .5, 4], '#3b3550', [s * r * .3, b.p[1] + r * .85, r * .55], [.5, 0, -s * .5]); Sp(g, .05, GL('#ffe14a', .7), [s * r * .42, b.p[1] + r * 1.05, r * .68], null, 1);
       if (F) Oc(g, .1, GL('#ffe14a', .6), [s * r * .62, b.p[1] + r * .55, -r * .35], [.5, 1.4, .3], [.5, 0, -s * .5]); }
     A.head = { p: [0, b.p[1] - r * .04, r * .3], r: r * .78 }; A.top = [0, b.p[1] + r * .5, r * .62];
@@ -1688,7 +1690,7 @@ const BODY = {
     }
     const h = A.head;
     Sp(g, h.r, K.a, h.p, [1, .95, 1]); Sp(g, h.r * .5, K.b, [0, h.p[1] - h.r * .3, h.p[2] + h.r * .7], [1, .8, 1.2]);
-    for (const s of [-1, 1]) { Oc(g, .22, K.a, [s * h.r * 1.05, h.p[1] + h.r * .35, h.p[2] - .1], [1.5, .6, .35], [0, 0, s * .5]); Oc(g, .13, '#f59ab0', [s * h.r * 1.05, h.p[1] + h.r * .35, h.p[2] - .06], [1.5, .6, .3], [0, 0, s * .5]); for (let i = 0; i < 2; i++) Gm(g, .07, '#ffffff', [s * (.16 + i * .14), A.body.p[1] + A.body.r[1] * .88, A.body.p[2] - .2 - i * .22], [1, .4, 1]); }
+    for (const s of [-1, 1]) { Oc(g, .22, K.a, [s * h.r * 1.05, h.p[1] + h.r * .35, h.p[2] - .1], [1.5, .6, .35], [0, 0, s * .5]); Oc(g, .13, '#f59ab0', [s * h.r * 1.05, h.p[1] + h.r * .35, h.p[2] - .06], [1.5, .6, .3], [0, 0, s * .5]); for (let i = 0; i < 2; i++) { const bb = A.body, x = s * (.16 + i * .14), dz = -.2 - i * .22; Gm(g, .07, '#ffffff', [x, bb.p[1] + bb.r[1] * Math.sqrt(Math.max(.05, 1 - (x / bb.r[0]) ** 2 - (dz / bb.r[2]) ** 2)) - .01, bb.p[2] + dz], [1, .4, 1]); } }
     Sp(g, .16, '#ffffff', [0, A.body.p[1] + .1, A.body.p[2] - A.body.r[2]]);
     face(g, X.eyes, h.p, h.r, { eye: [1.4, 1.25, 1.15][F], nose: '#3b2f3a' });
     A.top = [0, h.p[1] + h.r * .85, h.p[2] - .05]; A.tail = [0, A.body.p[1] + .1, A.body.p[2] - A.body.r[2]]; A.back = [0, A.body.p[1] + A.body.r[1] * .9, -.15]; A.fs = .85;
