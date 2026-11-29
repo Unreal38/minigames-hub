@@ -94,6 +94,13 @@ const toPlay = G => { for (let t = 0; t < PICK_MS + 60000 && G.stage !== 'play';
   const far = M.glades.findIndex((q, i) => q.k !== 'home' && G.gl[i].own === '' && !M.adj[i].some(j => G.gl[j].own === t));
   if (ok < 0 || far < 0) fail('map should have glades next to our light and far from it');
   const standAt = i => { me.x = M.glades[i].x + .5; me.z = M.glades[i].z; me.moving = false; };
+  // a wild camp guards each woods lamp: no lighting it until the camp is beaten
+  const cg = M.glades.findIndex((q, i) => q.k === 'camp' && M.adj[i].some(j => G.gl[j].own === t));
+  if (cg >= 0) { const camp = G.E.find(e => e.k === 'c' && e.g === cg); if (!camp) fail('camp lamp without its camp');
+    if (bc.view(G, 0).gl[cg][6] !== 1) fail('a guarded lamp should say so');
+    const saveHp = me.hp; me.x = M.glades[cg].x + 2.5; me.z = M.glades[cg].z; camp.aggro = 0;
+    for (let k = 0; k < 40; k++) { now += 50; bc.fast(G, now); camp.aggro = 0; me.hp = saveHp; } if (Math.abs(G.gl[cg].p) > 0) fail('lit a lamp a camp guards');
+    camp.hp = 0; camp.dead = 60; }
   const ac0 = me.ac; standAt(far); step(G, 9000); if (G.gl[far].own === t) fail('lit a glade that does not touch our light');
   standAt(ok); step(G, 6000); if (G.gl[ok].own === t) fail('lighting a glade alone should take about 7-8 s, not 6');
   step(G, 3000); if (G.gl[ok].own !== t) fail('standing 9 s at a post next to our light should light it, p=' + G.gl[ok].p);

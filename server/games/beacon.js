@@ -114,6 +114,8 @@ function startPlay(G, now) {
     }); });
   G.gl = M.glades.map(g => ({ p: g.k === 'home' ? (g.t === 'b' ? 1 : -1) : 0, own: g.k === 'home' ? g.t : '', conn: 1, who: 0 }));
   G.sn = { b: 0, r: 0 }; G.lit = { b: 1, r: 1 };
+  // wild camps (and the Nimbowhale) guard the lamp they sit on: nobody can light or take it while they are up
+  for (const e of G.E) if (e.k === 'c' || e.k === 'w') e.g = M.glades.findIndex(q => (q.k === 'camp' || q.k === 'bay') && Math.hypot(q.x - e.x, q.z - e.z) < 1);
   lightStep(G, 0, now);
   G.wxAt = 0; wxCheck(G, now);
   pushEv(G, { t: 'go' });
@@ -175,8 +177,14 @@ const other = t => t === 'b' ? 'r' : 'b';
 // the lit glade of team t that (x, z) stands in, or -1
 function gladeAt(G, x, z, t) { const M = G.map; if (!G.gl) return -1; for (let i = 0; i < M.glades.length; i++) { const q = M.glades[i]; if (G.gl[i].own === t && Math.hypot(x - q.x, z - q.z) < Math.max(q.r, LIGHT.vis)) return i; } return -1; }
 // can team t light glade i? it must touch a glade that is t's and joined to home, and no standing enemy Lookout holds it
+const guarded = (G, i) => G.E.some(c => (c.k === 'c' || c.k === 'w') && c.g === i && c.hp > 0 && !(c.dead > 0));
+// support: a lamp lights faster for the team whose lit lamps surround it, slower for the team reaching in (Kuba: no one-lamp ping-pong)
+function support(G, i, t) {
+  let us = 0, them = 0; for (const j of G.map.adj[i]) { if (G.map.glades[j].k === 'home') continue; /* homes don't count, so the glade at a home can still fall */ const o = G.gl[j].conn ? G.gl[j].own : ''; if (o === t) us++; else if (o) them++; }
+  return Math.max(LIGHT.supLo, Math.min(LIGHT.supHi, 1 + LIGHT.sup * (us - them)));
+}
 function canLight(G, i, t) {
-  const g = G.gl[i]; if (G.map.glades[i].k === 'home') return false;
+  const g = G.gl[i]; if (G.map.glades[i].k === 'home' || guarded(G, i)) return false;
   if (G.E.some(e => e.k === 't' && e.hp > 0 && e.team !== t && e.g === i)) return false;
   return G.map.adj[i].some(j => G.gl[j].own === t && G.gl[j].conn);
 }
@@ -196,9 +204,9 @@ function lightStep(G, dt, now) {
     g.who = nb > 0 && nr > 0 ? 3 : nb > 0 ? 1 : nr > 0 ? 2 : 0;
     const t = nb > 0 && !nr ? 'b' : nr > 0 && !nb ? 'r' : '', n = Math.max(nb, nr);
     if (g.hold > 0) g.hold -= dt;
-    if (t && (g.own === t || canLight(G, i, t)) && !(g.own && g.own !== t && g.hold > 0)) {
+    if (t && (g.own === t ? !guarded(G, i) : canLight(G, i, t)) && !(g.own && g.own !== t && g.hold > 0)) {
       const sg = t === 'b' ? 1 : -1, before = g.p, taking = g.p * sg < 0 ? (t === 'b' ? db : dr) : 1;
-      g.p = Math.max(-1, Math.min(1, g.p + sg * LIGHT.rate * taking * Math.min(2.5, .6 + .4 * n + (n > 1 ? .5 * (n - 1) : 0)) * dt));
+      g.p = Math.max(-1, Math.min(1, g.p + sg * LIGHT.rate * taking * support(G, i, t) * Math.min(2.5, .6 + .4 * n + (n > 1 ? .5 * (n - 1) : 0)) * dt));
       if (g.own && g.own !== t && Math.sign(g.p) !== Math.sign(before) && before !== 0) { pushEv(G, { t: 'gd', g: i, tm: g.own, x: q.x, z: q.z }); g.own = ''; G.dirty = true; }
       if (!g.own && Math.abs(g.p) >= 1) { g.own = t; g.hold = LIGHT.hold; G.dirty = true; pushEv(G, { t: 'gl', g: i, tm: t, x: q.x, z: q.z });
         for (const e of G.E) if (e.k === 'h' && e.team === t && alive(e) && Math.hypot(e.x - q.x, e.z - q.z) <= q.r) { G.stats[e.s].lit = (G.stats[e.s].lit || 0) + 1; give(G, e, ECON.glade, q.x, q.z); } }
@@ -298,7 +306,7 @@ function kill(G, src, dst, now) {
     giveXp(G, dst, 60);
     pushEv(G, { t: 'tw', b: dst.id, tm: dst.team, x: dst.x, z: dst.z });
   } else if (dst.k === 'c') {
-    dst.dead = dst.buff ? 60 : 35; dst.aggro = 0;
+    dst.dead = dst.buff ? 90 : 60; dst.aggro = 0;
     if (src && src.k === 'h') {
       give(G, src, dst.buff ? ECON.buffCamp : ECON.camp, dst.x, dst.z);
       if (dst.buff) { src.buffs[dst.buff] = BUFF_S[dst.buff]; pushEv(G, { t: 'buff', to: src.s, k: dst.buff, b: src.id }); }
@@ -668,7 +676,8 @@ function jungle(G, e, dt, now) {
   const tg = nearestFoe(G, e, e.range + 1.5);
   if (tg && tg.k !== 't' && tg.k !== 'B') { if (inReach(G, e, tg)) { attackOn(G, e, tg, now); if (tg.k === 'c' && tg.hp < BELL.dmg) ringBell(G, e, now); return false; } return walkTo(G, e, tg.x, tg.z, dt); }
   const gi = gladeChore(G, e, 22); if (gi >= 0) { const q = G.map.glades[gi]; return walkTo(G, e, q.x, q.z + 1, dt); }
-  let best = null, bd = 1e9; for (const c of G.E) if (c.k === 'c' && c.side === e.team && alive(c)) { const d = dist(c, e); if (d < bd) { bd = d; best = c; } }
+  // camps guarding lamps that touch our light first (theirs too), then our own side's camps
+  let best = null, bd = 1e9; for (const c of G.E) if (c.k === 'c' && alive(c) && (c.side === e.team || G.map.adj[c.g]?.some(j => G.gl[j].own === e.team))) { const d = dist(c, e) - (G.map.adj[c.g]?.some(j => G.gl[j].own === e.team) && G.gl[c.g].own !== e.team ? 15 : 0); if (d < bd) { bd = d; best = c; } }
   if (best) { if (inReach(G, e, best)) { attackOn(G, e, best, now); return false; } return walkTo(G, e, best.x, best.z, dt); }
   // camps are down: light any glade we can, else help a lane
   const far = gladeChore(G, e, 60); if (far >= 0) { const q = G.map.glades[far]; return walkTo(G, e, q.x, q.z + 1, dt); }
@@ -759,8 +768,8 @@ export function view(G, s) {
       cd: [me.cdq, me.cde, me.cdr, me.cdd].map(v => Math.round(v * 10) / 10), cdm: ['q', 'e', 'r'].map(k => Math.round(CDS[k] * (1 - Math.min(.4, heroSt(me, 'haste'))) * 10) / 10),
       buffs: Object.fromEntries(Object.entries(me.buffs).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v)])), rooted: me.rooted > 0 ? 1 : 0, slow: me.slow > 0 ? 1 : 0, fx: Object.fromEntries(Object.entries({ root: me.rooted, slow: me.slow, burn: me.burn, cut: me.cutT, shield: me.absorb > 0 ? (me.absorbT || 1) : 0 }).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.ceil(v)])),
       spd: Math.round(heroSpeed({ ...me, rooted: 0 }) * 100) / 100, reach: Math.round(reachOf(me) * 10) / 10, home: atHome(G, me) ? 1 : 0, dash: me.dash ? [qn(me.dash.tx), qn(me.dash.tz)] : null };
-    // the glades (everyone sees the whole map of light): [light -50..50, owner 0/1 blue/2 red, joined to home, who stands there, who can light it 1 blue 2 red, seconds it can't be taken yet]
-    out.gl = G.gl.map((g, i) => [Math.round(g.p * 50), g.own === 'b' ? 1 : g.own === 'r' ? 2 : 0, g.conn, g.who, G.map.glades[i].k === 'home' ? 0 : (g.own !== 'b' && canLight(G, i, 'b') ? 1 : 0) | (g.own !== 'r' && canLight(G, i, 'r') ? 2 : 0), g.own && g.hold > 0 ? Math.ceil(g.hold) : 0]);
+    // the glades (everyone sees the whole map of light): [light -50..50, owner 0/1 blue/2 red, joined to home, who stands there, who can light it 1 blue 2 red, seconds it can't be taken yet, a wild pet guards it]
+    out.gl = G.gl.map((g, i) => [Math.round(g.p * 50), g.own === 'b' ? 1 : g.own === 'r' ? 2 : 0, g.conn, g.who, G.map.glades[i].k === 'home' ? 0 : (g.own !== 'b' && canLight(G, i, 'b') ? 1 : 0) | (g.own !== 'r' && canLight(G, i, 'r') ? 2 : 0), g.own && g.hold > 0 ? Math.ceil(g.hold) : 0, guarded(G, i) ? 1 : 0]);
     out.lit = G.lit; out.sn = { b: Math.round(G.sn.b * 100), r: Math.round(G.sn.r * 100) };
     // projectiles in the air that this team can see either end of
     out.sh = G.shots.filter(x => { const a = byId(G, x.a), b = byId(G, x.b); return a && b && (seen(G, a, team) || seen(G, b, team)); }).length;
