@@ -15,7 +15,7 @@ export const MAX_LV = 8;
 export const AB_LV = { q: 1, e: 2, r: 4 };   // the match level each power opens at (Kuba, 2026-11-29)
 // Light the isle
 export const GLADE_R = 5;
-export const LIGHT = { hold: 20, sup: .3, supLo: .5, supHi: 1.9, rate: .125, dim: 1 / 25, pay: .02, heal: 10, snuff: 10, snuffR: 6.5, guardR: 9, vis: 7 };
+export const LIGHT = { hold: 20, sup: .3, supLo: .5, supHi: 1.9, rate: .125, dim: 1 / 25, pay: .02, heal: 10, snuff: 15, snuffR: 6.5, guardR: 9, vis: 7 };
 // each role's trick in the light: rate = lights faster, dim = takes the other team's glades faster, anchor = your glades
 // this close to you never dim, snuff = snuffs faster, reach = lights posts from further away, camp/campHit = damage to and
 // from camps
@@ -174,12 +174,29 @@ const WALLW = [[-23, 21, -20, 24], [-34, 5, -31, 5], [-20, 10, -20, 13], [-10, 2
 const GRASSW = [[-24, 8.5, 3, 3], [-9, 23.5, 3.4, 3], [-11, 9.5, 3, 3], [-24, -12, 3.4, 3.4], [7, 17, 3.4, 3], [-31, 1, 2.4, 4], [-1, 31, 4, 2.4], [-7, -4, 2.6, 2.6]];
 // wild camps sit in the woods off the roads (they no longer stand on lamps): their jars light lamps
 const CAMP_LIST = [['acornip', -22.5, 6.5, ''], ['acornip', -6.5, 22.5, ''], ['fluffcoon', -17, -12, 'cozy'], ['buzzlet', 12, 17, 'buzz']];
+// The 3v3 isle, redrawn (Kuba, 2026-11-29: the map was flat, open and small, camps showed from the roads). Real metres, not
+// scaled: 104 m across, homes 40 m out. Everything between the roads is thick woods (blocks walking and sight), so roads
+// are corridors; wild camps sit in groves hidden in the woods, each reached by two trails off the roads, with tall grass at
+// the grove mouths; rock pillars ring the Heart. Mockup: https://claude.ai/artifact/V4N4TJ4XvcSTgSPbx5RFus
+const ISLE3 = {
+  S: 52, home: 40,
+  half: [['L1', -42, 18, 'lh'], ['L2', -18, 42, 'lh'], ['N', -26, 26, 'near'], ['W1', -44, -10, 'wing'], ['W2', 10, 44, 'wing'], ['Q1', -18, 1, 'mid'], ['Q2', -1, 18, 'mid']],
+  mid: [['HEART', 0, 0, 'heart'], ['C1', -33, -33, 'bay'], ['C2', 33, 33, 'bay']],
+  roads: [['H', 'L1'], ['H', 'L2'], ['L1', 'N'], ['L2', 'N'], ['L1', 'W1'], ['L2', 'W2'], ['N', 'Q1'], ['N', 'Q2'], ['W1', 'Q1'], ['W2', 'Q2'],
+    ['Q1', 'HEART'], ['Q2', 'HEART'], ['W1', 'C1'], ['W2', 'C2']],
+  // groves (blue half): camp, spot, buff, and the two roads its trails run out to (each trail meets its road at the nearest point)
+  groves: [['acornip', -32, 7, '', [['W1', 'Q1'], ['L1', 'N']]], ['acornip', -7, 32, '', [['W2', 'Q2'], ['L2', 'N']]],
+    ['fluffcoon', -29, -15, 'cozy', [['W1', 'C1'], ['Q1', 'HEART']]], ['buzzlet', 15, 29, 'buzz', [['W2', 'C2'], ['Q2', 'HEART']]]],
+};
+// woods knobs (3v3): how far the woods keep from road and trail middles (road 3.4 = a 6.8 m corridor), glades, groves and homes
+export const WOODS = { road: 3.4, trail: 1.6, glade: 2.5, heart: 10.5, grove: 5, groveBuff: 5.5, home: 12, river: 5.5, grass: 7.5, pillarR: 8.5 };
 const MAPS = {};
 
 export function mapOf(size) {
   size = size === 5 ? 5 : 3;
   if (MAPS[size]) return MAPS[size];
-  const S = size === 3 ? 42 : 50, f = S / 36, k = 28 * f;
+  if (size === 3) return (MAPS[3] = isle3());
+  const S = 50, f = S / 36, k = 28 * f;
   const base = { b: { x: -k, z: k }, r: { x: k, z: -k } };
   const camps = [];
   CAMP_LIST.forEach(([sp, x, z, buff]) => { camps.push({ sp, x: x * f, z: z * f, buff, side: 'b' }); camps.push({ sp, x: -x * f, z: -z * f, buff, side: 'r' }); });
@@ -211,19 +228,70 @@ export function mapOf(size) {
     }
   }
   for (const [x, z, w, d] of GRASSW) [[x, z], [-x, -z]].forEach(([gx, gz]) => M.grass.push({ x: gx * f, z: gz * f, w: w * f, d: d * f }));
+  return (MAPS[5] = finish(M));
+}
+// glades, their links and roads, and a Lighthouse by each Lighthouse lamp, from a layout in metres
+function web(M, half, mid, roads, cross) {
+  const GL = []; M.glades = GL; const id = {}, base = M.base;
+  ['b', 'r'].forEach(t => { id[t === 'b' ? 'H' : "H'"] = GL.length; GL.push({ x: base[t].x, z: base[t].z, k: 'home', t, r: HOME_R }); });
+  for (const [n, x, z, kk] of half) for (const t of ['b', 'r']) { const s = t === 'b' ? 1 : -1; id[t === 'b' ? n : n + "'"] = GL.length; GL.push({ x: x * s, z: z * s, k: kk, t, n, r: GLADE_R }); }
+  for (const [n, x, z, kk] of mid) { id[n] = GL.length; GL.push({ x, z, k: kk, t: '', n, r: kk === 'heart' ? GLADE_R + 1 : GLADE_R }); }
+  const adj = GL.map(() => new Set()), link = (a, b) => { const i = id[a], j = id[b]; adj[i].add(j); adj[j].add(i); };
+  const red = n => n === 'HEART' ? n : n === 'C1' ? 'C2' : n === 'C2' ? 'C1' : n + "'";
+  for (const [a, b] of roads) { link(a, b); link(red(a), red(b)); }
+  for (const [a, b] of cross) link(a, b);
+  M.adj = adj.map(a => [...a].sort((x, y) => x - y)); M.links = []; M.adj.forEach((a, i) => a.forEach(j => { if (j > i) M.links.push([i, j]); }));
+  for (const [i, j] of M.links) { const A = GL[i], B = GL[j], d = Math.hypot(B.x - A.x, B.z - A.z), ux = (B.x - A.x) / d, uz = (B.z - A.z) / d;
+    M.roads.push({ a: { x: A.x, z: A.z }, b: { x: B.x, z: B.z }, i, j }); M.paths.push([[A.x + ux * A.r * .5, A.z + uz * A.r * .5], [B.x - ux * B.r * .5, B.z - uz * B.r * .5]]); }
+  GL.forEach((q, gi) => { if (q.k !== 'lh') return; const b = base[q.t], d = Math.hypot(b.x - q.x, b.z - q.z);
+    M.towers.push({ team: q.t, lane: q.n === 'L1' ? 0 : 1, tier: 0, s: 0, g: gi, x: +(q.x + (b.x - q.x) / d * 2.6).toFixed(2), z: +(q.z + (b.z - q.z) / d * 2.6).toFixed(2) }); });
+  return { id, red };
+}
+const segDist = (x, z, a, b) => { const ax = b.x - a.x, az = b.z - a.z, t = Math.max(0, Math.min(1, ((x - a.x) * ax + (z - a.z) * az) / (ax * ax + az * az))); return Math.hypot(x - a.x - ax * t, z - a.z - az * t); };
+function isle3() {
+  const L = ISLE3, S = L.S, k = L.home, W = WOODS;
+  const base = { b: { x: -k, z: k }, r: { x: k, z: -k } };
+  const M = { size: 3, S, f: 1, NG: S * 2, off: S, base, lanes: [], camps: [], whale: { x: 0, z: 0, y: 3.4 }, towers: [], wallPts: [], grass: [], paths: [], roads: [], bridges: [], wood: [], groves: [] };
+  M.nearLane = (x, z) => nearLane(M, x, z);
+  const { id, red } = web(M, L.half, L.mid, L.roads, CROSS);
+  // groves: a camp each, two trails out to the roads, tall grass where the trails leave the grove
+  const at = (a, b, x, z) => { const A = M.glades[id[a]], B = M.glades[id[b]], ax = B.x - A.x, az = B.z - A.z, t = Math.max(.2, Math.min(.8, ((x - A.x) * ax + (z - A.z) * az) / (ax * ax + az * az)));
+    return { x: +(A.x + ax * t).toFixed(2), z: +(A.z + az * t).toFixed(2) }; };
+  for (const [sp, x, z, buff, doors] of L.groves) for (const side of ['b', 'r']) {
+    const s = side === 'b' ? 1 : -1, g = { x: x * s, z: z * s, side, r: buff ? W.groveBuff : W.grove };
+    g.trails = doors.map(([a, b]) => side === 'b' ? at(a, b, g.x, g.z) : at(red(a), red(b), g.x, g.z));
+    M.groves.push(g); M.camps.push({ sp, x: g.x, z: g.z, buff, side });
+    for (const t of g.trails) { const dx = t.x - g.x, dz = t.z - g.z, d = Math.hypot(dx, dz); M.grass.push({ x: +(g.x + dx / d * W.grass).toFixed(2), z: +(g.z + dz / d * W.grass).toFixed(2), w: 3.4, d: 3.4 }); }
+  }
+  const trailD = (x, z) => { let b = 1e9; for (const g of M.groves) for (const t of g.trails) b = Math.min(b, segDist(x, z, g, t)); return b; };
+  // rock pillars round the Heart, in the gaps between its roads
+  for (const deg of [17, 73, 135, 197, 253, 315]) { const a = deg * Math.PI / 180, x = +(Math.cos(a) * W.pillarR).toFixed(2), z = +(Math.sin(a) * W.pillarR).toFixed(2);
+    if (Math.abs(x - z) < 2 || nearLane(M, x, z) < 2.6) continue; M.wallPts.push([x, z]); }
+  // the woods: every tree spot that is on the isle and off the bay, roads, trails, glades, groves and homes
+  for (let x = -S + .5; x < S; x++) for (let z = -S + .5; z < S; z++) {   // 1 m cells
+    if (!inIsle(M, x, z) || Math.abs(x - z) < W.river) continue;
+    if (nearLane(M, x, z) < W.road || trailD(x, z) < W.trail) continue;
+    if (M.glades.some(q => Math.hypot(q.x - x, q.z - z) < (q.k === 'heart' ? W.heart : q.k === 'home' ? W.home : q.r + W.glade))) continue;
+    if (M.groves.some(g => Math.hypot(g.x - x, g.z - z) < g.r)) continue;
+    M.wood.push([x, z]);
+  }
+  return finish(M);
+}
+function finish(M) {
+  const S = M.S, base = M.base;
   // walking grid (1 m cells): off the isle, walls, Lighthouses and Beacons are blocked; sight grid: walls only
   const N = M.NG, G = new Uint8Array(N * N), V = new Uint8Array(N * N);
   for (let iz = 0; iz < N; iz++) for (let ix = 0; ix < N; ix++) if (!inIsle(M, ix - S + .5, iz - S + .5)) G[iz * N + ix] = 1;
   const stamp = (arr, x, z, r) => { for (let iz = Math.floor(z - r + S); iz <= Math.ceil(z + r + S); iz++) for (let ix = Math.floor(x - r + S); ix <= Math.ceil(x + r + S); ix++) {
     if (ix < 0 || iz < 0 || ix >= N || iz >= N) continue; if (Math.hypot(ix - S + .5 - x, iz - S + .5 - z) < r) arr[iz * N + ix] = 1; } };
   M.wallPts.forEach(([x, z]) => { stamp(G, x, z, 1.45); stamp(V, x, z, 1.1); });
+  (M.wood || []).forEach(([x, z]) => { stamp(G, x, z, .6); stamp(V, x, z, .6); });
   M.towers.forEach(t => stamp(G, t.x, t.z, 1.9));
   ['b', 'r'].forEach(tm => stamp(G, base[tm].x, base[tm].z, 3.8));
   M.grid = G; M.wallg = V;
   // where each team's home stall and spawn spots are
   M.spawn = tm => { const b = base[tm], sg = tm === 'b' ? 1 : -1; return { x: b.x + 5.5 * sg, z: b.z - 1.5 * sg }; };
   M.stall = tm => { const b = base[tm], sg = tm === 'b' ? 1 : -1; return { x: b.x + 6 * sg, z: b.z - 6.5 * sg }; };
-  MAPS[size] = M;
   return M;
 }
 

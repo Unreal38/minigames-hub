@@ -117,6 +117,9 @@ export function createScene(canvas, opts = {}) {
     strip(deco, -e, -e, e, e, 11.5, SAND, .03);
     // the roads between the glades (the lamp web), bridges over the bay
     for (const g of M.roads) { strip(deco, g.a.x, g.a.z, g.b.x, g.b.z, 3.6, PATH_EDGE, .07); strip(deco, g.a.x, g.a.z, g.b.x, g.b.z, 2.9, PATH, .09); }
+    // camp groves in the woods: a mossy floor and the two trails out to the roads
+    for (const g of M.groves || []) { disc(deco, g.r + .6, '#93c873', g.x, .05, g.z, 28);
+      for (const t of g.trails) { strip(deco, g.x, g.z, t.x, t.z, 2.3, PATH_EDGE, .065); strip(deco, g.x, g.z, t.x, t.z, 1.7, '#dcc28a', .085); } }
     for (const b of M.bridges) { const g = new THREE.Group(); g.position.set(b.x, 0, b.z); g.rotation.y = -Math.PI / 4;
       for (let i = -4; i <= 4; i++) put(g, new THREE.BoxGeometry(5.6, .24, .92), flat(i % 2 ? '#c98f58' : '#d49c63'), 0, .22, i * 1.0);
       for (const x of [-2.75, 2.75]) { put(g, new THREE.BoxGeometry(.2, .2, 9), flat('#8a5a3a'), x, .8, 0); for (let i = -4; i <= 4; i += 2) put(g, new THREE.BoxGeometry(.2, .7, .2), flat('#8a5a3a'), x, .5, i); }
@@ -132,7 +135,7 @@ export function createScene(canvas, opts = {}) {
       deco.add(g); }
     // trees and rocks in the outer woods (the inner woods are walls and grass)
     const rnd = mulberry(7); let n = 0;
-    for (let i = 0; i < 3000 && n < (size === 3 ? 40 : 56); i++) {
+    for (let i = 0; i < 3000 && n < (M.wood ? 0 : 56); i++) {
       const x = (rnd() * 2 - 1) * (S - 2.5), z = (rnd() * 2 - 1) * (S - 2.5);
       if (!inIsle(M, x, z) || Math.abs(x - z) < 10 || M.nearLane(x, z) < 4.8) continue;
       if (Math.hypot(x - M.base.b.x, z - M.base.b.z) < 12 || Math.hypot(x - M.base.r.x, z - M.base.r.z) < 12) continue;
@@ -148,7 +151,7 @@ export function createScene(canvas, opts = {}) {
     const wl = Math.hypot(e * 2, e * 2), water = new THREE.Mesh(new THREE.BoxGeometry(8, .06, wl), waterM); water.position.set(0, .06, 0); water.rotation.y = Math.atan2(2 * e, 2 * e); world.add(water);
     const shineM = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .25, depthWrite: false });
     for (let i = 0; i < 18; i++) { const u = (i + .5) / 18 * 2 - 1, m = new THREE.Mesh(new THREE.PlaneGeometry(.9 + (i % 3) * .4, .14), shineM); m.rotation.x = -Math.PI / 2; m.rotation.z = Math.PI / 4; m.position.set(u * e + ((i * 37) % 5 - 2) * .6, .1, u * e - ((i * 37) % 5 - 2) * .6); m.userData.shine = i; world.add(m); }
-    buildWalls(); buildGrass(); buildFog(); buildGlades();
+    buildWalls(); buildWoods(); buildGrass(); buildFog(); buildGlades();
     // the folk at home, cheering their team on
     placeFolk();
     lastCam = null;
@@ -167,6 +170,24 @@ export function createScene(canvas, opts = {}) {
       rockM.setColorAt(i, col.set(rnd() < .5 ? '#a59a8c' : '#958a7c')); hedgeM.setColorAt(i, col.set(rnd() < .5 ? '#4f9e43' : '#5aaa4a'));
     });
     world.add(rockM, hedgeM, rockI, hedgeI);
+  }
+  // the thick woods (3v3): the site's own tree, pine and bush props (Kuba: re-use the prop models we have), each baked to
+  // one mesh and instanced on every other 1 m wood cell, with an ink shell: 6 draw calls for the whole forest
+  function buildWoods() {
+    if (!M.wood?.length) return;
+    const spots = M.wood.filter(([x, z]) => (Math.floor(x) + Math.floor(z)) % 2 === 0), rnd = mulberry(23);
+    const kinds = { tree: [], pine: [], bush: [] };
+    for (const p of spots) { const r = rnd(), edge = M.nearLane(p[0], p[1]) < 4.6; (edge && r < .35 ? kinds.bush : r < .6 ? kinds.tree : kinds.pine).push(p); }
+    const ink = new THREE.MeshBasicMaterial({ color: '#21341f', side: THREE.BackSide });
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
+    const size = { tree: [1.45, .45], pine: [1.4, .45], bush: [2.1, .6] };
+    for (const k in kinds) { const list = kinds[k]; if (!list.length) continue;
+      const proto = new THREE.Group(); PROPS[k](proto, 1); bake(proto); const mesh = proto.children.find(c => c.isMesh); if (!mesh) continue;
+      const body = new THREE.InstancedMesh(mesh.geometry, mesh.material, list.length), line = new THREE.InstancedMesh(mesh.geometry, ink, list.length);
+      list.forEach(([x, z], i) => { const s1 = size[k][0] + rnd() * size[k][1]; q.setFromAxisAngle(up, rnd() * 6.28);
+        pos.set(x + (rnd() - .5) * .6, 0, z + (rnd() - .5) * .6); sc.set(s1, s1 * (.9 + rnd() * .25), s1); m4.compose(pos, q, sc); body.setMatrixAt(i, m4);
+        sc.multiplyScalar(1.05); m4.compose(pos, q, sc); line.setMatrixAt(i, m4); const v = .86 + rnd() * .2; body.setColorAt(i, col.setRGB(v, v * (.97 + rnd() * .06), v)); });
+      world.add(body, line); }
   }
   let grassMesh = null, grassBase = [];
   function buildGrass() {
