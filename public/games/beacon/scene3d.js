@@ -23,7 +23,7 @@ const ease = u => 1 - (1 - u) * (1 - u);
 const PATH = '#ead39b', PATH_EDGE = '#d9bd80', SAND = '#f3e2b0', WATER = '#5cc6f0';
 // The ground is flat layers stacked on the lawn (its top is at .08). Every layer has its own height here, at least a
 // centimetre from the next, so no two of them ever share a plane and flicker. Values are the TOP of each layer.
-const GY = { patchA: .09, patchB: .10, sand: .11, grove: .12, yard: .13, water: .125, shine: .137, tall: .194, tallIn: .197, islet: .145, trailEdge: .15, roadEdge: .16, trail: .17, road: .18, wear: .188, home: .19, cobble: .2,
+const GY = { patchA: .09, patchB: .10, sand: .11, grove: .12, yard: .13, water: .125, shine: .137, tall: .194, tallIn: .197, tallTop: .1995, islet: .145, trailEdge: .15, roadEdge: .16, trail: .17, road: .18, wear: .188, home: .19, cobble: .2,
   light: .21, blob: .215, edge: .22, ring: .23, hover: .25 };
 const top = y => y - .03;
 
@@ -321,13 +321,13 @@ export function createScene(canvas, opts = {}) {
   // same ellipse the rules hide you in (inGrass), so what you see is where you are hidden.
   function buildGrass() {
     const rnd = mulberry(5), dens = few ? 5 : 11, spots = [];
-    const blob = (g, k, wob, y, colr) => { const n = 14, pts = [], R = Math.sqrt(GRASS_K) * k, ph = rnd() * 6.28;
+    const blob = (g, k, wob, y, colr, op) => { const n = 14, pts = [], R = Math.sqrt(GRASS_K) * k, ph = rnd() * 6.28;
       for (let i = 0; i < n; i++) { const a = i / n * 6.28, r = R * (1 + Math.sin(a * 2 + ph) * wob + (rnd() - .5) * wob * 1.6); pts.push([Math.cos(a) * g.w / 2 * r, Math.sin(a) * g.d / 2 * r]); }
       const sh = new THREE.Shape(), mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], m0 = mid(pts[n - 1], pts[0]); sh.moveTo(m0[0], m0[1]);
       for (let i = 0; i < n; i++) { const m = mid(pts[i], pts[(i + 1) % n]); sh.quadraticCurveTo(pts[i][0], pts[i][1], m[0], m[1]); }
-      const mesh = new THREE.Mesh(new THREE.ShapeGeometry(sh, 5).rotateX(Math.PI / 2), flat(colr)); mesh.material.side = THREE.DoubleSide; mesh.position.set(g.x, y, g.z); world.add(mesh); };
+      const mesh = new THREE.Mesh(new THREE.ShapeGeometry(sh, 5).rotateX(Math.PI / 2), flat(colr)); mesh.material.side = THREE.DoubleSide; mesh.material.transparent = true; mesh.material.opacity = op; mesh.material.depthWrite = false; mesh.renderOrder = 1; mesh.position.set(g.x, y, g.z); world.add(mesh); };
     for (const g of M.grass) {
-      blob(g, 1.06, .09, GY.tall, '#3f8a38'); blob(g, .66, .13, GY.tallIn, '#4f9f43');
+      blob(g, 1.2, .1, GY.tall, '#4a9a40', .32); blob(g, .98, .09, GY.tallIn, '#3f8a38', .5); blob(g, .62, .13, GY.tallTop, '#4f9f43', .6); // three see-through rings: the road shades into the patch instead of stopping at an edge
       const nb = Math.round(g.w * g.d * dens);
       for (let i = 0; i < nb; i++) { const a = rnd() * 6.28, u = Math.sqrt(rnd()), R = Math.sqrt(GRASS_K) * .97 * u; spots.push([g.x + Math.cos(a) * g.w / 2 * R, g.z + Math.sin(a) * g.d / 2 * R, (1.75 - u * u * .85) * (.8 + rnd() * .4)]); }
       for (let i = 0; i < 9; i++) { const a = rnd() * 6.28, R = Math.sqrt(GRASS_K) * (1.08 + rnd() * .22); spots.push([g.x + Math.cos(a) * g.w / 2 * R, g.z + Math.sin(a) * g.d / 2 * R, .35 + rnd() * .3]); } // strays past the rim
@@ -677,9 +677,9 @@ export function createScene(canvas, opts = {}) {
     if (e.k === "h" && e.max >= 300) { const st = e.max >= 900 ? 200 : 100; for (let i = 1; i * st < e.max; i++) { const u = i * st / e.max; if (u < fr) bar(e.x, y, e.z, .025, h, "#2a2336", -w / 2 + w * u); } } // a notch every 100 (200 on big pets) hearts
     if (e.fl & 16) bar(e.x, y + h * .9, e.z, w, h * .35, '#ffffff');
     // the match level: a square welded onto the bar's left end (Kuba); the number on it is drawn by the page at heroes().lx
-    if (e.k === 'h' && !(e.fl & 1)) { const o = -(w + .1) / 2 - LV_SQ / 2 + .05; bar(e.x, y, e.z, LV_SQ, LV_SQ, '#2a2336', o); bar(e.x, y, e.z, LV_SQ - .1, LV_SQ - .1, e.team === 'b' ? '#d6ebff' : '#ffdcd6', o); }
+    if (e.k === 'h' && !(e.fl & 1)) { bar(e.x, y, e.z, LV_W, h + .08, '#2a2336', LV_OFF); bar(e.x, y, e.z, LV_W - .08, h, e.team === 'b' ? '#d6ebff' : '#ffdcd6', LV_OFF); }
   }
-  const LV_SQ = .46, LV_OFF = -(1.6 + .1) / 2 - LV_SQ / 2 + .05; // hero bars are 1.6 wide
+  const LV_W = .34, LV_SQ = .28, LV_OFF = -(1.6 + .1) / 2 - LV_W / 2 + .04; // the level box is as tall as the bar's own frame (Kuba); hero bars are 1.6 wide
 
   // each seat's own farm pet for its hero: [name, look] or null (set before the heroes appear)
   let petLooks = [];
@@ -1175,7 +1175,7 @@ export function createScene(canvas, opts = {}) {
   return {
     build, setEnts, setGlades, glowGlade, setMine, setMeId, setSeats, setPets, onEv, aim, mark, hover, target, setPreview, lookAt, setZoom, toScreen, ground, pick, entInfo, cheer,
     shake: a => shake.kick(a),
-    fogCanvas: () => fogCv, heroes: () => [...ents.values()].filter(e => e.k === 'h' && !e.gone && e.g.visible && !(e.fl & 1)).map(e => ({ id: e.id, seat: e.seat, x: e.x, z: e.z, top: e.sy || 2, team: e.team, lv: e.lv || 1, lx: e.x + right.x * LV_OFF, ly: (e.sy || 2) + right.y * LV_OFF, lz: e.z + right.z * LV_OFF, ls: LV_SQ - .1, ux: upv.x, uy: upv.y, uz: upv.z })), // lx/ly/lz: the middle of the level square left of the health bar, ls its inner size
+    fogCanvas: () => fogCv, heroes: () => [...ents.values()].filter(e => e.k === 'h' && !e.gone && e.g.visible && !(e.fl & 1)).map(e => ({ id: e.id, seat: e.seat, x: e.x, z: e.z, top: e.sy || 2, team: e.team, lv: e.lv || 1, lx: e.x + right.x * LV_OFF, ly: (e.sy || 2) + right.y * LV_OFF, lz: e.z + right.z * LV_OFF, ls: LV_SQ - .08, ux: upv.x, uy: upv.y, uz: upv.z })), // lx/ly/lz: the middle of the level square left of the health bar, ls its inner size
     built: () => M?.size,
     stats: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, fps: loop.fps(), ents: ents.size, fx: fx.count() }),
     dispose() {
