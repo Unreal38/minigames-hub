@@ -16,7 +16,7 @@ import { icon, rIcon } from './icons.js';
 import {
   Q, MATCH, HEROES, HERO_KEYS, ROLES, RN, STARTER, AB, CDS, MOVES, abOf, ITEMS, ITEM_KEYS, BAG, SEEDS_MAX, BELL, ELS, BEATS, EL_COL, TEAM_COL, HOME_R,
   stat, costFor, bagAfter, mapOf, findPath, stepTo, blocked, los, moveEnd, DASH_SPD, inIsle,
-  MAX_LV, XP_NEED, LIGHT_ROLE, AB_LV, RECALL,
+  MAX_LV, XP_NEED, LIGHT_ROLE, AB_LV, RECALL, BUILDS, buildOn,
 } from './rules.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -446,9 +446,11 @@ export function mount(app, ctx) {
       if (my.buffs?.jar > 0 && (can & us)) lines.push(L('Your firefly jar lights it at once', 'Twój słoik ze świetlikami zapali ją od razu'));
     }
     if (guard) lines.push(L('A wild pet guards it', 'Pilnuje jej dziki zwierzak'));
+    const bk = buildOn(q.k), B = bk && BUILDS[bk];
+    const bline = B ? `<div class="bc-lbld"><b>${esc(L(...B.n))}</b> <em>${own === us ? L('works for you', 'działa dla was') : own === them ? L('works for them', 'działa dla nich') : L('idle', 'nieczynny')}</em><span>${esc(L(...B.d))}</span></div>` : '';
     if (q.k === 'heart' && !(S.t > 0 && S.t / 1000 > 300)) lines.push(L('The Nimbowhale comes here after 4:00', 'Chmurowal przylatuje tu po 4:00'));
     const bar = `<i class="bc-lbar" style="background:linear-gradient(90deg, ${oc} ${ourP}%, #f4efe2 ${ourP}%, #f4efe2 ${100 - theirP}%, ${tc} ${100 - theirP}%)"></i>`;
-    setHtml(el, `<div class="bc-lhead"><span class="bc-abi">${icon('lamp')}</span><b>${esc(L(...k))}</b>${tag}</div>${bar}<small>${lit && own ? L('Fully lit', 'W pełni zapalona') : theirP > 0 ? L(`${theirP}% their light`, `${theirP}% ich światła`) : L(`${ourP}% your light`, `${ourP}% waszego światła`)}</small>${lines.map(t => `<span>${esc(t)}</span>`).join('')}`);
+    setHtml(el, `<div class="bc-lhead"><span class="bc-abi">${icon('lamp')}</span><b>${esc(L(...k))}</b>${tag}</div>${bar}<small>${lit && own ? L('Fully lit', 'W pełni zapalona') : theirP > 0 ? L(`${theirP}% their light`, `${theirP}% ich światła`) : L(`${ourP}% your light`, `${ourP}% waszego światła`)}</small>${lines.map(t => `<span>${esc(t)}</span>`).join('')}${bline}`);
     if (el.hidden) el.hidden = false;
   }
   function renderFly() {
@@ -512,6 +514,7 @@ export function mount(app, ctx) {
         const on = oa && oa === ob && (a.k === 'home' || S.gl[i][2]) && (b.k === 'home' || S.gl[j][2]); mc.strokeStyle = on ? TEAM_COL[oa === 1 ? 'b' : 'r'] : 'rgba(255,255,255,.35)'; mc.lineWidth = on ? 2 : 1; mc.setLineDash(on ? [] : [2, 3]);
         mc.beginPath(); mc.moveTo(X(a.x), Z(a.z)); mc.lineTo(X(b.x), Z(b.z)); mc.stroke(); }
       mc.setLineDash([]);
+      M.glades.forEach((q, i) => { if (q.k === 'home' || !buildOn(q.k)) return; const own = S.gl[i][1]; mc.fillStyle = own ? TEAM_COL[own === 1 ? 'b' : 'r'] : '#f4efe2'; mc.strokeStyle = '#1d2433'; mc.lineWidth = 1; mc.fillRect(X(q.x) + 2.5, Z(q.z) - 7.5, 5, 5); mc.strokeRect(X(q.x) + 2.5, Z(q.z) - 7.5, 5, 5); });
       M.glades.forEach((q, i) => { if (q.k === 'home') return; const [p, own, conn] = S.gl[i], col = own ? TEAM_COL[own === 1 ? 'b' : 'r'] : '#f4efe2';
         mc.globalAlpha = own ? (conn ? .9 : .5) : 1; mc.fillStyle = col; mc.strokeStyle = '#1d2433'; mc.lineWidth = 1; mc.beginPath(); mc.arc(X(q.x), Z(q.z), 4.2, 0, 7); mc.fill(); mc.stroke(); mc.globalAlpha = 1;
         if (!own && p) { mc.strokeStyle = TEAM_COL[p > 0 ? 'b' : 'r']; mc.lineWidth = 2; mc.beginPath(); mc.arc(X(q.x), Z(q.z), 6, -Math.PI / 2, -Math.PI / 2 + Math.abs(p) / 50 * Math.PI * 2); mc.stroke(); } });

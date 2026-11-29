@@ -14,7 +14,7 @@
 import {
   Q, SIZES, PICK_MS, TEAM_MS, LOAD_MS, MATCH, ECON, WAVE, RESPAWN, MAX_LV, XP_NEED, VR, HOME_R, BEATS, HEROES, HERO_KEYS, AB, CDS, MOVES, abOf, ITEMS,
   STARTER, BAG, SEEDS_MAX, WARDS_MAX, SELL, BELL, BUFF_S, stat, costFor, bagAfter, mapOf, grassAt, blocked, los, sight,
-  findPath, stepTo, nearestFree, moveEnd, DASH_SPD, LIGHT, LIGHT_ROLE, CAMP, JAR, WEB, STARTERS, freeOn, AB_LV, RECALL,
+  findPath, stepTo, nearestFree, moveEnd, DASH_SPD, LIGHT, LIGHT_ROLE, CAMP, JAR, WEB, STARTERS, freeOn, AB_LV, RECALL, BUILDS, buildOn,
 } from '../../public/games/beacon/rules.js';
 import { randomAv } from '../../public/avatar.js';
 import { cleanSeats } from '../seats.js';
@@ -157,7 +157,7 @@ function updVis(G) {
       }
     }
     // your lit glades push the mist back
-    (G.gl || []).forEach((g, i) => { if (g.own !== t) return; const q = M.glades[i], r = Math.max(q.r, LIGHT.vis);
+    (G.gl || []).forEach((g, i) => { if (g.own !== t) return; const q = M.glades[i], r = Math.max(q.r, LIGHT.vis, buildOn(q.k) === 'tower' ? BUILDS.tower.r : 0);
       for (let iz = Math.max(0, Math.floor(q.z - r + o)); iz <= Math.min(N - 1, Math.ceil(q.z + r + o)); iz++) for (let ix = Math.max(0, Math.floor(q.x - r + o)); ix <= Math.min(N - 1, Math.ceil(q.x + r + o)); ix++)
         if ((ix - o + .5 - q.x) ** 2 + (iz - o + .5 - q.z) ** 2 <= r * r) V[iz * N + ix] = 1; });
   }
@@ -228,11 +228,12 @@ function lightStep(G, dt, now) {
     G.gl.forEach((g, i) => { if (g.own !== t) return; const c = seen.has(i) ? 1 : 0; if (c !== g.conn) { g.conn = c; G.dirty = true; }
       if (!c && g.who !== (t === 'b' ? 1 : 2) && !G.E.some(e => e.k === 'h' && e.team === t && alive(e) && LIGHT_ROLE[HEROES[e.hero].role].anchor && Math.hypot(e.x - GL[i].x, e.z - GL[i].z) < LIGHT_ROLE[HEROES[e.hero].role].anchor)) { g.p -= (t === 'b' ? 1 : -1) * LIGHT.dim * dt; if (t === 'b' ? g.p <= 0 : g.p >= 0) { g.p = 0; g.own = ''; g.conn = 1; G.dirty = true; pushEv(G, { t: 'gd', g: i, tm: t, x: GL[i].x, z: GL[i].z }); } } });
     G.lit[t] = G.gl.filter(g => g.own === t && g.conn).length;
+    (G.mills = G.mills || {})[t] = G.gl.filter((g, i) => g.own === t && buildOn(GL[i].k) === 'mill').length;
   }
   // light pays every pet of the team, and heals them in it when they have not been hit for 3 s
   for (const e of G.E) {
     if (e.k !== 'h' || e.down > 0) continue;
-    e.earnT += LIGHT.pay * G.lit[e.team] * dt; if (e.earnT >= 1) { const n = Math.floor(e.earnT); e.earnT -= n; e.ac += n; }
+    e.earnT += (LIGHT.pay * G.lit[e.team] + (G.mills?.[e.team] || 0) * BUILDS.mill.ac / BUILDS.mill.every) * dt; if (e.earnT >= 1) { const n = Math.floor(e.earnT); e.earnT -= n; e.ac += n; }
     if (now - (e.hitAt || 0) > 3000 && gladeAt(G, e.x, e.z, e.team) >= 0) heal(e, LIGHT.heal * dt);
   }
   // snuffing: team t's pets at the other Beacon, with the way open and no defender close, put it out
@@ -266,6 +267,7 @@ function hit(G, src, dst, dmg, c = 0, now = Date.now()) {
   if (dst.homeAt && dmg > 0) stopHome(G, dst);
   let mult = 1; const sh = src && src.k === 'h';
   if (src && src.k === 'c' && dst.k === 'h') mult *= LIGHT_ROLE[HEROES[dst.hero].role].campHit || 1;
+  if (src && src.k === 'm' && src.drum > 0) mult *= BUILDS.drum.dmg;
   if (sh) {
     if (src.pw) mult *= 1 + heroSt(src, 'glow');
     if ((dst.k === 'c' || dst.k === 'w') && heroSt(src, 'jung')) mult *= 1.3;
@@ -570,6 +572,14 @@ function spawnWave(G) {
 }
 function minionStep(G, e, dt, now) {
   const M = G.map; e.life -= dt; if (e.life <= 0) { e.hp = 0; return; }
+  if (e.drum > 0) e.drum -= dt;
+  if ((e.drumT = (e.drumT || 0) - dt) <= 0) { e.drumT = .5; // passing one of our drums
+    M.glades.forEach((q, i) => { if (q.k === 'mid' && G.gl[i].own === e.team && Math.hypot(e.x - q.x, e.z - q.z) < BUILDS.drum.r) { if (!(e.drum > 0)) G.dirty = true; e.drum = BUILDS.drum.for; } }); }
+  const spd0 = e.spd; if (e.drum > 0) e.spd = spd0 * BUILDS.drum.spd;
+  try { minionMove(G, e, dt, now); } finally { e.spd = spd0; }
+}
+function minionMove(G, e, dt, now) {
+  const M = G.map;
   const tg = nearestFoe(G, e, e.ranged ? 5.5 : 3);
   if (tg) {
     if (dist(e, tg) - tg.r <= e.range) attackOn(G, e, tg, now);
@@ -810,12 +820,12 @@ export function view(G, s) {
   if (G.stage === 'load' || G.stage === 'end' || (G.stage === 'play' && (G.full || s < 0))) out.pets = G.seats.map((x, i) => { const f = x.farm?.[G.pick[i]]; return f ? [f.n, f.look || null] : null; });
   if (G.stage === 'play' || G.stage === 'end') {
     // every thing this seat's team can see: [id, kind, team, x, z, hp, max, face, flags, a, b]
-    // flags: 1 down, 2 in grass, 4 rooted, 8 slowed, 16 shield, 32 burning, 64 dashing, 128 targetable, 256 nimbus, 512 carries a jar, 1024 flying home
+    // flags: 1 down, 2 in grass, 4 rooted, 8 slowed, 16 shield, 32 burning, 64 dashing, 128 targetable, 256 nimbus, 512 carries a jar, 1024 flying home, 2048 a parade pet with the drum
     out.e = [];
     for (const e of G.E) {
       if (e.k === 'm' && e.hp <= 0) continue;
       if (!seen(G, e, team) && !(e.k === 'h' && e.down > 0)) continue;
-      const f = (e.down > 0 ? 1 : 0) | (e.gp >= 0 ? 2 : 0) | (e.rooted > 0 ? 4 : 0) | (e.slow > 0 ? 8 : 0) | (e.absorb > 0 ? 16 : 0) | (e.burn > 0 ? 32 : 0) | (e.dash ? 64 : 0) | ((e.k === 'B' ? snuffOpen(G, other(e.team)) : targetable(G, e)) ? 128 : 0) | (e.buffs?.nimbus > 0 ? 256 : 0) | (e.buffs?.jar > 0 ? 512 : 0) | (e.homeAt ? 1024 : 0) | ((e.dead > 0) ? 1 : 0);
+      const f = (e.down > 0 ? 1 : 0) | (e.gp >= 0 ? 2 : 0) | (e.rooted > 0 ? 4 : 0) | (e.slow > 0 ? 8 : 0) | (e.absorb > 0 ? 16 : 0) | (e.burn > 0 ? 32 : 0) | (e.dash ? 64 : 0) | ((e.k === 'B' ? snuffOpen(G, other(e.team)) : targetable(G, e)) ? 128 : 0) | (e.buffs?.nimbus > 0 ? 256 : 0) | (e.buffs?.jar > 0 ? 512 : 0) | (e.homeAt ? 1024 : 0) | (e.drum > 0 ? 2048 : 0) | ((e.dead > 0) ? 1 : 0);
       const a = e.k === 'h' ? HERO_KEYS.indexOf(e.hero) : e.k === 'm' || e.k === 'c' ? SPS.indexOf(e.sp) : e.k === 't' ? e.lane : e.k === 'd' ? e.s : 0;
       const b = e.k === 'h' ? e.s * 100 + e.lv : e.k === 'm' ? (e.ranged ? 1 : 0) : e.k === 't' ? e.tier : e.k === 'c' ? (e.buff === 'cozy' ? 1 : e.buff === 'buzz' ? 2 : 0) : e.k === 'd' ? Math.round(e.life) : 0;
       out.e.push([e.id, KC[e.k], e.team, qn(e.x), qn(e.z), Math.max(0, Math.round(e.hp)), e.max, Math.round(e.face * 100), f, a, b]);
