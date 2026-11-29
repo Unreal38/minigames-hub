@@ -250,15 +250,27 @@ function shownColor(el) {
   return `rgb(${r | 0} ${g | 0} ${b | 0} / ${Math.max(a, 0.9).toFixed(2)})`;
 }
 const washRow = el => { const c = shownColor(el); if (c && el.style.getPropertyValue('--pbs') !== c) el.style.setProperty('--pbs', c); };
+// Chips and pills in a row (score badges, stroke counts) have a solid colour of their own: the row's halo around their
+// text would ring dark numbers in the row colour, so they get .pbown and keep plain text. Each element is checked once,
+// again after the light/dark switch.
+let seen = new WeakSet();
+const ownBg = row => {
+  for (const e of row.querySelectorAll('*')) {
+    if (seen.has(e)) continue; seen.add(e);
+    if (e.classList.contains('pbg')) continue;
+    const c = rgbaOf(getComputedStyle(e).backgroundColor);
+    e.classList.toggle('pbown', !!c && c[3] > 0.5);
+  }
+};
 export function pbRows(root) {
   if (!root || typeof getComputedStyle !== 'function') return;
   pbSync(root);
   const rows = root.matches?.('.pbrow') ? [root] : root.querySelectorAll('.pbrow');
-  for (const r of rows) washRow(r);
+  for (const r of rows) { washRow(r); if (r.classList.contains('haspb')) ownBg(r); }
 }
 if (typeof document !== 'undefined' && typeof MutationObserver === 'function') {
   let t = 0;
-  const again = () => { clearTimeout(t); t = setTimeout(() => pbRows(document.body), 350); };
+  const again = () => { clearTimeout(t); t = setTimeout(() => { seen = new WeakSet(); pbRows(document.body); }, 350); };
   const watch = () => new MutationObserver(again).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   if (document.body) watch(); else addEventListener('DOMContentLoaded', watch);
 }

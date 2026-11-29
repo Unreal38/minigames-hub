@@ -1647,6 +1647,7 @@ body.night :is(.ld-list .ld-me, .pw-list .pw-me).haspb { --pbs: var(--hi-tint); 
 .pbrow.haspb { text-shadow: 0 0 3px var(--pbs), 0 0 3px var(--pbs), 0 0 6px var(--pbs); }
 .pbrow.haspb .nmfx { text-shadow: none; filter: drop-shadow(0 0 1.5px var(--pbs)) drop-shadow(0 0 1.5px var(--pbs)); }
 .pbrow.haspb :is(.paid, .ttl, button, .btn), .pbrow.haspb :is(.paid, .ttl, button, .btn) * { text-shadow: none; }
+.pbrow.haspb .pbown, .pbrow.haspb .pbown * { text-shadow: none; }
 .wdreroll { flex: none; width: 40px; height: 40px; font-size: 20px; line-height: 1; }
 /* The welcome window for someone new: one big Play button. The look editor opens only if they ask (Change my look). */
 .sheet.wdsheet:has(.wd.quick) { width: min(440px, 100%); }
