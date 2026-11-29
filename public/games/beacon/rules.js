@@ -10,6 +10,9 @@ export const PICK_MS = 30000, TEAM_MS = 45000, LOAD_MS = 2200;
 export const MATCH = { storm: 15 * 60, cap: 25 * 60 };   // storm tide at 15:00 (structures take double), hard end at 25:00
 export const ECON = { start: 60, glade: 4, last: 3, rainbow: 1, buffCamp: 14, camp: 10, tower: 30, bop: 20, whale: 30, assist: 6 };
 export const WAVE = { first: 3, every: 22 };
+// Fly home (Kuba, 2026-11-29): stand still this many seconds and your pet floats home; walking, a hit, a power or an
+// attack stops it
+export const RECALL = 6;
 export const RESPAWN = lv => 5 + lv;    // seconds a knocked-out pet floats home in its balloon
 export const MAX_LV = 8;
 export const AB_LV = { q: 1, e: 2, r: 4 };   // the match level each power opens at (Kuba, 2026-11-29)

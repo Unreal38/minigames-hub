@@ -455,3 +455,27 @@ body.night .bc .bc-ab.bc-sm { color: var(--on-paper); }
 /* powers open with match levels (Kuba): a shut power is greyed with the level it opens at */
 .bc .bc-ab.shut .bc-abi, .bc .bc-ab.shut b { filter: grayscale(1); opacity: .45; }
 .bc .bc-ab .bc-lvl { position: absolute; inset: 12px 0 auto; margin: auto; width: max-content; font-style: normal; font-weight: 800; font-size: 11px; padding: 1px 7px; border-radius: 99px; background: var(--ink, #2a2336); color: #fff; }
+
+/* fly home: a small channel bar above the dock */
+.bc .bc-fly { position: absolute; left: 0; right: 0; bottom: 118px; margin: 0 auto; width: max-content; display: flex; align-items: center; gap: 8px; background: var(--paper); color: var(--on-paper); border: 3px solid var(--ink); border-radius: 999px; padding: 5px 14px 5px 6px; box-shadow: 0 3px 0 #23401c55; pointer-events: none !important; }
+.bc .bc-fly[hidden] { display: none; }
+.bc .bc-fly .bc-abi { width: 28px; height: 28px; display: grid; place-items: center; } .bc .bc-fly .bc-abi svg { width: 26px; height: 26px; }
+.bc .bc-fly b { font-family: var(--fd); font-size: 16px; white-space: nowrap; }
+.bc .bc-fly i { position: relative; width: 110px; height: 10px; border-radius: 6px; border: 2px solid var(--ink); background: #00000014; overflow: hidden; }
+.bc .bc-fly i::after { content: ''; position: absolute; inset: 0; width: calc(var(--f) * 100%); background: #7fd1ff; }
+.bc .bc-fly em { font-style: normal; font-family: var(--fd); font-weight: 700; min-width: 1ch; }
+
+/* the lamp you stand in: a small status card under the top bar */
+.bc .bc-lamp { position: absolute; left: 0; right: 0; top: 74px; margin: 0 auto; width: max-content; max-width: min(300px, calc(92vw / var(--vz, 1))); display: flex; flex-direction: column; gap: 4px; background: var(--paper); color: var(--on-paper); border: 3px solid var(--ink); border-radius: 16px; padding: 8px 12px 9px; box-shadow: 0 3px 0 #23401c55; pointer-events: none !important; }
+.bc .bc-lamp[hidden] { display: none; }
+.bc .bc-lhead { display: flex; align-items: center; gap: 8px; } .bc .bc-lhead b { font-family: var(--fd); font-size: 16px; white-space: nowrap; }
+.bc .bc-lhead .bc-abi { width: 24px; height: 24px; display: grid; place-items: center; } .bc .bc-lhead .bc-abi svg { width: 24px; height: 24px; }
+.bc .bc-lhead em { margin-left: auto; font-style: normal; font-weight: 800; font-size: 12px; padding: 1px 8px; border-radius: 999px; border: 2px solid var(--ink); background: #f4efe2; color: #3b2219; }
+.bc .bc-lbar { display: block; height: 10px; border-radius: 6px; border: 2px solid var(--ink); }
+.bc .bc-lamp small { color: var(--soft-tx); font-weight: 700; font-size: 12px; }
+.bc .bc-lamp span:not(.bc-abi) { font-size: 13px; line-height: 1.3; }
+
+/* hero level: a round badge at the left end of each pet's health bar */
+.bc .bc-hlv { position: absolute; left: 0; top: 0; will-change: transform; min-width: 20px; height: 20px; padding: 0 4px; box-sizing: border-box; display: grid; place-items: center; border-radius: 999px; border: 2px solid #2a2336; background: #fff7d6; color: #2a2336; font-family: var(--fd); font-weight: 800; font-size: 12px; line-height: 1; pointer-events: none; }
+.bc .bc-hlv[hidden] { display: none; }
+.bc .bc-hlv.bc-tb { background: #d6ebff; } .bc .bc-hlv.bc-tr { background: #ffdcd6; }
