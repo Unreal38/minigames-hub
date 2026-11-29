@@ -892,7 +892,12 @@ export function view(G, s) {
     // projectiles in the air that this team can see either end of
     out.sh = G.shots.filter(x => { const a = byId(G, x.a), b = byId(G, x.b); return a && b && (seen(G, a, team) || seen(G, b, team)); }).length;
   }
-  out.ev = G.ev.filter(e => now - e.at < EV_MS && evSeen(G, e, s, team)).map(({ at: _, ...e }) => e);
+  // Each event goes to a seat once (it used to ride along on every update for 1.5 s, about 30 times, and was more than
+  // half of all Beacon traffic). The socket keeps order and loses nothing, and the page plays only numbers it has not
+  // seen. Watchers share one view, so they keep the short window and drop the repeats themselves.
+  const sent = s >= 0 ? (G.evSent ||= {})[s] || 0 : 0;
+  out.ev = G.ev.filter(e => e.n > sent && now - e.at < EV_MS && evSeen(G, e, s, team)).map(({ at: _, ...e }) => e);
+  if (s >= 0) G.evSent[s] = G.evN;
   if (G.full || G.stage !== 'play' || s < 0) out.seats = G.seats.map(x => ({ name: x.name, color: x.color, av: x.av, bot: x.bot, human: x.human, id: x.id }));
   return out;
 }
