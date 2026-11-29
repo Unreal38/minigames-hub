@@ -132,7 +132,7 @@ export function createScene(canvas, opts = {}) {
   nightScene(scene, { wx: { size: 60 } });
   res.prep?.(scene);
 
-  let M = null, world = null, myTeam = 'b', meId = 0, T = 0, waterM = null, fogMesh = null, fogCv = null, fogTex = null, fogA = null, fogT = 0;
+  let M = null, world = null, myTeam = 'b', meId = 0, T = 0, waterM = null, fogMesh = null, puffMesh = null, puffs = [], fogCv = null, fogTex = null, fogA = null, fogT = 0;
   const v3 = new THREE.Vector3(), v4 = new THREE.Vector3();
   const P = (x, y, z) => new THREE.Vector3(x, y, z);
 
@@ -518,6 +518,24 @@ export function createScene(canvas, opts = {}) {
     fogMesh = new THREE.Mesh(new THREE.PlaneGeometry(N, N), new THREE.MeshBasicMaterial({ map: fogTex, transparent: true, depthWrite: false }));
     fogMesh.rotation.x = -Math.PI / 2; fogMesh.position.set(0, .55, 0); fogMesh.renderOrder = 3; world.add(fogMesh);
     fogU.map.value = fogTex; fogU.n.value = N;
+    // the fog as a bank of cloud (Kuba: the flat sheet looked bad): low-poly puffs lie over everything out of sight, swell
+    // and shrink with the sight edge and bob a little. Lamps, Lookouts and tree tops still stand out of it.
+    const step = few ? 3.6 : 2.7, o = M.off, rr = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+    puffs = [];
+    for (let z = -o + 1; z < o - 1; z += step) for (let x = -o + 1; x < o - 1; x += step) {
+      const px = x + (rr(x, z) - .5) * step * .8, pz = z + (rr(z, x + 9) - .5) * step * .8; if (!inIsle(M, px, pz) && !inIsle(M, px * .96, pz * .96)) continue;
+      puffs.push({ x: px, z: pz, r: (few ? 2.6 : 1.95) * (.8 + rr(x + 3, z) * .5), y: .75 + rr(x, z + 5) * .5, ph: rr(x + 7, z + 1) * 6.28, s: 1, ry: rr(z, x) * 6.28 }); }
+    const pg = new THREE.IcosahedronGeometry(1, 1), pm = new THREE.MeshLambertMaterial({ color: '#eef3fb', flatShading: true, transparent: true, opacity: .82 });
+    puffMesh = new THREE.InstancedMesh(pg, pm, puffs.length); puffMesh.userData.noFog = true; puffMesh.frustumCulled = false; puffMesh.renderOrder = 4; world.add(puffMesh);
+  }
+  const puffD = new THREE.Object3D();
+  function stepPuffs(dt) {
+    if (!puffMesh || !fogA) return; const N = M.NG, o = M.off, at = (x, z) => { const ix = Math.floor(x + o), iz = Math.floor(z + o); return ix < 0 || iz < 0 || ix >= N || iz >= N ? 1 : fogA[iz * N + ix]; };
+    const k = Math.min(1, dt * 6);
+    puffs.forEach((p, i) => { const e = p.r * .75, a = Math.min(at(p.x, p.z), at(p.x + e, p.z), at(p.x - e, p.z), at(p.x, p.z + e), at(p.x, p.z - e));
+      p.s += ((a > .6 ? 1 : 0) - p.s) * k; const s = p.s < .02 ? 0 : p.s * (1 + Math.sin(T * .7 + p.ph) * .05);
+      puffD.position.set(p.x + Math.sin(T * .23 + p.ph) * .25, p.y * (.4 + .6 * p.s) + Math.sin(T * .6 + p.ph) * .12, p.z); puffD.rotation.y = p.ry; puffD.scale.set(p.r * s, p.r * .45 * s, p.r * s); puffD.updateMatrix(); puffMesh.setMatrixAt(i, puffD.matrix); });
+    puffMesh.instanceMatrix.needsUpdate = true;
   }
   const VK = { h: 'hero', m: 'minion', t: 'tower', B: 'beacon', d: 'ward' };
   function paintFog(dt) {
@@ -538,6 +556,7 @@ export function createScene(canvas, opts = {}) {
       img.data[p + 3] = inIsle(M, ix - o + .5, iz - o + .5) || inIsle(M, ix - o + .5 + (ix < N / 2 ? 1.5 : -1.5), iz - o + .5 + (iz < N / 2 ? 1.5 : -1.5)) ? fogA[i] * (night ? 215 : 222) : 0;
     }
     x.putImageData(img, 0, 0); fogTex.needsUpdate = true;
+    if (puffMesh) puffMesh.material.color.set(night ? '#27356e' : '#eef3fb');
     fogU.col.value.setRGB((night ? 10 : 196) / 255, (night ? 18 : 208) / 255, (night ? 46 : 222) / 255); fogU.k.value = night ? .84 : .87;
   }
 
@@ -1105,7 +1124,7 @@ export function createScene(canvas, opts = {}) {
     if (preview) { preview.rotation.y = Math.sin(T * .7) * .6 + .4 * (previewTeam === 'b' ? 1 : -1); const u = T - preview.userData.t0; preview.position.y = .1 + Math.abs(Math.sin(T * 3)) * .12; preview.scale.setScalar(1.25 * Math.min(1, ease(Math.min(1, u * 4)) * 1.08)); if (preview.children[0]) wiggle(preview.children[0], T, 3, .8); }
     if ((fogT -= dt) <= 0) { fogT = .1; paintFog(.1); }
     stepGlades(dt);
-    if (fogMesh) fogMesh.visible = !preview;
+    if (fogMesh) fogMesh.visible = !preview; if (puffMesh) { puffMesh.visible = !preview; if (!preview) stepPuffs(dt); }
     // camera: over your pet (or the home pad on the pick screen), eased
     let tx = 0, tz = 0;
     if (preview) { const b = M.spawn(previewTeam); tx = b.x; tz = b.z; }
