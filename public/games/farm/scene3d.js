@@ -888,7 +888,7 @@ export function createScene(canvas, { onPick, onGhost, onGhostAt }) {
       if (p && p.key !== key) { scene.remove(p.g); disposeAvatar(p.g); people.delete(who); p = null; }
       if (!key) continue;
       if (!p) { try { const g = avatar3d(o.color || '#ff8fab', o.av, { pose: 'stand' }); g.scale.setScalar(AV_SIZE); scene.add(g); p = { g, key, x: 1e9, z: 0, path: [], wait: 2 + Math.random() * 3, face: .4, seed: Math.random() * 10 }; people.set(who, p); } catch (e) { console.warn('no avatar', e); continue; } }
-      const [tx, ty] = p.x > 1e8 ? [-1, -1] : tileOf(p);
+      const [tx, ty] = p.x > 1e8 || Math.abs(p.x) > N / 2 || Math.abs(p.z) > N / 2 ? [-1, -1] : tileOf(p); // new here, or off the island
       if (tx < 0 || walkGrid[ty * M + tx]) { // new here, or something was built where they stood
         const [w, d] = by ? footprint(by.type, by.r) : [1, 1];
         const t = freeSpotNear(wx(Math.min(N - 1, by ? by.x + (w >> 1) + (who === 'owner' ? 0 : 1 + +who[5]) : N >> 1)), wz(Math.min(N - 1, by ? by.y + d : N >> 1)));
@@ -1458,7 +1458,10 @@ export function createScene(canvas, { onPick, onGhost, onGhostAt }) {
     setLook(lk) { const next = { ...look, ...lk }, k = JSON.stringify(next); if (k === isleKey) return; isleKey = k; look = next; buildLand(); lookSky(); renderer.shadowMap.needsUpdate = true; },
     setFarm(f) {
       const size = f?.size || 10;
-      const fk = f ? f.id || f.owner || f.name || '?' : ''; if (fk !== farmKey) { farmKey = fk; seenOnce = false; }
+      const fk = f ? f.id || f.owner || f.name || '?' : '', moved = fk !== farmKey || size !== N; if (fk !== farmKey) { farmKey = fk; seenOnce = false; }
+      // another farm (a visit, or back home) or another size: the owner and guests start again at its own house and gate.
+      // setOwner runs before setFarm, so they had been placed on the farm being left and stood in the sky off a smaller island (Kuba 2026-11-29)
+      if (moved) for (const p of people.values()) { p.x = 1e9; p.path = []; }
       farm = f;
       if (size !== N) { N = size; for (const id of [...pets.keys()]) if (!String(id).startsWith('starter:')) dropPet(id); for (const e of items.values()) e.key = ''; buildLand(); lookSky(); }
       syncItems(); syncPets(); placeTufts(); placeFlowers(); syncBalloon(); syncEgg(); syncOwner();
