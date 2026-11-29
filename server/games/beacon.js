@@ -14,13 +14,14 @@
 import {
   Q, SIZES, PICK_MS, TEAM_MS, LOAD_MS, MATCH, ECON, WAVE, RESPAWN, MAX_LV, XP_NEED, VR, HOME_R, BEATS, HEROES, HERO_KEYS, AB, CDS, MOVES, abOf, ITEMS,
   STARTER, BAG, SEEDS_MAX, WARDS_MAX, SELL, BELL, BUFF_S, stat, costFor, bagAfter, mapOf, grassAt, blocked, los, sight,
-  findPath, stepTo, nearestFree, moveEnd, DASH_SPD, LIGHT, LIGHT_ROLE, CAMP, JAR, WEB,
+  findPath, stepTo, nearestFree, moveEnd, DASH_SPD, LIGHT, LIGHT_ROLE, CAMP, JAR, WEB, STARTERS, freeOn,
 } from '../../public/games/beacon/rules.js';
 import { randomAv } from '../../public/avatar.js';
 import { cleanSeats } from '../seats.js';
 import { weatherAt } from '../../public/weather.js';
+import { dayOf } from '../day.js';
 
-export const meta = { id: 'beacon', name: 'Beacon Brawl', minPlayers: 1, maxPlayers: 10, seats: { only: [6, 10], def: 6 }, joinAt: 'game' };
+export const meta = { id: 'beacon', name: 'Beacon Brawl', minPlayers: 1, maxPlayers: 10, seats: { only: [6, 10], def: 6 }, joinAt: 'game', farmPets: true }; // farmPets: each player's Pet Farm species (server.js)
 
 const BOT_NAMES = ['Noodle', 'Pudding', 'Sprout', 'Mochi', 'Toffee', 'Clover', 'Waffle', 'Pip', 'Biscuit', 'Maple', 'Pebble', 'Muffin'];
 const BOT_COLS = ['#ff8fab', '#ffb547', '#7ed3b2', '#9aa8ff', '#e8a0e0', '#7fd1e8', '#ff7a59', '#c8e66b', '#ffd34d', '#b59cff'];
@@ -38,7 +39,7 @@ export function create(players, optsIn = {}) {
   const opts = cleanOpts(optsIn), total = Math.max(opts.seats, players.length > 6 ? 10 : 6), size = total / 2;
   const used = new Set(players.map(p => p.name));
   const names = BOT_NAMES.filter(n => !used.has(n)).sort(() => rnd() - .5);
-  const seats = players.slice(0, meta.maxPlayers).map(p => ({ id: p.id, name: p.name, color: p.color, av: p.av, bot: false, human: true }));
+  const seats = players.slice(0, meta.maxPlayers).map(p => ({ id: p.id, name: p.name, color: p.color, av: p.av, bot: false, human: true, farm: p.farm && typeof p.farm === 'object' ? p.farm : null }));
   const taken = new Set(seats.map(s => String(s.color || '').toLowerCase()));
   const cols = [...BOT_COLS.filter(c => !taken.has(c)), ...BOT_COLS];
   let bi = 0;
@@ -49,7 +50,7 @@ export function create(players, optsIn = {}) {
   seats.forEach((s, i) => { if (tm[i]) return; if (nb < size) { tm[i] = 'b'; nb++; } else { tm[i] = 'r'; nr++; } });
   const now = Date.now(), humans = seats.filter(s => s.human).length;
   const G = {
-    game: 'beacon', ph: 'play', stage: humans > 1 ? 'teams' : 'pick', gid: Math.random().toString(36).slice(2, 8), seats, opts, size, tm,
+    free: freeOn(dayOf()), game: 'beacon', ph: 'play', stage: humans > 1 ? 'teams' : 'pick', gid: Math.random().toString(36).slice(2, 8), seats, opts, size, tm,
     ready: seats.map(s => !s.human), hov: seats.map(() => ''), pick: seats.map(() => ''), lock: seats.map(() => false), botPickAt: seats.map(() => 0),
     stageAt: now, endsAt: now + (humans > 1 ? TEAM_MS : PICK_MS), playAt: 0, last: now, ev: [], evN: 0, sendN: 0, dirty: true, res: null, id: 0,
     E: [], shots: [], ko: { b: 0, r: 0 }, waveAt: 0, wave: 0, stormed: false, visAt: 0, stats: seats.map(() => ({ bops: 0, helps: 0, outs: 0, last: 0, dmg: 0, tw: 0, lit: 0 })),
@@ -72,15 +73,17 @@ function startPick(G, now) {
 // a pet for a bot: fills a missing job in its team first, never a pet a teammate already has
 function botPet(G, s) {
   const mates = teamSeats(G, G.tm[s]).filter(i => i !== s), have = mates.map(i => G.lock[i] ? G.pick[i] : G.hov[i]).filter(Boolean);
-  const roles = have.map(k => HEROES[k].role), free = HERO_KEYS.filter(k => !have.includes(k));
+  const roles = have.map(k => HEROES[k].role), free = HERO_KEYS.filter(k => !have.includes(k) && may(G, s, k));
   const need = [['Guardian', 'Bruiser'], ['Sharpshooter', 'Caster'], ['Helper', 'Prowler']].find(r => !roles.some(x => r.includes(x)));
   const pool = need ? free.filter(k => need.includes(HEROES[k].role)) : free;
   const list = pool.length ? pool : free;
   return list[rnd() * list.length | 0];
 }
+// may seat s play hero k? bots play anything; people play the starters, today's free pets and the species on their farm
+function may(G, s, k) { const seat = G.seats[s]; return !!HEROES[k] && (!seat?.human || STARTERS.includes(k) || G.free.includes(k) || !!seat.farm?.[k]); }
 function takenInTeam(G, s, k) { return teamSeats(G, G.tm[s]).some(i => i !== s && G.lock[i] && G.pick[i] === k); }
 function lockPick(G, s, k) {
-  if (!HEROES[k] || takenInTeam(G, s, k)) return false;
+  if (!HEROES[k] || !may(G, s, k) || takenInTeam(G, s, k)) return false;
   G.pick[s] = k; G.hov[s] = k; G.lock[s] = true; G.dirty = true;
   pushEv(G, { t: 'lk', s, tm: G.tm[s] });
   return true;
@@ -730,7 +733,7 @@ export function act(G, s, a) {
     return false;
   }
   if (G.stage === 'pick') {
-    if (a.t === 'hov' && HEROES[a.v] && !G.lock[s]) { G.hov[s] = a.v; G.dirty = true; return true; }
+    if (a.t === 'hov' && HEROES[a.v] && may(G, s, a.v) && !G.lock[s]) { G.hov[s] = a.v; G.dirty = true; return true; }
     if (a.t === 'lock' && !G.lock[s]) return lockPick(G, s, a.v);
     return false;
   }
@@ -779,10 +782,14 @@ export function view(G, s) {
     t: G.playAt && G.stage !== 'pick' ? now - G.playAt : 0, ko: G.ko, storm: G.stormed ? 1 : 0, wx: G.wx || '', wave: G.wave, res: G.res,
   };
   if (G.stage === 'teams' || G.stage === 'pick' || G.stage === 'load') {
-    out.ready = G.ready;
+    out.ready = G.ready; out.free = G.free;
+    if (s >= 0) out.may = HERO_KEYS.filter(k => may(G, s, k)); // the heroes this seat can play (Pet Farm unlocks)
+    if (s >= 0 && G.seats[s].farm) out.mine = Object.fromEntries(Object.entries(G.seats[s].farm).filter(([k]) => HEROES[k]).map(([k, v]) => [k, v.n])); // its own farm pets' names
     // the other team's picks stay hidden until loading
     out.pk = G.seats.map((_, i) => (G.stage === 'load' || !team || G.tm[i] === team) ? [G.lock[i] ? G.pick[i] : G.hov[i], G.lock[i] ? 1 : 0] : ['', G.lock[i] ? 1 : 0]);
   }
+  // each person plays their own farm pet: its name and look (colours, element variant, patterns); stats stay the hero's
+  if (G.stage === 'load' || G.stage === 'end' || (G.stage === 'play' && (G.full || s < 0))) out.pets = G.seats.map((x, i) => { const f = x.farm?.[G.pick[i]]; return f ? [f.n, f.look || null] : null; });
   if (G.stage === 'play' || G.stage === 'end') {
     // every thing this seat's team can see: [id, kind, team, x, z, hp, max, face, flags, a, b]
     // flags: 1 down, 2 in grass, 4 rooted, 8 slowed, 16 shield, 32 burning, 64 dashing, 128 targetable, 256 nimbus, 512 carries a jar

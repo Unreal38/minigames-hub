@@ -154,7 +154,7 @@ export function mount(app, ctx) {
   const root = app.querySelector('.bc'), $ = id => root.querySelector('#' + id);
   const canvas = root.querySelector('.g3d'), tagsEl = root.querySelector('.tags'), popsEl = root.querySelector('.bc-pops'), placer = tagPlacer(tagsEl);
   const snd = makeSounds();
-  let S = null, info = null, Rm = ctx.room(), scene = null, destroyed = false, gid = null, lastEv = 0, recvAt = 0, built = 0, M = null;
+  let S = null, info = null, petsOf = [], Rm = ctx.room(), scene = null, destroyed = false, gid = null, lastEv = 0, recvAt = 0, built = 0, M = null;
   let rows = [], byId = new Map(), my = null, myId = 0, myTeam = '', resultsTimer = 0, bigTimer = 0, snapN = -1, sentAt = 0, sent = '', tagEls = new Map(), tagKey = '';
   let castStyle = LS.get('bc_cast') === 'quick' ? 'quick' : 'click', armed = null, pointer = { x: 0, y: 0, in: false }, hoverId = 0;
   const me = { x: 0, z: 0, f: 0, moving: false, on: false, path: null, tgt: 0, dash: null, chaseAt: 0, goal: null };
@@ -164,7 +164,7 @@ export function mount(app, ctx) {
 
   import('./scene3d.js').then(m => {
     if (destroyed) return;
-    scene = m.createScene(canvas, { frame: onFrame });
+    scene = m.createScene(canvas, { frame: onFrame }); scene.setPets(petsOf);
     sync();
   }).catch(err => { console.warn('3D unavailable', err); root.classList.add('flat'); });
 
@@ -610,6 +610,11 @@ export function mount(app, ctx) {
       <p class="bc-fine">${L('Pet pick starts when everyone is ready, or in', 'Wybór zwierzaków zaczyna się, gdy wszyscy są gotowi, albo za')} <b id="bc-teamt"></b></p></div>`;
   }
   function pickHtml() {
+    const canUse = k => !S.may || S.may.includes(k);
+    const freeN = (S.free || []).map(k => petN(k)).join(', ');
+    const unlockLine = k => !canUse(k) ? `<p class="bc-unlock lockd">🔒 ${esc(L(`To play ${petN(k)}, raise one on Pet Farm. Free today: ${freeN}.`, `Wyhoduj na Farmie zwierzaka ${petN(k)}, żeby nim tu grać. Dziś za darmo: ${freeN}.`))}</p>`
+      : S.mine?.[k] ? `<p class="bc-unlock mine">🐾 ${esc(L(`You play your own ${S.mine[k]} from Pet Farm.`, `Grasz swoim zwierzakiem z Farmy: ${S.mine[k]}.`))}</p>`
+      : S.free?.includes(k) ? `<p class="bc-unlock free">☀️ ${esc(L('Free to play today. Raise one on Pet Farm to keep it.', 'Dziś za darmo. Wyhoduj go na Farmie, żeby grać nim zawsze.'))}</p>` : '';
     const myPick = S.me >= 0 ? S.pk?.[S.me] : null, locked = !!myPick?.[1], cur = (locked ? myPick[0] : pickHover || myPick?.[0]) || ''; // my own click wins until the server echoes it: no flicking back
     const mates = info.map((p, i) => i).filter(i => S.tm[i] === myTeam);
     const takenBy = k => mates.find(i => i !== S.me && S.pk?.[i]?.[1] && S.pk[i][0] === k);
@@ -620,10 +625,12 @@ export function mount(app, ctx) {
       : !roles.some(r => r === 'Sharpshooter' || r === 'Caster') ? L('No one hits from far yet: try a Sharpshooter or Caster.', 'Nikt jeszcze nie bije z daleka: spróbuj Strzelca albo Czarodzieja.')
       : !roles.some(r => r === 'Helper' || r === 'Prowler') ? L('A Helper or a Prowler would round the team off.', 'Pomocnik albo Tropiciel dopełni drużynę.') : L('Nice mix!', 'Świetny skład!');
     const list = HERO_KEYS.filter(k => !roleFilter || HEROES[k].role === roleFilter);
+    // Pet Farm unlocks: a tag on each pet that isn't a plain starter (free today, your own, or locked)
+    const tag = k => !canUse(k) ? `<em class="bc-tag lockd">🔒 ${L('Farm', 'Farma')}</em>` : S.mine?.[k] ? `<em class="bc-tag mine">🐾 ${L('Yours', 'Twój')}</em>` : S.free?.includes(k) ? `<em class="bc-tag free">☀️ ${L('Free', 'Dziś')}</em>` : '';
     const grid = list.map(k => { const H2 = HEROES[k], t = takenBy(k) != null;
-      return `<button type="button" class="bc-pc${k === cur ? ' sel' : ''}${t ? ' taken' : ''}" data-a="hov" data-k="${k}"${t || locked ? ' disabled' : ''} style="--el:${EL_COL[H2.el]}">${petImg({ sp: k, lv: 20 }, 64, 'bc-ppi')}<b>${esc(petN(k))}</b><small><span class="bc-nw"><i class="bc-eld"></i>${esc(ln(ELN[H2.el]))} ·</span> <span class="bc-nw">${esc(ln(ROLE_N[H2.role]))}</span></small>${H2.diff === 1 ? `<em class="bc-badge easy">${L('Easy', 'Łatwy')}</em>` : ''}${t ? `<em class="bc-badge bot">${L('Taken', 'Zajęty')}</em>` : ''}</button>`; }).join('');
+      return `<button type="button" class="bc-pc${k === cur ? ' sel' : ''}${t ? ' taken' : ''}${canUse(k) ? '' : ' lockd'}" data-a="hov" data-k="${k}"${t || locked ? ' disabled' : ''} style="--el:${EL_COL[H2.el]}">${petImg({ sp: k, lv: 20 }, 64, 'bc-ppi')}<b>${esc(petN(k))}</b><small><span class="bc-nw"><i class="bc-eld"></i>${esc(ln(ELN[H2.el]))} ·</span> <span class="bc-nw">${esc(ln(ROLE_N[H2.role]))}</span></small>${H2.diff === 1 ? `<em class="bc-badge easy">${L('Easy', 'Łatwy')}</em>` : ''}${t ? `<em class="bc-badge bot">${L('Taken', 'Zajęty')}</em>` : ''}${tag(k)}</button>`; }).join('');
     const card = cur ? (() => { const H2 = HEROES[cur];
-      return `<div class="bc-pcard" style="--el:${EL_COL[H2.el]}">${petImg({ sp: cur, lv: 20 }, 88, 'bc-pbig')}<h3>${esc(petN(cur))} <small>${esc(ln(ROLE_N[H2.role]))} · ${esc(ln(ELN[H2.el]))}</small></h3><p>${esc(ln(ROLE_TIP[H2.role]))}</p>
+      return `<div class="bc-pcard" style="--el:${EL_COL[H2.el]}">${petImg({ sp: cur, lv: 20 }, 88, 'bc-pbig')}<h3>${esc(petN(cur))} <small>${esc(ln(ROLE_N[H2.role]))} · ${esc(ln(ELN[H2.el]))}</small></h3>${unlockLine(cur)}<p>${esc(ln(ROLE_TIP[H2.role]))}</p>
         <ul class="bc-pw">${['q', 'e', 'r'].map(k => `<li><kbd>${k.toUpperCase()}</kbd><b>${esc(pName(cur, k))}</b><span>${esc(powerText(cur, k))}</span></li>`).join('')}</ul>
         <p class="bc-stat">${L(`Hearts ${H2.hp} · Reach ${H2.range} m · Bite ${H2.dmg}`, `Serca ${H2.hp} · Zasięg ${H2.range} m · Gryz ${H2.dmg}`)} · ${L(`Strong against ${ln(ELN[BEATS[H2.el]])}`, `Silny na: ${ln(ELN[BEATS[H2.el]])}`)}</p>
         <p class="bc-stat bc-lite">🏮 ${esc(ln(LIGHT_ROLE[H2.role].t))}</p>
@@ -632,7 +639,7 @@ export function mount(app, ctx) {
       <ol class="bc-strip">${strip}</ol><p class="bc-hint">${esc(hint)}</p>
       <div class="bc-pbody"><div class="bc-pleft"><div class="pills bc-roles">${['', ...ROLES].map(r => `<button type="button" class="pill${roleFilter === r ? ' on' : ''}" data-a="role" data-v="${r}">${r ? esc(ln(ROLE_N[r])) : L('All', 'Wszystkie')}</button>`).join('')}</div>
         <div class="bc-pgrid">${grid}</div></div>${card}</div>
-      ${S.me >= 0 ? `<button type="button" class="btn big bc-go${locked ? ' on' : ''}" data-a="lock"${!cur || locked ? ' disabled' : ''}>${locked ? L('Locked in! Waiting for the others…', 'Wybrane! Czekamy na resztę…') : L('Lock in', 'Wybieram')}</button>` : ''}
+      ${S.me >= 0 ? `<button type="button" class="btn big bc-go${locked ? ' on' : ''}" data-a="lock"${!cur || locked || !canUse(cur) ? ' disabled' : ''}>${locked ? L('Locked in! Waiting for the others…', 'Wybrane! Czekamy na resztę…') : L('Lock in', 'Wybieram')}</button>` : ''}
       <p class="bc-fine">${L('The other team picks at the same time. You see their pets when the match loads.', 'Druga drużyna wybiera w tym samym czasie. Ich zwierzaki zobaczysz przy ładowaniu.')}</p></div>`;
   }
   function loadHtml() {
@@ -698,6 +705,7 @@ export function mount(app, ctx) {
     const fresh = s.gid !== gid;
     S = s; recvAt = performance.now();
     if (s.seats) info = s.seats;
+    if (s.pets) { petsOf = s.pets; scene?.setPets(petsOf); } // each person's own farm pet (name, look) for the hero they picked
     if (!info) return;
     myTeam = s.me >= 0 ? s.tm[s.me] : '';
     rows = s.e || []; byId = new Map(rows.map(r => [r[0], r]));
@@ -842,8 +850,8 @@ export function mount(app, ctx) {
     else if (a === 'ready') { sfx.click(); ctx.act({ t: 'ready', v: !S.ready?.[S.me] }); }
     else if (a === 'role') { sfx.click(); roleFilter = b.dataset.v; renderPre(); }
     else if (a === 'fxi') { const f = FX[b.dataset.k]; if (f) ctx.toast(`${ln(f.n)}: ${ln(f.d)}`); }
-    else if (a === 'hov') { sfx.pop(); pickHover = b.dataset.k; ctx.act({ t: 'hov', v: pickHover }); renderPre(); }
-    else if (a === 'lock') { const k = pickHover || S.pk?.[S.me]?.[0]; if (k) { ctx.act({ t: 'lock', v: k }); sfx.set(); } }
+    else if (a === 'hov') { sfx.pop(); pickHover = b.dataset.k; if (!S.may || S.may.includes(pickHover)) ctx.act({ t: 'hov', v: pickHover }); renderPre(); } // a locked pet only shows its card
+    else if (a === 'lock') { const k = pickHover || S.pk?.[S.me]?.[0]; if (k && (!S.may || S.may.includes(k))) { ctx.act({ t: 'lock', v: k }); sfx.set(); } }
   });
   root.addEventListener('pointerover', e => { const b = e.target.closest('.btn, .round, .bc-pc, .bc-card'); if (b && !b.disabled && !b.contains(e.relatedTarget)) sfx.hover(); });
 

@@ -351,6 +351,8 @@ store.onCoins(pid => { if (!coinWait.has(pid)) coinWait.set(pid, setTimeout(() =
 const palView = x => ({ sp: x.sp, name: x.name, lv: x.lv, look: x.look });
 const palsOf = p => (p?.user ? store.showPets(p).map(id => farm.petOf(p.pid, id)).filter(Boolean).map(palView) : []); // every pet they show off on their isle
 const palOf = p => palsOf(p)[0];
+// every species on their farm, each as its highest-level pet { n: name, look }: Beacon Brawl plays your own pets (meta.farmPets)
+const farmPetsOf = p => { if (!p?.user) return null; const out = {}; for (const x of farm.petsOf(p.pid)) if (!out[x.sp] || x.lv > out[x.sp].lv) out[x.sp] = { n: x.name, look: x.look, lv: x.lv }; return out; };
 // The Plaza (plaza.js) asks here how a player looks to the others and who may do what.
 plaza.setup({
   info: c => { const p = store.profileOf(c.token); return { n: c.name, c: c.color, av: c.av, fl: store.flair(p), pt: store.tagOf(p), u: p?.user ? 1 : 0, pets: palsOf(p), ...store.badge(p) }; },
@@ -669,7 +671,7 @@ function startMini(r) {
   r.party = { game: r.game, G: T, opts: r.opts, t0: Date.now(), backAt: 0, places: null };
   r.game = mg.game; r.opts = cleanTableOpts(mg.game, { ...mg.opts, seats: T.seats.length });
   r.G = mod.create(people.map(({ c, seat }) => ({ id: c.id, name: c.name, color: seat.color, av: c.av,
-    ...(mod.meta.emotes ? { em: [] } : {}), ...(mod.meta.pets ? { pets: palsOf(store.profileOf(c.token)) } : {}) })), r.opts, null);
+    ...(mod.meta.emotes ? { em: [] } : {}), ...(mod.meta.pets ? { pets: palsOf(store.profileOf(c.token)) } : {}), ...(mod.meta.farmPets ? { farm: farmPetsOf(store.profileOf(c.token)) } : {}) })), r.opts, null);
   // the bots keep the tournament's names and looks, so everyone knows who is who
   const tb = partyBots(T.seats, here), sb = r.G.seats.map((x, i) => i).filter(i => !r.G.seats[i].human);
   sb.forEach((j, k) => { const from = T.seats[tb[k]]; if (from) Object.assign(r.G.seats[j], { name: from.name, color: from.color, av: from.av }); });
@@ -782,7 +784,7 @@ function startGame(r) {
   }
   const cols = distinctCols(humans.map(c => c.color)); // two people in pink: the later one plays in another colour this match
   const emOf = c => { const p = store.profileOf(c.token); return COS.em.items.map((_, i) => i).filter(i => i && cosHas(p, 'em', i)); }; // the Plaza emotes each one has (Sky Runway poses)
-  r.G = GAMES[r.game].create(humans.map((c, i) => ({ id: c.id, name: c.name, color: cols[i], av: c.av, ...(GAMES[r.game].meta.emotes ? { em: emOf(c) } : {}), ...(GAMES[r.game].meta.pets ? { pets: palsOf(store.profileOf(c.token)) } : {}) })), r.opts, prev);
+  r.G = GAMES[r.game].create(humans.map((c, i) => ({ id: c.id, name: c.name, color: cols[i], av: c.av, ...(GAMES[r.game].meta.emotes ? { em: emOf(c) } : {}), ...(GAMES[r.game].meta.pets ? { pets: palsOf(store.profileOf(c.token)) } : {}), ...(GAMES[r.game].meta.farmPets ? { farm: farmPetsOf(store.profileOf(c.token)) } : {}) })), r.opts, prev);
   matchColors(r.G); // bots, too, keep clear of the people's colours
   r.G.bornAt = Date.now(); // when the match began: a short match against bots pays its share (botpay.js)
   holdStart(r, HOLD_MIN_MS);
