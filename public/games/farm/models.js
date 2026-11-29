@@ -146,6 +146,24 @@ export const flueTop = lv => [HEARTH.kitchen[0] + .2, .46 + FLUE[Math.min(3, Mat
 export const LIFT = { house: [0, 0, .9, .9, .9, .9, .9], lodge: [0, 0, .55], barn: [0, .4, .75], gate: [0, .55, .8] };
 const liftOf = (type, lv) => LIFT[type]?.[Math.min(LIFT[type].length, Math.max(1, lv | 0)) - 1] || 0;
 
+// Small parts the rebuilt decorations share: a tuft of grass, a half-sphere (open underneath), a pile of leafy lumps,
+// a stud on a lump's surface (a: round, e: up), a hay bale tied with twine, and a flat heart facing the front.
+// A window set into a wall, for the sides and backs of buildings: a frame, glass that lights up after dark, glazing bars and
+// a sill. (x, y, z): the middle of its bottom edge on the wall's surface; ry: which way the wall faces (0 is the front).
+const win = (p, x, y, z, w, h, ry = 0, fr = C.white, sill = C.woodD) => { const o = grp(p, x, y, z); o.rotation.y = ry;
+  box(o, w + .08, h + .08, .05, fr, 0, -.04, 0); box(o, w, h, .08, C.glass, 0, 0, .005); box(o, .03, h - .02, .03, fr, 0, .01, .045); box(o, w - .02, .03, .03, fr, 0, h * .55, .045);
+  box(o, w + .16, .05, .12, sill, 0, -.09, .04); return o; };
+// A round window on a wall that leans back a little (tilt), like the Pet Hut's.
+const porthole = (p, x, y, z, r, ry, tilt = 0, fr = C.woodD) => { const o = grp(p, x, y, z); o.rotation.set(0, ry, 0); const k = grp(o); k.rotation.x = -tilt;
+  put(k, G('Cylinder', r, r, .06, 10), M(C.glass)).rotation.x = Math.PI / 2; put(k, G('Torus', r + .01, .03, 4, 10), M(fr), 0, 0, .02); box(k, .03, r * 1.9, .03, fr, 0, -r * .95, .03); return o; };
+const tuft = (p, x, z, s = 1, c = '#6dbb4f') => { for (const [dx, dz, h, r] of [[0, 0, .12, 0], [.035, .02, .08, .5], [-.03, .025, .09, -.5]]) cone(p, .024 * s, h * s, 4, c, x + dx * s, 0, z + dz * s).rotation.z = -r * .4; };
+const dome = (p, r, c, x, y, z, sy = 1, seg = 7) => { const o = put(p, G('Sphere', r, seg, 3, 0, Math.PI * 2, 0, Math.PI / 2), M(c), x, y, z); o.scale.y = sy; return o; };
+const lumps = (p, list) => list.forEach(([r, c, x, y, z], i) => put(p, G('Dodecahedron', r, 0), M(c), x, y, z).rotation.set(i * 1.3, i * 2.1, i * .7));
+const stud = (p, x, y, z, R, a, e, r, c) => ico(p, r, c, x + Math.sin(a) * Math.cos(e) * R * .86, y + Math.sin(e) * R * .86, z + Math.cos(a) * Math.cos(e) * R * .86);
+const bale = (p, x, y, z, ry, w, h, d, c) => { const o = grp(p, x, y, z); o.rotation.y = ry; box(o, w, h, d, c); for (const s of [-1, 1]) { box(o, w * .07, h + .014, d + .014, '#b98a3a', s * w * .24, -.007);
+  for (const [dy, dz] of [[.3, .2], [.6, -.25], [.75, .1]]) cone(o, .016, .07, 4, '#f6e08a', s * (w / 2 + .02), h * dy, d * dz).rotation.z = -s * 1.5; } return o; };
+const heart = (p, x, y, z, a, c, t = .06) => { const o = grp(p, x, y, z), k = a / 2.828; put(o, G('Box', a, a, t), M(c)).rotation.z = Math.PI / 4;
+  for (const s of [-1, 1]) put(o, G('Cylinder', a / 2, a / 2, t, 10), M(c), s * k, k, 0).rotation.x = Math.PI / 2; return o; };
 const BUILD = {
   house(g, live, lv = 1) {
     const up = liftOf('house', lv), rf = grp(g, 0, up, 0), grand = lv >= 4, sky = lv >= 7;
@@ -175,6 +193,10 @@ const BUILD = {
     }
     box(g, .9, .1, .4, C.stone, 0, 0, 1.1); box(g, .5, .025, .26, C.red, 0, .1, 1.12); box(g, .4, .03, .16, C.cream, 0, .1, 1.12); // doorstep and mat
     barrel(g, 1.02, .98, .8); vine(g, -1.16, .2, lv >= 3 ? .99 : .9, 6, .0, .19, lv >= 3 ? -.035 : -.02); vine(g, -1.0, 1.05, .9, 3, .14, .02);
+    // the back and the sides: a window each, and a gable wall with a little window of its own under the back of the roof
+    win(g, 0, .5, -1.05, .5, .44, Math.PI); for (const k of [-1, 1]) box(g, .1, .46, .05, C.teal, k * .36, .48, -1.08);
+    for (const sd of [-1, 1]) win(g, sd * 1.15, .5, .2, .4, .42, sd * Math.PI / 2);
+    put(rf, gable(2.0, .74, .04), M(C.cream), 0, 1.3, -1.26); win(rf, 0, 1.5, -1.28, .24, .24, Math.PI, grand ? C.gold : C.white);
     if (lv < 2) return;
     // level 2, a cottage: dormer windows in the roof, a picket fence with a flower bed, a taller chimney
     for (const sd of [-1, 1]) {
@@ -192,6 +214,7 @@ const BUILD = {
     box(g, .8, .06, .22, C.stoneD, 0, .1, 1.0); // a second step up to the door
     bricks(g, [[-.8, .1, .93], [.86, .24, .93], [-.62, .17, .93], [.7, .08, .93], [-1.0, .26, .93]], C.stoneD);
     bricks(g, [[1.23, .12, .3, Math.PI / 2], [1.23, .27, -.4, Math.PI / 2], [-1.23, .1, -.2, Math.PI / 2], [-1.23, .26, .4, Math.PI / 2]], C.stoneD);
+    win(g, 0, 1.46, -1.05, .5, .4, Math.PI); for (const k of [-1, 1]) box(g, .1, .42, .05, C.teal, k * .36, 1.44, -1.08); // the upper floor's back window
     for (const sd of [-1, 1]) {
       box(g, .46, .46, .08, C.white, sd * .72, 1.42, .86); box(g, .38, .38, .1, C.glass, sd * .72, 1.46, .865); box(g, .03, .36, .04, C.white, sd * .72, 1.47, .905); box(g, .36, .03, .04, C.white, sd * .72, 1.64, .905); box(g, .54, .05, .14, C.woodD, sd * .72, 1.39, .9);
       for (const k of [-1, 1]) box(g, .09, .42, .05, C.teal, sd * .72 + k * .27, 1.44, .88);
@@ -382,6 +405,7 @@ const BUILD = {
     cyl(g, .86, .9, .1, 6, C.stoneD).rotation.y = Math.PI / 6;
     cyl(g, .78, .84, .75, 6, '#e9c99a', 0, .04).rotation.y = Math.PI / 6; // a flat wall faces the front, the posts stand at the corners
     for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + Math.PI / 6; box(g, .08, .76, .08, C.woodD, Math.sin(a) * .8, .04, Math.cos(a) * .8); }
+    for (const a of [2.094, Math.PI, 4.189]) porthole(g, Math.sin(a) * .705, .44, Math.cos(a) * .705, .13, a, .07); // round windows on the three back walls
     if (lv < 2) {
       cone(g, 1.14, .3, 6, C.leafD, 0, .72); cone(g, 1.04, .85, 6, C.leaf, 0, .78); cone(g, .6, .5, 6, C.leafL, 0, 1.2);
       ico(g, .16, C.leafL, 0, 1.72, 0); cone(g, .05, .2, 4, C.leafD, .06, 1.8, 0).rotation.z = -.5;
@@ -468,6 +492,8 @@ const BUILD = {
     box(g, 1.7, 1.0, 1.4, '#f7d9a8', 0, 0, -.15);
     for (const x of [-.83, .83]) box(g, .1, 1.0, .1, C.woodD, x, 0, .53);
     box(g, 1.86, .12, 1.56, C.woodD, 0, 1.0, -.15); box(g, 1.6, .1, 1.3, C.wood, 0, 1.12, -.15);
+    for (const x of [-.4, .4]) win(g, x, .44, -.85, .38, .36, Math.PI); for (const sd of [-1, 1]) win(g, sd * .85, .44, -.4, .38, .36, sd * Math.PI / 2); // windows round the back and sides
+    box(g, .5, .05, .16, C.woodD, 0, .34, -.93); for (const [x, c] of [[-.16, C.pink], [0, C.yellow], [.16, C.lilac]]) { ico(g, .07, c, x, .45, -.94); ico(g, .045, C.leaf, x + .07, .4, -.97); } // a flower box between the back windows
     // the left half is a market counter under a striped awning; the right half is the hearth, low on the ground so a fire pet can blow into it
     for (let i = 0; i < 3; i++) { const o = box(g, .36, .06, .6, i % 2 ? C.white : C.red, -.72 + i * .36, .86, .78); o.rotation.x = .35; box(g, .36, .1, .03, i % 2 ? C.white : C.red, -.72 + i * .36, .7, 1.06); } // awning with a valance
     for (const x of [-.88, .12]) box(g, .05, .78, .05, C.woodD, x, 0, 1.02);
@@ -515,7 +541,7 @@ const BUILD = {
     // level 3: an upper room under a tiled roof, copper pots, a gold rim and a tonic sign, and the oven gets brass bellows
     box(g, 1.7, .62, .74, '#f7d9a8', 0, 1.22, -.48); for (const x of [-.83, .83]) for (const z of [-.83, -.13]) box(g, .08, .64, .08, C.woodD, x, 1.2, z);
     box(g, 1.76, .07, .8, C.woodD, 0, 1.8, -.48); put(g, gable(1.96, .5, .96), M(C.red), 0, 1.86, -.48); shingles(g, 1.96, .5, .96, 1.86, -.48, C.redD, 2);
-    put(g, gable(1.5, .38, .04), M('#f7d9a8'), 0, 1.87, .0); box(g, .1, .06, 1.0, C.gold, 0, 2.33, -.48);
+    put(g, gable(1.5, .38, .04), M('#f7d9a8'), 0, 1.87, .0); put(g, gable(1.5, .38, .04), M('#f7d9a8'), 0, 1.87, -.96); for (const x of [-.4, .4]) win(g, x, 1.4, -.85, .34, .28, Math.PI); box(g, .1, .06, 1.0, C.gold, 0, 2.33, -.48);
     box(g, .42, .34, .08, C.white, -.38, 1.46, -.1); box(g, .32, .26, .1, C.glass, -.38, 1.5, -.095); box(g, .03, .24, .04, C.white, -.38, 1.51, -.05); box(g, .3, .03, .04, C.white, -.38, 1.62, -.05);
     const sg = put(g, G('Cylinder', .17, .17, .08, 10), M(C.cream), 0, 2.04, .04); sg.rotation.x = Math.PI / 2; put(g, G('Torus', .17, .035, 4, 10), M(C.gold), 0, 2.04, .08);
     box(g, .1, .14, .05, C.teal, 0, 1.95, .09); box(g, .05, .07, .05, C.teal, 0, 2.09, .09); box(g, .06, .02, .055, C.woodD, 0, 2.16, .09);
@@ -535,6 +561,10 @@ const BUILD = {
     for (const sd of [-1, 1]) box(rf, .1, .07, 2.86, C.white, sd * .98, 1.18, 0);
     box(rf, .1, .08, 2.9, roofD, 0, 1.97, 0);
     put(rf, gable(1.5, .6, .04), M('#c8553d'), 0, 1.22, 1.41);
+    put(rf, gable(1.5, .6, .04), M('#c8553d'), 0, 1.22, -1.41); porthole(rf, 0, 1.45, -1.43, .12, Math.PI, 0, C.white); // the back gable, with a round vent
+    win(g, 0, .5, -1.3, .44, .4, Math.PI, C.white, C.white);
+    for (const sd of [-1, 1]) { const b = box(g, .05, .9, .05, C.white, sd * .5, .14, -1.31); b.rotation.z = sd * .5; } // white braces either side of the back window
+
     box(g, .92, .98, .05, C.white, 0, 0, 1.3); box(g, .8, .84, .08, '#a8433c', 0, .12, 1.31);
     const a = box(g, 1.1, .08, .04, C.white, 0, .41, 1.36); a.rotation.z = .84; const b = box(g, 1.1, .08, .04, C.white, 0, .41, 1.36); b.rotation.z = -.84;
     box(rf, .42, .42, .04, C.white, 0, 1.34, 1.42); box(rf, .34, .34, .06, C.glass, 0, 1.38, 1.43); box(rf, .03, .32, .03, C.white, 0, 1.39, 1.46);
@@ -647,6 +677,10 @@ const BUILD = {
     box(g, 1.7, 1.0, 1.5, '#b9a089', 0, 0, -.1);
     for (const x of [-.83, .83]) box(g, .1, 1.05, .1, C.woodD, x, 0, .63);
     for (const y of [.3, .62]) box(g, 1.6, .03, .02, '#a38b74', 0, y, .655); // plank lines
+    for (const y of [.3, .62]) { box(g, 1.6, .03, .02, '#a38b74', 0, y, -.855); for (const sd of [-1, 1]) box(g, .02, .03, 1.4, '#a38b74', sd * .855, y, -.1); } // the plank lines run all the way round
+    win(g, .38, .42, -.85, .4, .36, Math.PI, C.woodD, C.iron); win(g, -.85, .42, -.3, .4, .36, -Math.PI / 2, C.woodD, C.iron);
+    for (const [x, r, c] of [[-.62, .16, C.wood], [-.5, .1, '#c08a5a'], [-.38, .2, C.woodD]]) { const pl = box(g, .1, .95, .04, c, x, 0, -.93); pl.rotation.set(.14, 0, r * .3); } // spare planks leaning on the back wall
+    crate(g, -.1, -.98, .24);
     put(g, wedgeGeo(1.7, .65, -.85, .05, .39), M('#b9a089'), 0, 1.0, 0); // the walls rise to meet the sloping roof, so there is no gap under it at the back
     const r = box(g, 1.94, .12, 1.84, C.slate, 0, 1.2, -.1); r.rotation.x = .22; const r2 = box(g, 1.98, .06, .14, '#566472', 0, 1.02, .8); r2.rotation.x = .22;
     for (const x of [-.6, 0, .6]) { const o = box(g, .04, .05, 1.84, '#566472', x, 1.29, -.1); o.rotation.x = .22; }
@@ -693,19 +727,32 @@ const BUILD = {
   plank(g, live, lv, link = 0) { pathTile(g, link, 'plank'); },
   dirt(g, live, lv, link = 0) { pathTile(g, link, 'dirt'); },
   moss(g, live, lv, link = 0) { pathTile(g, link, 'moss'); },
-  tree(g) {
-    cyl(g, .12, .18, .7, 5, C.wood);
-    ico(g, .52, C.leaf, 0, 1.05, 0).rotation.set(.4, .3, 0); ico(g, .34, C.leafL, .26, .82, .16); ico(g, .3, C.leafD, -.24, .8, -.1);
+  tree(g) { // a flared trunk with roots and a branch stub, under a crown of seven leafy lumps in three greens
+    cyl(g, .11, .17, .72, 6, C.wood); cyl(g, .17, .23, .1, 6, C.woodD);
+    for (const [a, l] of [[.6, .2], [2.7, .17], [4.6, .19]]) box(g, .09, .07, l, C.woodD, Math.sin(a) * .2, 0, Math.cos(a) * .2).rotation.y = a;
+    cyl(g, .035, .05, .26, 5, C.wood, .16, .42, .02).rotation.z = -.9;
+    lumps(g, [[.46, C.leaf, 0, 1.06, 0], [.34, C.leafD, -.3, .88, -.12], [.33, C.leafL, .3, .92, .14], [.3, C.leaf, .04, .86, .32], [.3, C.leafD, .08, .9, -.32], [.27, C.leafL, -.08, 1.4, .06], [.2, C.leafL, -.3, 1.18, .22]]);
+    tuft(g, .22, .16); tuft(g, -.2, .14, .8);
   },
-  pine(g) {
-    cyl(g, .1, .14, .4, 5, C.wood);
-    cone(g, .48, .6, 6, C.leafD, 0, .3); cone(g, .38, .55, 6, '#3f8f4f', 0, .68); cone(g, .26, .5, 6, C.leafD, 0, 1.04);
+  pine(g) { // five tiers, each turned a little, with a few cones hanging off the branches
+    cyl(g, .09, .14, .42, 6, C.wood); cyl(g, .14, .19, .07, 6, C.woodD);
+    [[.52, .5, .3], [.43, .46, .58], [.34, .44, .84], [.25, .42, 1.08], [.15, .34, 1.32]].forEach(([r, h, y], i) => { cone(g, r, h, 7, i % 2 ? '#3f8f4f' : C.leafD, 0, y).rotation.y = i * .45; });
+    for (const [a, r, y] of [[.5, .4, .36], [2.6, .33, .63], [4.4, .41, .35], [3.5, .26, .89]]) ico(g, .045, C.woodD, Math.sin(a) * r, y, Math.cos(a) * r).scale.y = 1.4;
+    tuft(g, .2, .12, .8);
   },
-  bush(g) { ico(g, .34, C.leaf, 0, .28, 0); ico(g, .24, C.leafL, .22, .22, .14); ico(g, .2, C.leafD, -.24, .18, .1); ico(g, .05, C.red, .1, .5, .2); },
-  flowers(g) {
-    for (const [x, z, c] of [[-.24, -.16, C.pink], [.2, -.22, C.yellow], [0, .08, C.lilac], [-.2, .28, C.yellow], [.26, .24, C.pink]]) {
-      cyl(g, .02, .02, .24, 4, C.leafD, x, 0, z); put(g, G('Octahedron', .1, 0), M(c), x, .3, z).scale.y = .7; cone(g, .06, .12, 4, C.leaf, x + .08, 0, z);
+  bush(g) { // five lumps, red berries sitting on them and two small white flowers
+    const L = [[.33, C.leaf, 0, .27, 0], [.25, C.leafL, .24, .22, .12], [.22, C.leafD, -.25, .19, .08], [.2, C.leaf, .02, .2, -.24], [.17, C.leafL, -.06, .5, .06]]; lumps(g, L);
+    for (const [i, a, e, c] of [[0, .4, .7, C.red], [0, -.9, .5, C.red], [1, .9, .5, C.red], [2, -.6, .6, C.red], [4, .3, .9, C.red], [1, .1, 1.1, C.white], [2, -1.4, .9, C.white]]) { const [r, , x, y, z] = L[i]; stud(g, x, y, z, r, a, e, c === C.red ? .045 : .04, c); }
+    tuft(g, .34, .26, .8); tuft(g, -.36, .2, .7);
+  },
+  flowers(g) { // five flowers of different heights: a ring of petals round a yellow middle, each nodding its own way
+    for (const [x, z, c, h, t] of [[-.24, -.16, C.pink, .3, .3], [.2, -.22, C.yellow, .24, -.3], [0, .08, C.lilac, .36, .1], [-.2, .28, '#ff9a4d', .26, -.2], [.26, .24, C.pink, .32, .35]]) {
+      cyl(g, .018, .02, h, 4, C.leafD, x, 0, z); const l = cone(g, .05, .14, 4, C.leaf, x + .07, 0, z); l.rotation.z = -.5; l.scale.z = .5; const l2 = cone(g, .04, .11, 4, C.leafL, x - .06, 0, z + .03); l2.rotation.z = .5; l2.scale.z = .5;
+      const f = grp(g, x, h + .02, z); f.rotation.set(.5, t * 3, t);
+      for (let k = 0; k < 5; k++) { const a = k * 1.2566, p = ico(f, .05, c, Math.cos(a) * .065, 0, Math.sin(a) * .065); p.scale.y = .45; }
+      ico(f, .04, c === C.yellow ? '#ff9a4d' : '#ffe066', 0, .02, 0).scale.y = .7;
     }
+    tuft(g, .04, -.3, .8); tuft(g, -.34, .06, .7);
   },
   lamp(g) {
     cyl(g, .14, .18, .1, 6, C.stoneD); cyl(g, .08, .1, .1, 6, C.iron, 0, .1); cyl(g, .04, .045, 1.0, 5, C.iron, 0, .1); cyl(g, .07, .07, .05, 6, C.iron, 0, .6);
@@ -726,9 +773,12 @@ const BUILD = {
     for (const x of [-.34, .34]) { box(g, .08, .28, .3, C.woodD, x); box(g, .07, .7, .06, C.woodD, x, 0, -.18); box(g, .08, .05, .3, C.woodD, x, .43, -.02); }
     box(g, .22, .03, .2, C.pink, -.2, .33, 0);                   // a cushion
   },
-  rock(g) {
-    const r = put(g, G('Dodecahedron', .34, 0), M(C.stone), 0, .2, 0); r.scale.set(1.2, .8, 1);
-    ico(g, .16, C.stoneD, .3, .1, .22); put(g, G('Box', .3, .06, .26), M(C.leaf), -.05, .46, 0).rotation.y = .5;
+  rock(g) { // a boulder with two smaller stones, a cushion of moss on top, pebbles and a little flower
+    put(g, G('Dodecahedron', .34, 0), M(C.stone), 0, .2, 0).scale.set(1.2, .8, 1);
+    put(g, G('Dodecahedron', .17, 0), M(C.stoneD), .3, .1, .22).rotation.set(.4, 1, 0); put(g, G('Dodecahedron', .13, 0), M('#b9b6bf'), -.36, .08, .16).rotation.set(1, .3, .5);
+    dome(g, .24, C.leaf, -.05, .36, 0, .5).rotation.y = .5; dome(g, .12, C.leafL, .16, .36, .1, .5);
+    ico(g, .045, C.stoneD, -.14, .03, .36); ico(g, .035, '#b9b6bf', .1, .025, .4);
+    tuft(g, -.3, -.2, .9); cyl(g, .012, .012, .12, 4, C.leafD, .34, 0, -.1); ico(g, .04, C.pink, .34, .14, -.1).scale.y = .6;
   },
   fountain(g, live) {
     cyl(g, .92, .96, .3, 8, C.stone); cyl(g, .8, .8, .34, 8, C.water);
@@ -757,8 +807,10 @@ const BUILD = {
     for (const x of [-.12, .12]) cone(g, .07, .2, 4, C.cream, x, 1.22);
     put(g, G('Octahedron', .07, 0), MX('glow', '#8fe3f5', { emissive: '#8fe3f5', emissiveIntensity: .8 }), 0, .42, .29);
   },
-  glow(g, live) {
-    cyl(g, .12, .16, .1, 6, C.stoneD); cyl(g, .03, .03, .5, 5, C.stoneD, 0, .1);
+  glow(g, live) { // a stepped stone foot, an iron post with a collar and three prongs that cradle the crystal, and shards growing at the foot
+    cyl(g, .15, .19, .08, 6, C.stoneD); cyl(g, .09, .12, .07, 6, C.stone, 0, .08); cyl(g, .028, .034, .42, 5, C.iron, 0, .15); cyl(g, .05, .05, .04, 6, C.brass, 0, .32); cyl(g, .075, .04, .05, 6, C.iron, 0, .55);
+    for (let i = 0; i < 3; i++) { const a = i * 2.094 + .5, p = box(g, .022, .2, .022, C.iron, Math.cos(a) * .1, .56, Math.sin(a) * .1); p.rotation.set(0, -a, -.25); ico(g, .022, C.brass, Math.cos(a) * .125, .77, Math.sin(a) * .125); }
+    for (const [x, z, s, r] of [[.14, .06, 1, .3], [-.1, .12, .7, -.4], [-.06, -.15, .8, .2]]) { const o = put(g, G('Octahedron', .045, 0), MX('glow', '#8fe3f5', { emissive: '#8fe3f5', emissiveIntensity: .8 }), x, .1 + .04 * s, z); o.scale.set(s, s * 1.7, s); o.rotation.z = r; o.userData.dyn = true; }
     if (!live) PARTS.glow(g);
   },
   // Level 2 adds sisal bands, a step, a second leg, a toy mouse on a string and a basket bed on top. Level 3 grows taller:
@@ -791,8 +843,11 @@ const BUILD = {
     const roof = put(hut, G('Cone', .6, .36, 4), M(C.blue), 0, Hh + .18, 0); roof.rotation.y = Math.PI / 4; roof.scale.z = .9;
     box(hut, W + .08, .04, D + .08, C.blueD, 0, Hh - .02, 0); ico(hut, .05, C.gold, 0, Hh + .38, 0); pennant(hut, 0, Hh + .36, 0, C.pink, .3, .7);
   },
-  cherry(g) {
-    cyl(g, .07, .1, .5, 5, C.woodD); ico(g, .32, C.pink, 0, .78, 0); ico(g, .22, '#ffc2d4', .2, .62, .12); ico(g, .2, '#ffc2d4', -.2, .66, -.1);
+  cherry(g) { // a forked trunk, blossom in three pinks and petals fallen on the grass
+    cyl(g, .07, .11, .42, 6, C.woodD); cyl(g, .11, .15, .06, 6, C.woodD);
+    cyl(g, .045, .06, .3, 5, C.woodD, .09, .36, .02).rotation.z = -.55; cyl(g, .04, .055, .28, 5, C.woodD, -.09, .36, -.02).rotation.z = .6;
+    lumps(g, [[.3, C.pink, 0, .84, 0], [.22, '#ffc2d4', .24, .68, .12], [.21, '#ffc2d4', -.24, .7, -.1], [.19, '#ffd9e4', .04, .68, .26], [.18, C.pink, .02, .7, -.26], [.17, '#ffd9e4', -.1, 1.06, .04], [.13, C.white, .2, .98, -.06]]);
+    for (const [x, z, c] of [[.3, .22, C.pink], [-.26, .3, '#ffd9e4'], [.1, -.34, C.pink], [-.34, -.08, '#ffc2d4'], [.36, -.1, '#ffd9e4']]) { const p = ico(g, .035, c, x, .012, z); p.scale.y = .25; p.userData.noInk = true; }
   },
   well(g) {
     cyl(g, .42, .44, .08, 8, C.stoneD); cyl(g, .38, .4, .4, 8, C.stone); cyl(g, .41, .41, .06, 8, C.stoneD, 0, .36); cyl(g, .3, .3, .435, 8, C.water);
@@ -802,17 +857,31 @@ const BUILD = {
     box(g, .015, .26, .015, C.cream, 0, .66); cyl(g, .07, .055, .12, 6, C.wood, 0, .54); cyl(g, .075, .075, .02, 6, C.iron, 0, .62); // bucket on its rope
     ico(g, .07, C.leaf, -.36, .12, .2); ico(g, .05, C.leafL, -.3, .08, .3); ico(g, .03, C.yellow, .2, .44, .1);
   },
-  scarecrow(g) {
-    box(g, .06, .9, .06, C.woodD); box(g, .6, .06, .06, C.woodD, 0, .58); box(g, .3, .34, .14, '#5b8fd6', 0, .36);
-    ico(g, .15, C.straw, 0, .82, 0); cone(g, .2, .2, 6, C.woodD, 0, .92); cyl(g, .26, .26, .03, 8, C.woodD, 0, .92);
+  scarecrow(g) { // a patched shirt with a rope belt, straw hands and collar, button eyes, a carrot nose, a stitched smile and a banded hat
+    box(g, .06, .9, .06, C.woodD); box(g, .62, .055, .055, C.woodD, 0, .585);
+    box(g, .3, .34, .14, '#5b8fd6', 0, .36); for (const x of [-.2, .2]) box(g, .12, .11, .12, '#5b8fd6', x, .555);
+    box(g, .09, .09, .02, C.yellow, .07, .44, .072).rotation.z = .2; box(g, .07, .07, .02, C.red, -.08, .58, .072).rotation.z = -.3; box(g, .32, .035, .16, C.woodD, 0, .39);
+    for (const s of [-1, 1]) for (const [dy, dz] of [[.02, 0], [-.02, .03], [-.01, -.03]]) { const h = cone(g, .025, .13, 4, C.straw, s * .33, .55 + dy, dz); h.rotation.z = -s * 1.4; }
+    for (let i = 0; i < 6; i++) { const a = i * 1.047, t = cone(g, .03, .1, 4, C.straw, Math.cos(a) * .09, .63, Math.sin(a) * .08); t.rotation.set(Math.sin(a) * 1.9, 0, -Math.cos(a) * 1.9); }
+    for (const x of [-.07, .07]) { const t = cone(g, .03, .1, 4, C.straw, x, .3, .03); t.rotation.x = Math.PI; }
+    ico(g, .15, '#f0d9a0', 0, .82, 0, 1);
+    for (const x of [-.055, .055]) put(g, G('Cylinder', .024, .024, .02, 6), M(C.iron), x, .85, .137).rotation.x = Math.PI / 2;
+    put(g, G('Cone', .022, .08, 5), M('#ff8a3c'), 0, .81, .175).rotation.x = Math.PI / 2;
+    for (const [x, y, r] of [[-.05, .765, .5], [0, .75, 0], [.05, .765, -.5]]) box(g, .032, .012, .012, C.iron, x, y, .135 - Math.abs(x) * .12).rotation.z = -r;
+    cyl(g, .27, .27, .03, 8, C.woodD, 0, .92); cone(g, .19, .24, 6, C.woodD, 0, .94); cyl(g, .165, .185, .05, 6, C.red, 0, .95);
   },
-  campfire(g, live) {
-    for (let i = 0; i < 6; i++) ico(g, .07, C.stoneD, Math.cos(i * 1.05) * .22, .05, Math.sin(i * 1.05) * .22);
-    for (const r of [0, 1.05, 2.1]) { const l = box(g, .34, .07, .07, C.woodD, 0, .05); l.rotation.y = r; }
+  campfire(g, live) { // a ring of mixed stones round a bed of ash and glowing embers, with the logs leaning together
+    cyl(g, .2, .22, .02, 8, '#6b5a52').userData.noInk = true;
+    for (let i = 0; i < 7; i++) { const a = i * .898, s = put(g, G('Dodecahedron', .06 + (i % 3) * .012, 0), M(i % 2 ? C.stone : C.stoneD), Math.cos(a) * .22, .045, Math.sin(a) * .22); s.rotation.set(i, i * 2, 0); s.scale.y = .8; }
+    for (let i = 0; i < 4; i++) { const a = i * 1.571 + .4, l = box(g, .055, .3, .055, i % 2 ? C.woodD : C.wood, Math.cos(a) * .09, .01, Math.sin(a) * .09); l.rotation.set(0, -a, .5); }
+    put(g, G('Cylinder', .11, .13, .03, 7), MX('ember', '#ff8a3c', { emissive: '#ff5a1a', emissiveIntensity: .7 }), 0, .035, 0).userData.dyn = true;
     if (!live) PARTS.campfire(g);
   },
-  shrooms(g) {
-    for (let i = 0; i < 5; i++) { const x = Math.cos(i * 1.26) * .16, z = Math.sin(i * 1.26) * .16, h = .1 + (i % 2) * .06; cyl(g, .025, .03, h, 5, C.cream, x, 0, z); cone(g, .07, .07, 6, i % 2 ? C.red : C.redD, x, h, z); }
+  shrooms(g) { // round caps with white spots on cream stalks, big and small, in a ring
+    for (let i = 0; i < 5; i++) { const a = i * 1.26, x = Math.cos(a) * .16, z = Math.sin(a) * .16, h = .08 + (i % 2) * .07 + (i === 2 ? .04 : 0), r = .065 + (i % 3) * .018, c = i % 2 ? C.red : C.redD;
+      cyl(g, .022, .034, h, 5, C.cream, x, 0, z); cyl(g, r * .9, r * .9, .014, 7, '#ffe9cf', x, h - .012, z); dome(g, r, c, x, h, z, .85);
+      for (const [b, e] of [[i, 1.1], [i + 2.2, .6], [i + 4.3, .7]]) { const s = ico(g, r * .2, C.white, x + Math.cos(b) * Math.cos(e) * r * .95, h + Math.sin(e) * r * .82, z + Math.sin(b) * Math.cos(e) * r * .95); s.scale.setScalar(.8); } }
+    tuft(g, 0, 0, .8); tuft(g, .27, .12, .6);
   },
   picnic(g) {
     for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) box(g, .22, .02, .22, (i + j) % 2 ? C.red : C.white, -.33 + i * .22, 0, -.33 + j * .22);
@@ -822,23 +891,50 @@ const BUILD = {
     cyl(g, .12, .16, .08, 6, C.stoneD); cyl(g, .05, .06, .4, 6, C.stone, 0, .08); cyl(g, .22, .1, .1, 8, C.stone, 0, .48); cyl(g, .17, .17, .02, 8, C.water, 0, .57);
     ico(g, .06, '#5b8fd6', .14, .66, 0); cone(g, .02, .05, 4, C.yellow, .2, .64, 0).rotation.z = -1.57;
   },
-  haybale(g) { box(g, .36, .22, .26, C.straw, -.05, 0, .05); box(g, .36, .22, .26, C.straw, .08, 0, -.16).rotation.y = .5; box(g, .3, .2, .24, '#f0d67a', 0, .22, -.04).rotation.y = .2; },
-  gazebo(g) {
-    cyl(g, .95, .95, .12, 8, C.cream);
-    for (let i = 0; i < 6; i++) cyl(g, .05, .05, 1.2, 5, C.white, Math.cos(i * 1.047) * .8, .12, Math.sin(i * 1.047) * .8);
-    cone(g, 1.1, .6, 6, '#6fb7a8', 0, 1.32); ico(g, .09, C.yellow, 0, 1.98, 0); box(g, .5, .22, .3, C.wood, 0, .12);
+  haybale(g) { // three bales tied with twine, straw poking out of their ends and loose stalks on the grass
+    bale(g, -.05, 0, .06, 0, .36, .21, .26, C.straw); bale(g, .09, 0, -.17, .5, .36, .21, .26, '#dfbd55'); bale(g, 0, .21, -.05, .2, .3, .2, .24, '#f0d67a');
+    for (const [x, z, r] of [[-.3, .28, .4], [.3, .2, -.7], [.1, .3, 1.2], [-.28, -.2, 2]]) { const s = box(g, .12, .012, .014, C.straw, x, 0, z); s.rotation.y = r; s.userData.noInk = true; }
   },
-  swing(g, live) {
-    for (const x of [-.4, .4]) { const a = box(g, .06, 1.2, .06, C.wood, x, 0, .18); a.rotation.x = -.16; const b = box(g, .06, 1.2, .06, C.wood, x, 0, -.18); b.rotation.x = .16; }
-    box(g, .9, .06, .06, C.woodD, 0, 1.16); if (!live) PARTS.swing(g);
+  gazebo(g) { // an eight-sided floor with a step, six posts with rails between them (open at the front), a two-tier roof and a lantern inside
+    cyl(g, 1, 1, .05, 8, C.stoneD); cyl(g, .95, .95, .12, 8, C.cream); box(g, .56, .06, .16, C.stone, 0, 0, .96);
+    const P = Array.from({ length: 6 }, (_, i) => { const a = i * 1.0472 + .5236; return [Math.sin(a) * .8, Math.cos(a) * .8, a]; });
+    P.forEach(([x, z], i) => { cyl(g, .05, .05, 1.2, 6, C.white, x, .12, z); cyl(g, .07, .07, .06, 6, C.cream, x, .12, z); cyl(g, .07, .07, .05, 6, C.cream, x, 1.27, z);
+      const [x2, z2] = P[(i + 1) % 6], mx = (x + x2) / 2, mz = (z + z2) / 2, ry = Math.atan2(-(z2 - z), x2 - x);
+      box(g, .76, .04, .04, C.cream, mx, 1.2, mz).rotation.y = ry;                                     // the beam under the eaves
+      if (i === 5) return;                                                                             // the front span stays open
+      box(g, .74, .05, .05, C.white, mx, .5, mz).rotation.y = ry; box(g, .74, .04, .04, C.white, mx, .2, mz).rotation.y = ry;
+      for (const t of [.25, .5, .75]) box(g, .03, .28, .03, C.white, x + (x2 - x) * t, .22, z + (z2 - z) * t); });
+    cyl(g, 1.13, 1.13, .05, 6, C.cream, 0, 1.3).rotation.y = .5236; cone(g, 1.1, .6, 6, '#6fb7a8', 0, 1.34).rotation.y = .5236;
+    cone(g, .56, .36, 6, C.teal, 0, 1.72).rotation.y = .5236; cyl(g, .05, .07, .1, 6, C.gold, 0, 2.06); ico(g, .08, C.gold, 0, 2.2, 0);
+    box(g, .014, .2, .014, C.iron, 0, 1.12); lantern(g, 0, .98, 0, 1.3);
+    box(g, .56, .05, .26, C.wood, 0, .3, -.3); for (const x of [-.22, .22]) box(g, .06, .18, .22, C.woodD, x, .12, -.3); box(g, .2, .03, .18, C.pink, -.12, .35, -.3);
   },
-  lighthouse(g) {
-    cyl(g, .4, .44, .14, 8, C.stoneD); cyl(g, .24, .34, .5, 8, C.white, 0, .14); cyl(g, .2, .24, .4, 8, C.red, 0, .64); cyl(g, .17, .2, .4, 8, C.white, 0, 1.04);
-    cyl(g, .26, .26, .05, 8, C.stoneD, 0, 1.44); put(g, G('Cylinder', .13, .13, .22, 6), MX('lamp', '#ffe9a0', { emissive: '#ffd95a', emissiveIntensity: 1 }), 0, 1.6, 0); cone(g, .2, .2, 8, C.red, 0, 1.71);
+  swing(g, live) { // an A-frame on stone feet with cross braces, corner brackets and brass caps on the beam
+    for (const x of [-.4, .4]) { const a = box(g, .06, 1.2, .06, C.wood, x, 0, .18); a.rotation.x = -.16; const b = box(g, .06, 1.2, .06, C.wood, x, 0, -.18); b.rotation.x = .16;
+      box(g, .045, .045, .3, C.woodD, x, .42, 0); for (const z of [-.28, .28]) cyl(g, .07, .09, .05, 6, C.stoneD, x, 0, z);
+      const k = box(g, .04, .24, .04, C.woodD, x - Math.sign(x) * .1, .98, 0); k.rotation.z = Math.sign(x) * .8; ico(g, .04, C.brass, x + Math.sign(x) * .07, 1.19, 0); }
+    box(g, .96, .06, .06, C.woodD, 0, 1.16); if (!live) PARTS.swing(g);
   },
-  hotspring(g, live) {
+  lighthouse(g) { // rocks round the foot, a door and two little windows, a railed gallery, the lamp behind four posts and a roof with a brass tip
+    const T = Math.PI / 8, c8 = (...a) => { const o = cyl(g, ...a); o.rotation.y = T; return o; }; // turned so a flat side faces the front
+    c8(.4, .44, .14, 8, C.stoneD); c8(.24, .34, .5, 8, C.white, 0, .14); c8(.2, .24, .4, 8, C.red, 0, .64); c8(.17, .2, .4, 8, C.white, 0, 1.04); c8(.26, .26, .05, 8, C.stoneD, 0, 1.44);
+    for (const [a, r, s] of [[.9, .46, .13], [2.2, .44, .1], [3.6, .46, .14], [4.9, .45, .09], [5.6, .47, .11]]) put(g, G('Dodecahedron', s, 0), M(a % 2 > 1 ? C.stone : C.stoneD), Math.sin(a) * r, s * .6, Math.cos(a) * r).rotation.set(a, a * 2, 0);
+    const d = grp(g, 0, .14, .285); d.rotation.x = -.18; box(d, .17, .3, .05, C.stoneD, 0, 0, -.012); box(d, .12, .26, .06, C.woodD); ico(d, .014, C.brass, .035, .13, .034);
+    const w1 = grp(g, 0, .78, .2); w1.rotation.x = -.09; box(w1, .11, .14, .04, C.redD, 0, 0, -.004); box(w1, .07, .1, .05, C.glass);
+    const w2 = grp(g, 0, 1.2, .17); w2.rotation.x = -.07; box(w2, .1, .13, .04, C.stoneD, 0, 0, -.004); box(w2, .06, .09, .05, C.glass);
+    for (let i = 0; i < 8; i++) { const a = i * .7854 + T; box(g, .02, .11, .02, C.iron, Math.sin(a) * .235, 1.49, Math.cos(a) * .235); }
+    put(g, G('Torus', .235, .012, 4, 8), M(C.iron), 0, 1.6, 0).rotation.set(Math.PI / 2, 0, T);
+    put(g, G('Cylinder', .13, .13, .22, 6), MX('lamp', '#ffe9a0', { emissive: '#ffd95a', emissiveIntensity: 1 }), 0, 1.6, 0);
+    for (let i = 0; i < 4; i++) { const a = i * 1.571 + .785; box(g, .022, .22, .022, C.iron, Math.sin(a) * .15, 1.49, Math.cos(a) * .15); }
+    cyl(g, .2, .2, .03, 8, C.redD, 0, 1.71); cone(g, .2, .2, 8, C.red, 0, 1.73); ico(g, .035, C.brass, 0, 1.95, 0);
+  },
+  hotspring(g, live) { // a ring of mixed boulders round warm water, with a bamboo spout, a wooden bucket, a folded towel and a bath duck
     cyl(g, .9, .95, .1, 8, C.stoneD); cyl(g, .72, .72, .13, 8, '#8fd9e0');
-    for (let i = 0; i < 7; i++) ico(g, .16 + (i % 3) * .05, i % 2 ? C.stone : C.stoneD, Math.cos(i * .9) * .82, .14, Math.sin(i * .9) * .82);
+    for (let i = 0; i < 9; i++) { const a = i * .698, s = .15 + (i * 7 % 4) * .035, o = put(g, G('Dodecahedron', s, 0), M(i % 3 === 1 ? C.stone : i % 3 ? '#9a97a3' : C.stoneD), Math.cos(a) * .82, .13, Math.sin(a) * .82); o.rotation.set(i, i * 1.7, 0); o.scale.y = .8; }
+    cyl(g, .035, .035, .5, 6, '#9cc46a', -.62, .1, -.5); const sp = cyl(g, .03, .03, .34, 6, '#b5d67e', -.5, .44, -.4); sp.rotation.set(0, -.7, 1.25); for (const y of [.25, .42]) cyl(g, .04, .04, .02, 6, '#7da650', -.62, y, -.5);
+    cyl(g, .1, .08, .14, 7, C.wood, .78, .22, .42); for (const y of [.25, .32]) cyl(g, .104, .095, .02, 7, C.iron, .78, y, .42);
+    box(g, .2, .05, .14, C.white, -.72, .27, .46).rotation.y = .6; box(g, .21, .02, .05, C.pink, -.72, .306, .46).rotation.y = .6;
+    const dk = grp(g, .34, .135, -.3); dk.rotation.y = 2.2; ico(dk, .07, C.yellow, 0, .03, 0).scale.set(1.15, .75, .9); ico(dk, .05, C.yellow, .05, .1, 0); put(dk, G('Cone', .02, .05, 4), M('#ff8a3c'), .11, .1, 0).rotation.z = -Math.PI / 2;
     if (!live) PARTS.hotspring(g);
   },
   rainbow(g) {
@@ -850,15 +946,19 @@ const BUILD = {
     box(g, .2, .29, .04, C.woodD, 0, 1.19, .41); ico(g, .5, C.leaf, -.6, 1.7, -.4); ico(g, .45, C.leafD, .6, 1.9, -.3); ico(g, .4, C.leafL, 0, 2.3, -.2);
     for (let i = 0; i < 5; i++) box(g, .3, .04, .05, C.wood, 0, .15 + i * .2, .62); for (const x of [-.14, .14]) box(g, .04, 1.1, .04, C.woodD, x, 0, .62);
   },
-  palbench(g) {
-    box(g, .9, .08, .4, C.pink, 0, .3); box(g, .9, .4, .07, C.pink, 0, .38, -.17);
-    for (const x of [-.38, .38]) box(g, .08, .3, .36, C.woodD, x);
-    put(g, G('Octahedron', .1, 0), M(C.red), 0, .95, -.17).scale.set(1.2, 1, .5);
+  palbench(g) { // a slatted bench for two with armrests, a curved back with a heart in the middle, and a cushion each
+    for (const z of [-.1, .02, .14]) box(g, .86, .045, .1, C.pink, 0, .3, z);
+    for (const x of [-.39, .39]) { box(g, .07, .3, .36, C.woodD, x, 0, .02); box(g, .06, .82, .06, C.woodD, x, 0, -.17); box(g, .08, .045, .34, C.wood, x, .5, .01); box(g, .05, .16, .05, C.woodD, x, .345, .15); ico(g, .04, C.gold, x, .85, -.17); }
+    for (const x of [-.27, -.135, .135, .27]) box(g, .09, .34, .04, '#ffb3c6', x, .38, -.17);
+    box(g, .74, .07, .06, C.woodD, 0, .7, -.17); box(g, .74, .05, .05, C.woodD, 0, .36, -.17);
+    heart(g, 0, .6, -.17, .16, C.red, .09);
+    box(g, .28, .04, .24, C.lilac, -.2, .345, .02); box(g, .28, .04, .24, C.yellow, .2, .345, .02);
   },
-  palflag(g) {
-    for (const x of [-.2, .2]) cyl(g, .025, .025, .9, 5, C.woodD, x);
-    [C.pink, C.yellow, C.lilac, C.leafL].forEach((c, i) => { const t = cone(g, .055, .14, 3, c, -.15 + i * .1, .66); t.rotation.x = Math.PI; });
-    box(g, .42, .02, .02, C.cream, 0, .86);
+  palflag(g) { // two capped posts, a sagging line of pennants and a heart on top
+    for (const x of [-.2, .2]) { cyl(g, .025, .03, .9, 5, C.woodD, x); cyl(g, .05, .06, .04, 6, C.stoneD, x); ico(g, .035, C.gold, x, .92, 0); }
+    for (const s of [-1, 1]) box(g, .21, .016, .016, C.cream, s * .1, .8, 0).rotation.z = -s * .22;
+    [C.pink, C.yellow, C.lilac, C.leafL, '#7fc4f0'].forEach((c, i) => { const x = -.15 + i * .075, t = cone(g, .045, .13, 3, c, x, .655 + Math.abs(x) * .22); t.rotation.set(Math.PI, .52, 0); t.scale.z = .35; });
+    heart(g, 0, .93, 0, .1, C.red, .05);
   },
   // ---- the Order Board and the stamp decorations (paid with Stamps from island orders, orders.js) ----
   board(g, live) { // 2 x 1: a little roofed notice board where the island pets pin their orders
@@ -868,6 +968,9 @@ const BUILD = {
     for (const y of [.52, 1.36]) box(g, 1.52, .06, .13, C.wood, 0, y, 0); // frame top and bottom
     for (const x of [-.74, .74]) box(g, .05, .9, .12, C.wood, x, .5, 0);
     put(g, gable(2.0, .36, .62), M(C.red), 0, 1.6, 0); shingles(g, 2.0, .36, .62, 1.6, 0, C.redD, 2); box(g, 1.9, .06, .2, C.woodD, 0, 1.56, 0);
+    for (const y of [.74, 1.14]) box(g, 1.42, .07, .03, C.wood, 0, y, -.05); box(g, 1.3, .06, .03, C.woodD, 0, .93, -.06).rotation.z = .29; // the back: battens and a brace
+    for (const [x, y] of [[-.62, .775], [.62, .775], [-.62, 1.175], [.62, 1.175]]) ico(g, .02, C.iron, x, y, -.07);
+    box(g, .16, .03, .03, C.iron, .5, 1.4, -.12); lantern(g, .5, 1.22, -.16, .9);
     // pinned orders: paper notes, a stamp sheet and an envelope, each a hair in front of the cork
     for (const [x, y, w, h, c, r] of [[-.5, .86, .3, .36, C.cream, .08], [-.12, .9, .26, .3, '#fff2a8', -.06], [.18, .64, .2, .2, C.pink, -.12]]) {
       box(g, w, h, .012, c, x, y, .047).rotation.z = r; ico(g, .025, C.red, x, y + h - .05, .06);
@@ -941,7 +1044,10 @@ const BUILD = {
     cyl(g, .18, .18, .2, 10, C.red, -.24, .24, -.18); cyl(g, .185, .185, .02, 10, C.white, -.24, .44, -.18);
     for (const [x, z] of [[.3, -.2], [.1, .25]]) { cyl(g, .012, .012, .5, 4, C.iron, x, .24, z); const st = box(g, .2, .14, .02, C.iron, x, .72, z + .02); st.rotation.x = -.4; }
   },
-  ball(g) { ico(g, .22, C.red, 0, .22, 0, 1); put(g, G('Cylinder', .224, .224, .07, 10), M(C.white), 0, .22, 0); },
+  ball(g) { // a toy ball: red with a white band and a coloured cap at each end
+    ico(g, .22, C.red, 0, .22, 0, 1); put(g, G('Cylinder', .224, .224, .07, 10), M(C.white), 0, .22, 0);
+    put(g, G('Sphere', .226, 8, 2, 0, Math.PI * 2, 0, .55), M(C.yellow), 0, .22, 0); put(g, G('Sphere', .226, 8, 2, 0, Math.PI * 2, 0, .55), M(C.blue), 0, .22, 0).rotation.x = Math.PI;
+  },
   // ----- the lucky set: prizes of the Lucky Wheel -----
   clover(g) {
     for (const [x, z, s, c] of [[-.08, .02, 1, C.leaf], [.1, -.06, .8, C.leafL], [.03, .12, .7, C.leafD]]) { const o = grp(g, x, 0, z); o.scale.setScalar(s); cyl(o, .012, .012, .16, 4, C.leafD);

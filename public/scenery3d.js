@@ -21,7 +21,7 @@ import * as THREE from 'three';
 import { bake, hullGeo, hullMat } from './avatar3d.js';
 import { fxOf, winSheet } from './winfx.js';
 import { drawShape } from './fxart.js';
-import { seasonLookNow, lookOf, trim } from './season3d.js';
+import { seasonLookNow, lookOf, trim, leafTree } from './season3d.js';
 import { WX_LOOK, skyPhase, GLOW } from './weather.js';
 import { skyHour } from './seasonpeek.js';
 import { wxShown, onWeather, weatherLayer } from './weather3d.js';
@@ -215,12 +215,25 @@ export const put = (p, g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(
 export const ico = (p, r, c, x, y, z) => put(p, new THREE.IcosahedronGeometry(r, 0), flat(c), x, y, z);
 // Little props for the rim. Each sits on y = 0.
 export const PROPS = {
-  tree(g, s = 1, c = '#5fb04a') { put(g, new THREE.CylinderGeometry(.09 * s, .13 * s, .7 * s, 6), flat('#8a5a3c'), 0, .35 * s); ico(g, .45 * s, c, 0, .95 * s, 0); ico(g, .32 * s, '#86cc5a', .22 * s, 1.18 * s, .08 * s); ico(g, .3 * s, c, -.24 * s, .82 * s, -.1 * s); },
-  pine(g, s = 1) { put(g, new THREE.CylinderGeometry(.07 * s, .1 * s, .4 * s, 6), flat('#8a5a3c'), 0, .2 * s); for (let i = 0; i < 3; i++) put(g, new THREE.ConeGeometry((.5 - i * .12) * s, .55 * s, 7), flat(i % 2 ? '#4a9a45' : '#3f8c4a'), 0, (.6 + i * .3) * s); },
-  bush(g, s = 1) { ico(g, .3 * s, '#5fb04a', 0, .2 * s, 0); ico(g, .24 * s, '#86cc5a', .25 * s, .15 * s, .05 * s); ico(g, .2 * s, '#4a9a45', -.22 * s, .13 * s, .06 * s); ico(g, .06 * s, '#ff9fb8', .1 * s, .45 * s, .15 * s); ico(g, .06 * s, '#ffffff', -.12 * s, .36 * s, .2 * s); },
-  rock(g, s = 1) { const r = ico(g, .3 * s, '#a9a6b0', 0, .15 * s, 0); r.scale.y = .7; ico(g, .18 * s, '#8a8794', .28 * s, .08 * s, .1 * s); },
-  shroom(g, s = 1) { put(g, new THREE.CylinderGeometry(.05 * s, .06 * s, .18 * s, 6), flat('#fff4e2'), 0, .09 * s); const c = put(g, new THREE.SphereGeometry(.14 * s, 8, 5, 0, 6.3, 0, 1.6), flat('#e5543b'), 0, .16 * s); ico(c, .03 * s, '#ffffff', .06 * s, .08 * s, .04 * s); },
-  flowers(g, s = 1, c = '#ff9fb8') { for (let i = 0; i < 4; i++) { const a = i * 1.7, x = Math.cos(a) * .14 * s, z = Math.sin(a) * .14 * s; put(g, new THREE.CylinderGeometry(.012 * s, .012 * s, .2 * s, 4), flat('#5fb04a'), x, .1 * s, z); ico(g, .06 * s, i % 2 ? c : '#fff1a8', x, .21 * s, z); } },
+  tree(g, s = 1, c = '#5fb04a') { leafTree(g, s, c, '#86cc5a', '#4a9a45'); },
+  pine(g, s = 1) { put(g, new THREE.CylinderGeometry(.07 * s, .1 * s, .4 * s, 6), flat('#8a5a3c'), 0, .2 * s); // four tiers, each turned a little, with a cone or two hanging
+    for (let i = 0; i < 4; i++) put(g, new THREE.ConeGeometry((.5 - i * .1) * s, .5 * s, 7), flat(i % 2 ? '#4a9a45' : '#3f8c4a'), 0, (.55 + i * .26) * s).rotation.y = i * .45;
+    for (const [a, r, y] of [[.5, .38, .38], [3.1, .3, .64]]) ico(g, .045 * s, '#8a5a3c', Math.sin(a) * r * s, y * s, Math.cos(a) * r * s).scale.y = 1.4; },
+  bush(g, s = 1) { const L = [[.3, '#5fb04a', 0, .22, 0], [.23, '#86cc5a', .24, .18, .08], [.2, '#4a9a45', -.23, .15, .08], [.18, '#5fb04a', .02, .16, -.22], [.15, '#86cc5a', -.05, .43, .05]];
+    L.forEach(([r, c, x, y, z], i) => put(g, new THREE.DodecahedronGeometry(r * s, 0), flat(c), x * s, y * s, z * s).rotation.set(i * 1.3, i * 2.1, i * .7));
+    for (const [i, a, e, c] of [[0, .4, .7, '#ff9fb8'], [0, -.9, .5, '#ffffff'], [1, .9, .5, '#ff9fb8'], [2, -.6, .6, '#ffffff'], [4, .3, .9, '#ff9fb8']]) { const [r, , x, y, z] = L[i], k = r * .86; // blossoms sitting on the lumps
+      ico(g, .05 * s, c, (x + Math.sin(a) * Math.cos(e) * k) * s, (y + Math.sin(e) * k) * s, (z + Math.cos(a) * Math.cos(e) * k) * s); } },
+  rock(g, s = 1) { const r = put(g, new THREE.DodecahedronGeometry(.3 * s, 0), flat('#a9a6b0'), 0, .16 * s, 0); r.scale.set(1.15, .75, 1); // a boulder, two smaller stones and a cushion of moss
+    put(g, new THREE.DodecahedronGeometry(.16 * s, 0), flat('#8a8794'), .28 * s, .09 * s, .12 * s).rotation.set(.4, 1, 0); put(g, new THREE.DodecahedronGeometry(.11 * s, 0), flat('#b9b6bf'), -.3 * s, .07 * s, .14 * s).rotation.set(1, .3, .5);
+    const m = put(g, new THREE.SphereGeometry(.2 * s, 7, 3, 0, 6.2832, 0, 1.5708), flat('#6dbb4f'), -.04 * s, .3 * s, 0); m.scale.y = .45; },
+  shroom(g, s = 1) { put(g, new THREE.CylinderGeometry(.045 * s, .065 * s, .18 * s, 6), flat('#fff4e2'), 0, .09 * s); put(g, new THREE.CylinderGeometry(.13 * s, .13 * s, .02 * s, 8), flat('#ffe9cf'), 0, .165 * s); // a spotted cap, with a little one beside it
+    put(g, new THREE.SphereGeometry(.15 * s, 8, 3, 0, 6.2832, 0, 1.5708), flat('#e5543b'), 0, .17 * s).scale.y = .85;
+    for (const [a, e] of [[.3, 1.1], [2.2, .6], [4.3, .7], [5.6, .45]]) ico(g, .028 * s, '#ffffff', Math.sin(a) * Math.cos(e) * .145 * s, (.17 + Math.sin(e) * .12) * s, Math.cos(a) * Math.cos(e) * .145 * s);
+    put(g, new THREE.CylinderGeometry(.025 * s, .035 * s, .09 * s, 5), flat('#fff4e2'), .17 * s, .045 * s, .08 * s); put(g, new THREE.SphereGeometry(.075 * s, 7, 3, 0, 6.2832, 0, 1.5708), flat('#d9483a'), .17 * s, .085 * s, .08 * s).scale.y = .85; },
+  flowers(g, s = 1, c = '#ff9fb8') { for (let i = 0; i < 4; i++) { const a = i * 1.7, x = Math.cos(a) * .14 * s, z = Math.sin(a) * .14 * s, h = (.18 + (i % 3) * .05) * s, col = i % 2 ? c : '#fff1a8'; // petals round a middle, on stalks of different heights
+      put(g, new THREE.CylinderGeometry(.012 * s, .012 * s, h, 4), flat('#5fb04a'), x, h / 2, z);
+      for (let k = 0; k < 5; k++) ico(g, .034 * s, col, x + Math.cos(k * 1.2566) * .045 * s, h + .01 * s, z + Math.sin(k * 1.2566) * .045 * s).scale.y = .5;
+      ico(g, .028 * s, i % 2 ? '#ffe066' : '#ff9a4d', x, h + .025 * s, z); } },
   lamp(g, s = 1) { put(g, new THREE.CylinderGeometry(.04 * s, .06 * s, 1.1 * s, 6), flat('#5b4636'), 0, .55 * s); put(g, new THREE.BoxGeometry(.2 * s, .05 * s, .2 * s), flat('#5b4636'), 0, 1.24 * s); const l = put(g, new THREE.BoxGeometry(.16 * s, .2 * s, .16 * s), flat('#ffe27a', { emissive: '#ffb547', emissiveIntensity: .8 }), 0, 1.11 * s); l.userData.noInk = true; put(g, new THREE.BoxGeometry(.2 * s, .04 * s, .2 * s), flat('#5b4636'), 0, 1 * s); },
 };
 // w, d: the clear middle. opts.round: a round island; grass: top colour; props: how many things round the rim.

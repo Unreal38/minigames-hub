@@ -29,12 +29,28 @@ const geos = new Map(), G = (k, f) => { let g = geos.get(k); if (!g) geos.set(k,
 const put = (p, g, c, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, flat(c)); o.position.set(x, y, z); p.add(o); return o; };
 const ico = (p, r, c, x, y, z) => put(p, new THREE.IcosahedronGeometry(r, 0), c, x, y, z);
 const cyl = (p, a, b, h, c, x, y, z, n = 6) => put(p, new THREE.CylinderGeometry(a, b, h, n), c, x, y, z);
+const _m1 = new THREE.Color(), _m2 = new THREE.Color(), mixc = (a, b) => '#' + _m1.set(a).lerp(_m2.set(b), .5).getHexString();
 const cone = (p, r, h, c, x, y, z, n = 7) => put(p, new THREE.ConeGeometry(r, h, n), c, x, y, z);
 // a five-pointed star of radius 1, t thick, standing up (the tree tops)
 const starGeo = (r, t) => { const sh = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283 + Math.PI / 2, d = i % 2 ? r * .45 : r; sh[i ? 'lineTo' : 'moveTo'](Math.cos(a) * d, Math.sin(a) * d); } sh.closePath(); const g = new THREE.ExtrudeGeometry(sh, { depth: t, bevelEnabled: false }); g.translate(0, 0, -t / 2); return g; };
 export { starGeo };
 const pickOf = (s, k, list) => list[Math.floor(s * k) % list.length]; // a steady "random" choice from the prop's size
 const SNOW = '#f6faff', SNOW2 = '#e3eef9', TRUNK = '#8a5a3c', BULBS = ['#ff5a6e', '#ffd65a', '#6ec6f5', '#86e06a', '#ffffff'];
+
+// Shapes the plain props (scenery3d.js PROPS) and the seasonal ones share.
+const dod = (p, r, c, x, y, z, i = 0) => { const o = put(p, new THREE.DodecahedronGeometry(r, 0), c, x, y, z); o.rotation.set(i * 1.3, i * 2.1, i * .7); return o; };
+// A leafy tree: a flared trunk with roots and a branch stub under a crown of six lumps. a, b, c: the crown's three shades.
+export function leafTree(g, s, a, b = a, c = b, trunk = TRUNK) {
+  cyl(g, .085 * s, .13 * s, .7 * s, trunk, 0, .35 * s); cyl(g, .13 * s, .18 * s, .08 * s, trunk, 0, .04 * s);
+  cyl(g, .03 * s, .04 * s, .24 * s, trunk, .16 * s, .5 * s, .02 * s, 5).rotation.z = -.9;
+  [[.42, a, 0, .98, 0], [.3, c, -.27, .82, -.1], [.3, b, .27, .86, .12], [.27, a, .03, .8, .29], [.27, c, .07, .84, -.29], [.25, b, -.06, 1.3, .05]].forEach(([r, col, x, y, z], i) => dod(g, r * s, col, x * s, y * s, z * s, i));
+}
+// A pumpkin of six ribs round a core, with a stalk and a leaf. Sits on y = 0 at (x, z); r: its radius. Returns its height.
+export function pumpkinAt(g, x, z, r, c = '#ff9a2c', dark = '#f0851c') {
+  for (let k = 0; k < 6; k++) { const a = k * 1.0472 + .5236, l = ico(g, r * .62, k % 2 ? c : dark, x + Math.sin(a) * r * .42, r * .62, z + Math.cos(a) * r * .42); l.scale.set(1, 1.02, 1); l.rotation.y = a; }
+  cyl(g, r * .1, r * .16, r * .42, '#5fa646', x, r * 1.3, z, 5).rotation.z = .25; const lf = ico(g, r * .2, '#5fb04a', x + r * .22, r * 1.2, z + r * .1); lf.scale.set(1.3, .3, .9);
+  return r * 1.24;
+}
 
 export const SP = {
   // winter
@@ -74,8 +90,8 @@ export const SP = {
       put(g, G('gr' + w + h, () => new THREE.BoxGeometry(w * 1.04 * s, h * 1.05 * s, .05 * s)), r, x * s, h / 2 * s, z * s);
       put(g, G('gq' + w + h, () => new THREE.BoxGeometry(.05 * s, h * 1.05 * s, w * 1.04 * s)), r, x * s, h / 2 * s, z * s); } },
   // spring
-  blossom(g, s = 1) { const c = pickOf(s, 97, ['#ffc1dc', '#ffd9ea', '#ffb0cf']); cyl(g, .09 * s, .13 * s, .7 * s, TRUNK, 0, .35 * s);
-    ico(g, .45 * s, c, 0, .95 * s, 0); ico(g, .32 * s, '#ffffff', .22 * s, 1.18 * s, .08 * s); ico(g, .3 * s, c, -.24 * s, .82 * s, -.1 * s); ico(g, .2 * s, '#ffe9f3', .1 * s, .7 * s, .3 * s); },
+  blossom(g, s = 1) { const c = pickOf(s, 97, ['#ffc1dc', '#ffd9ea', '#ffb0cf']); leafTree(g, s, c, '#ffffff', '#ffe9f3');
+    for (const [x, z] of [[.34, .24], [-.3, .3], [.12, -.38], [-.38, -.1]]) { const p = ico(g, .04 * s, c, x * s, .012, z * s); p.scale.y = .25; } }, // petals fallen on the grass
   tulips(g, s = 1) { for (let i = 0; i < 5; i++) { const a = i * 1.26 + s, x = Math.cos(a) * .16 * s, z = Math.sin(a) * .16 * s, c = ['#ff5a6e', '#ffd65a', '#ff9fd0', '#c9a8ff', '#ff8a4a'][i];
       cyl(g, .014 * s, .014 * s, .26 * s, '#5fb04a', x, .13 * s, z, 4); const b = cyl(g, .065 * s, .04 * s, .11 * s, c, x, .29 * s, z, 6); b.scale.z = .8; } },
   // summer
@@ -85,13 +101,13 @@ export const SP = {
       const m = ico(f, .08 * s, '#7a4a2b', 0, 0, .02 * s); m.scale.z = .5; ico(f, .06 * s, '#5fb04a', -.1 * s, -.3 * s, 0).scale.z = .4; } },
   // autumn and Halloween
   autumntree(g, s = 1) { const [a, b] = pickOf(s, 97, [['#ff9a3c', '#ffc23e'], ['#e5543b', '#ff8a4a'], ['#ffc23e', '#ffe07a'], ['#d9653a', '#ffb14a']]);
-    cyl(g, .09 * s, .13 * s, .7 * s, TRUNK, 0, .35 * s); ico(g, .45 * s, a, 0, .95 * s, 0); ico(g, .32 * s, b, .22 * s, 1.18 * s, .08 * s); ico(g, .3 * s, a, -.24 * s, .82 * s, -.1 * s); },
+    leafTree(g, s, a, b, mixc(a, b)); for (const [x, z, k] of [[.36, .2, 0], [-.3, .32, 1], [.1, -.4, 0]]) { const p = ico(g, .06 * s, k ? b : a, x * s, .014, z * s); p.scale.y = .2; } }, // and a few leaves already down
   leaves(g, s = 1) { for (let i = 0; i < 6; i++) { const a = i * 1.1 + s * 3, r = (i ? .18 : 0) * s, l = ico(g, (.2 - i * .015) * s, ['#ff9a3c', '#e5543b', '#ffc23e'][i % 3], Math.cos(a) * r, .06 * s, Math.sin(a) * r); l.scale.y = .45; } },
-  pumpkin(g, s = 1) { for (const [x, z, r] of [[0, 0, .28], [.32, .14, .17]]) { const p = ico(g, r * s, '#ff9a2c', x * s, r * .8 * s, z * s); p.scale.y = .78; cyl(g, .025 * s, .04 * s, .12 * s, '#5fa646', x * s, r * 1.45 * s, z * s, 5); } },
-  jack(g, s = 1) { const p = put(g, G('jk', () => new THREE.SphereGeometry(.32, 9, 6)), '#ff8a1c', 0, .26 * s, 0); p.scale.set(s, .8 * s, s);
-    cyl(g, .03 * s, .045 * s, .14 * s, '#5fa646', 0, .56 * s, 0, 5);
-    for (const x of [-.11, .11]) { const e = cone(g, .06 * s, .08 * s, '#ffe066', x * s, .33 * s, .29 * s, 3); e.rotation.x = Math.PI / 2; e.rotation.y = Math.PI; } // a friendly carved face, lit from inside
-    const m = put(g, G('jm', () => new THREE.BoxGeometry(.2, .05, .04)), '#ffe066', 0, .2 * s, .3 * s); m.scale.setScalar(s); },
+  pumpkin(g, s = 1) { pumpkinAt(g, 0, 0, .28 * s); pumpkinAt(g, .34 * s, .16 * s, .17 * s, '#ffb03c', '#ff9a2c'); },
+  jack(g, s = 1) { const r = .3 * s; pumpkinAt(g, 0, 0, r, '#ff8a1c', '#f07a12'); ico(g, r * .5, '#ffe066', 0, r * .62, r * .52).scale.set(1.3, 1, .6); // the candle glow behind the face
+    for (const x of [-.34, .34]) { const e = cone(g, r * .17, r * .2, '#ffe066', x * r, r * .82, r * .9, 3); e.rotation.set(Math.PI / 2, Math.PI, 0); } // a friendly carved face, lit from inside
+    const m = put(g, G('jm', () => new THREE.BoxGeometry(1, 1, 1)), '#ffe066', 0, r * .42, r * .93); m.scale.set(r * .62, r * .13, r * .1);
+    for (const x of [-.17, .13]) { const t = put(g, G('jm', () => new THREE.BoxGeometry(1, 1, 1)), '#ff8a1c', x * r, r * .46, r * .95); t.scale.set(r * .11, r * .1, r * .1); } }, // two teeth
   spooktree(g, s = 1) { cyl(g, .08 * s, .13 * s, 1 * s, '#5b4636', 0, .5 * s);
     for (const [y, a, l] of [[.7, .6, .45], [.85, -.7, .4], [.55, 2.4, .35], [.95, 3.6, .3]]) { const b = cyl(g, .025 * s, .045 * s, l * s, '#5b4636', Math.cos(a) * l * .4 * s, y * s, Math.sin(a) * l * .4 * s, 4); b.rotation.set(Math.sin(a) * .9, 0, -Math.cos(a) * .9); }
     ico(g, .07 * s, '#ff9a2c', .2 * s, .8 * s, .1 * s); },
