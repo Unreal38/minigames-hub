@@ -1724,6 +1724,43 @@ function markings(g, A, pats, K) {
   }
 }
 
+// ---------- small coat details (the detail pass) ----------
+// Marks that sit on a pet's body: a point on the body at angle a round it (0 is the front, PI the back) and e up it,
+// a thin patch lying flat on the skin there, and a row of them down the spine.
+const onB = (b, a, e, k = 1) => [b.p[0] + Math.sin(a) * Math.cos(e) * b.r[0] * k, b.p[1] + Math.sin(e) * b.r[1] * k, b.p[2] + Math.cos(a) * Math.cos(e) * b.r[2] * k];
+const patch = (g, b, a, e, r, c, flat = .2) => { // a thin plate of colour lying on the skin
+  const p = onB(b, a, e), m = Sp(g, r, c, p, [1, flat, 1], 1);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3((p[0] - b.p[0]) / b.r[0] ** 2, (p[1] - b.p[1]) / b.r[1] ** 2, (p[2] - b.p[2]) / b.r[2] ** 2).normalize());
+  return m;
+};
+const spine = (g, b, c, n, r, e0 = 1.25, e1 = -.1) => { for (let i = 0; i < n; i++) patch(g, b, PI, e0 + (e1 - e0) * i / Math.max(1, n - 1), r * (1 - Math.abs(i - (n - 1) / 2) / n * .5), c); };
+const dark = (K, t = .32) => mix(K.a, '#4a342c', t), pale = (K, t = .45) => mix(K.a, '#ffffff', t);
+const DETAIL = {
+  dustmole(g, b, F, K) { spine(g, b, dark(K, .22), 3 + F, .13 + F * .02); Sp(g, .1, dark(K, .2), onB(b, PI, -.55), null, 1).userData.solid = 1; },                // a darker stripe of fur and a stub of a tail
+  voltvole(g, b, F, K) { spine(g, b, dark(K, .2), 3 + F, .11 + F * .02); },
+  yuzubara(g, b, F, K) { spine(g, b, dark(K, .18), 3 + F, .14 + F * .02, 1.2, .2); },
+  nessling(g, b, F, K) { for (let i = 0; i < 4 + F * 2; i++) patch(g, b, (i % 2 ? 1 : -1) * (1.3 + (i * .31 % .9)), .1 + (i * .23 % .8), .08 + (i % 3) * .02, pale(K, .4)); }, // pale freckles on its sides
+  puddlepup(g, b, F, K) { const c = mix(K.a, '#8fa3b8', .5); for (let i = 0; i < 4 + F * 2; i++) patch(g, b, PI + (i % 2 ? 1 : -1) * (.25 + (i * .37 % .8)), .35 + (i * .29 % .8), .07 + (i % 3) * .02, c); }, // a seal pup's grey speckles
+  donuseal(g, b, F, K) { const c = mix(K.a, '#8fa3b8', .5); for (let i = 0; i < 4 + F * 2; i++) patch(g, b, PI + (i % 2 ? 1 : -1) * (.25 + (i * .37 % .8)), .5 + (i * .29 % .7), .07 + (i % 3) * .02, c); },
+  truffowl(g, b, F, K) { const c = dark(K, .22); for (let r = 0; r < 1 + F; r++) for (let i = -1; i <= 1; i++) patch(g, b, PI + (i + (r % 2) * .5) * .5, .5 - r * .4, .1, c); }, // rows of feather tips down its back
+  dripfrog(g, b, F, K) { for (const [a, e, r] of [[PI - .5, .6, .1], [PI + .45, .3, .13], [PI - .1, -.05, .08], [PI + .8, .8, .07]].slice(0, 2 + F)) patch(g, b, a, e, r, pale(K, .5)); }, // pale drops on its back
+};
+
+// The marks of one pet become a single mesh with no ink line of its own: drawn round every patch, the line made them
+// look like buttons.
+function coatMarks(g, sp, body, F, K) {
+  const t = new THREE.Group(), pos = [], nor = []; let mt = null;
+  DETAIL[sp](t, body.r.length ? body : { p: body.p, r: [body.r, body.r, body.r] }, F, K);
+  for (const m of [...t.children]) {
+    if (m.userData.solid) { g.add(m); continue; }
+    m.updateMatrix(); const q = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); q.applyMatrix4(m.matrix);
+    pos.push(...q.attributes.position.array); nor.push(...q.attributes.normal.array); mt = m.material; q.dispose();
+  }
+  if (!mt) return;
+  const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  const m = new THREE.Mesh(q, mt); m.userData.noInk = 1; g.add(m);
+}
+
 const SCALE = [.62, .8, 1];
 export function petModel(sp, form = 0, look = null) {
   if (!BODY[sp]) sp = 'mossbun';
@@ -1738,6 +1775,7 @@ export function petModel(sp, form = 0, look = null) {
   const els = SPECIES[sp]?.el2 ? [SPECIES[sp].el, SPECIES[sp].el2] : [K.el || SPECIES[sp]?.el];
   IRIS = IRISES[els[0]] || IRISES.none; IRIS2 = els[1] ? IRISES[els[1]] : null; // a hybrid's eyes shade from one element into the other
   const A = BODY[sp](g, F, K, X);
+  if (DETAIL[sp] && A.body) coatMarks(g, sp, A.body, F, K);
   const lent = borrowed && part(borrowed, A[FEAT[borrowed].slot], A.fs || 1);
   if (K.el && sp !== 'sizzlet' && A.head) { const h = A.head, hr = h.r[0] || h.r; CHARM[K.el](Grp(g, [h.p[0] - hr * .6, h.p[1] + hr * .72, h.p[2] + hr * .15], [0, 0, .45], hr / .65)); }
   markings(g, A, look?.pat, K);

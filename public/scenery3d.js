@@ -234,7 +234,10 @@ export const PROPS = {
       put(g, new THREE.CylinderGeometry(.012 * s, .012 * s, h, 4), flat('#5fb04a'), x, h / 2, z);
       for (let k = 0; k < 5; k++) ico(g, .034 * s, col, x + Math.cos(k * 1.2566) * .045 * s, h + .01 * s, z + Math.sin(k * 1.2566) * .045 * s).scale.y = .5;
       ico(g, .028 * s, i % 2 ? '#ffe066' : '#ff9a4d', x, h + .025 * s, z); } },
-  lamp(g, s = 1) { put(g, new THREE.CylinderGeometry(.04 * s, .06 * s, 1.1 * s, 6), flat('#5b4636'), 0, .55 * s); put(g, new THREE.BoxGeometry(.2 * s, .05 * s, .2 * s), flat('#5b4636'), 0, 1.24 * s); const l = put(g, new THREE.BoxGeometry(.16 * s, .2 * s, .16 * s), flat('#ffe27a', { emissive: '#ffb547', emissiveIntensity: .8 }), 0, 1.11 * s); l.userData.noInk = true; put(g, new THREE.BoxGeometry(.2 * s, .04 * s, .2 * s), flat('#5b4636'), 0, 1 * s); },
+  lamp(g, s = 1) { put(g, new THREE.CylinderGeometry(.04 * s, .06 * s, 1.1 * s, 6), flat('#5b4636'), 0, .55 * s); put(g, new THREE.BoxGeometry(.2 * s, .05 * s, .2 * s), flat('#5b4636'), 0, 1.24 * s); const l = put(g, new THREE.BoxGeometry(.16 * s, .2 * s, .16 * s), flat('#ffe27a', { emissive: '#ffb547', emissiveIntensity: .8 }), 0, 1.11 * s); l.userData.noInk = true; put(g, new THREE.BoxGeometry(.2 * s, .04 * s, .2 * s), flat('#5b4636'), 0, 1 * s);
+    put(g, new THREE.CylinderGeometry(.07 * s, .1 * s, .08 * s, 6), flat('#8a8794'), 0, .04 * s); put(g, new THREE.CylinderGeometry(.06 * s, .06 * s, .04 * s, 6), flat('#5b4636'), 0, .6 * s); // a stone foot, a collar, a little roof and corner bars round the light
+    const r = put(g, new THREE.ConeGeometry(.17 * s, .1 * s, 4), flat('#5b4636'), 0, 1.31 * s); r.rotation.y = Math.PI / 4; ico(g, .025 * s, '#5b4636', 0, 1.38 * s, 0);
+    for (const x of [-1, 1]) for (const z of [-1, 1]) put(g, new THREE.BoxGeometry(.018 * s, .2 * s, .018 * s), flat('#5b4636'), x * .085 * s, 1.11 * s, z * .085 * s); },
 };
 // w, d: the clear middle. opts.round: a round island; grass: top colour; props: how many things round the rim.
 // ---------- the round deck under the game tables ----------

@@ -84,16 +84,20 @@ export const SP = {
     for (const x of [-.06, .06]) ico(g, .025 * s, '#2e2a3a', x * s, 1.02 * s, .14 * s);
     for (const y of [.58, .7]) ico(g, .03 * s, '#2e2a3a', 0, y * s, .21 * s);
     cyl(g, .18 * s, .18 * s, .06 * s, pickOf(s, 53, ['#e5343b', '#4a7ae0', '#3fa06a']), 0, .82 * s, 0, 10); // a scarf
-    cyl(g, .1 * s, .12 * s, .16 * s, '#2e2a3a', 0, 1.16 * s, 0, 8); cyl(g, .17 * s, .17 * s, .03 * s, '#2e2a3a', 0, 1.09 * s, 0, 10); },
+    cyl(g, .1 * s, .12 * s, .16 * s, '#2e2a3a', 0, 1.16 * s, 0, 8); cyl(g, .17 * s, .17 * s, .03 * s, '#2e2a3a', 0, 1.09 * s, 0, 10);
+    cyl(g, .102 * s, .112 * s, .04 * s, '#e5343b', 0, 1.13 * s, 0, 8); // a band on the hat, and twig arms with two fingers each
+    for (const k of [-1, 1]) { cyl(g, .014 * s, .02 * s, .3 * s, TRUNK, k * .32 * s, .72 * s, 0, 4).rotation.z = -k * 1.1; cyl(g, .01 * s, .012 * s, .1 * s, TRUNK, k * .43 * s, .83 * s, 0, 4).rotation.z = -k * .3; } },
   gifts(g, s = 1) { for (const [x, z, w, h, c, r] of [[0, 0, .34, .3, '#e5343b', '#ffd65a'], [.32, .08, .26, .22, '#4a9ae0', '#ffffff'], [.05, .3, .22, .18, '#3fa06a', '#ff5a6e']]) {
       put(g, G('gb' + w + h, () => new THREE.BoxGeometry(w * s, h * s, w * s)), c, x * s, h / 2 * s, z * s);
       put(g, G('gr' + w + h, () => new THREE.BoxGeometry(w * 1.04 * s, h * 1.05 * s, .05 * s)), r, x * s, h / 2 * s, z * s);
-      put(g, G('gq' + w + h, () => new THREE.BoxGeometry(.05 * s, h * 1.05 * s, w * 1.04 * s)), r, x * s, h / 2 * s, z * s); } },
+      put(g, G('gq' + w + h, () => new THREE.BoxGeometry(.05 * s, h * 1.05 * s, w * 1.04 * s)), r, x * s, h / 2 * s, z * s);
+      for (const k of [-1, 1]) { const b = ico(g, w * .16 * s, r, (x + k * w * .14) * s, (h * 1.05 + w * .08) * s, z * s); b.scale.set(1.2, .7, .6); b.rotation.z = k * .5; } } }, // a bow on each
   // spring
   blossom(g, s = 1) { const c = pickOf(s, 97, ['#ffc1dc', '#ffd9ea', '#ffb0cf']); leafTree(g, s, c, '#ffffff', '#ffe9f3');
     for (const [x, z] of [[.34, .24], [-.3, .3], [.12, -.38], [-.38, -.1]]) { const p = ico(g, .04 * s, c, x * s, .012, z * s); p.scale.y = .25; } }, // petals fallen on the grass
   tulips(g, s = 1) { for (let i = 0; i < 5; i++) { const a = i * 1.26 + s, x = Math.cos(a) * .16 * s, z = Math.sin(a) * .16 * s, c = ['#ff5a6e', '#ffd65a', '#ff9fd0', '#c9a8ff', '#ff8a4a'][i];
-      cyl(g, .014 * s, .014 * s, .26 * s, '#5fb04a', x, .13 * s, z, 4); const b = cyl(g, .065 * s, .04 * s, .11 * s, c, x, .29 * s, z, 6); b.scale.z = .8; } },
+      cyl(g, .014 * s, .014 * s, .26 * s, '#5fb04a', x, .13 * s, z, 4); const b = cyl(g, .065 * s, .04 * s, .11 * s, c, x, .29 * s, z, 6); b.scale.z = .8;
+      const lf = cone(g, .035 * s, .2 * s, '#4a9a45', x + Math.cos(a + 1) * .04 * s, .1 * s, z + Math.sin(a + 1) * .04 * s, 4); lf.scale.z = .4; lf.rotation.set(Math.sin(a + 1) * .35, -a, -Math.cos(a + 1) * .35); } }, // a pointed leaf by each stalk
   // summer
   sunflower(g, s = 1) { for (const [x, z, h] of [[0, 0, 1], [.26, .1, .75]]) { cyl(g, .025 * s, .03 * s, .8 * h * s, '#5fa646', x * s, .4 * h * s, z * s, 5);
       const f = new THREE.Group(); f.position.set(x * s, .82 * h * s, (z + .02) * s); f.rotation.x = -.35; g.add(f);
@@ -110,8 +114,12 @@ export const SP = {
     for (const x of [-.17, .13]) { const t = put(g, G('jm', () => new THREE.BoxGeometry(1, 1, 1)), '#ff8a1c', x * r, r * .46, r * .95); t.scale.set(r * .11, r * .1, r * .1); } }, // two teeth
   spooktree(g, s = 1) { cyl(g, .08 * s, .13 * s, 1 * s, '#5b4636', 0, .5 * s);
     for (const [y, a, l] of [[.7, .6, .45], [.85, -.7, .4], [.55, 2.4, .35], [.95, 3.6, .3]]) { const b = cyl(g, .025 * s, .045 * s, l * s, '#5b4636', Math.cos(a) * l * .4 * s, y * s, Math.sin(a) * l * .4 * s, 4); b.rotation.set(Math.sin(a) * .9, 0, -Math.cos(a) * .9); }
-    ico(g, .07 * s, '#ff9a2c', .2 * s, .8 * s, .1 * s); },
-  candles(g, s = 1) { for (const [x, z, h] of [[0, 0, .3], [.14, .1, .2], [-.12, .12, .24]]) { cyl(g, .045 * s, .045 * s, h * s, '#fff4e2', x * s, h / 2 * s, z * s, 6); ico(g, .04 * s, '#ffc93c', x * s, (h + .05) * s, z * s).scale.y = 1.6; } },
+    ico(g, .07 * s, '#ff9a2c', .2 * s, .8 * s, .1 * s);
+    cyl(g, .13 * s, .2 * s, .1 * s, '#5b4636', 0, .05 * s, 0, 6); const hole = ico(g, .07 * s, '#2e2a3a', 0, .42 * s, .085 * s); hole.scale.set(.8, 1.2, .5); // roots, and a hollow with two eyes peeping out
+    for (const x of [-.022, .022]) ico(g, .012 * s, '#ffe066', x * s, .43 * s, .118 * s); },
+  candles(g, s = 1) { for (const [x, z, h] of [[0, 0, .3], [.14, .1, .2], [-.12, .12, .24]]) { cyl(g, .045 * s, .045 * s, h * s, '#fff4e2', x * s, h / 2 * s, z * s, 6); ico(g, .04 * s, '#ffc93c', x * s, (h + .05) * s, z * s).scale.y = 1.6;
+      cyl(g, .052 * s, .048 * s, .03 * s, '#f6e6c8', x * s, (h - .02) * s, z * s, 6); ico(g, .018 * s, '#f6e6c8', (x + .045) * s, (h - .07) * s, (z + .01) * s).scale.y = 1.8; } // melted wax round the top and a drip down the side
+    cyl(g, .26 * s, .28 * s, .025 * s, '#8a8794', .01 * s, .0125 * s, .07 * s, 8); },
 };
 
 // ---------- the looks ----------

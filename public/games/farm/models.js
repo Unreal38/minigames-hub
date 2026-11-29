@@ -766,12 +766,18 @@ const BUILD = {
     cyl(g, .16, .16, .1, 6, C.leafL, .25, 0, .2); put(g, G('Octahedron', .07, 0), M(C.pink), .25, .15, .2);
     ico(g, .16, C.stoneD, -.8, .08, .3); ico(g, .12, C.stone, .6, .08, -.7);
     for (const [x, z] of [[-.6, -.6], [-.72, -.48]]) cone(g, .05, .5, 4, C.leafD, x, 0, z);
+    // the detail pass: a ring of mixed stones, cattails, more lily pads and a goldfish near the top of the water
+    for (let i = 0; i < 9; i++) { const a = i * .7 + .2; put(g, G('Dodecahedron', .09 + (i % 3) * .03, 0), M(i % 2 ? C.stoneD : '#b9b6bf'), Math.cos(a) * .88, .07, Math.sin(a) * .88).rotation.set(i, i * 2, 0); }
+    for (const [x, z, h] of [[-.5, -.66, .5], [-.66, -.4, .42], [.62, .5, .46]]) { cyl(g, .012, .012, h, 4, C.leafD, x, 0, z); cyl(g, .03, .03, .12, 6, C.woodD, x, h - .04, z); }
+    cyl(g, .12, .12, .095, 6, C.leaf, -.3, 0, -.15); cyl(g, .09, .09, .097, 6, C.leafL, -.05, 0, .46); put(g, G('Octahedron', .05, 0), M(C.white), -.05, .13, .46);
+    const fi = grp(g, .22, .083, -.34); fi.rotation.y = .7; put(fi, G('Octahedron', .07, 0), M('#ff8a3c')).scale.set(1.6, .2, .7); put(fi, G('Octahedron', .04, 0), M('#ff8a3c'), -.13, 0, 0).scale.set(1, .2, 1.2);
   },
   bench(g) {
     for (const z of [-.1, 0, .1]) box(g, .84, .05, .09, C.wood, 0, .28, z);
     for (const y of [.42, .56]) box(g, .84, .1, .05, C.wood, 0, y, -.17);
     for (const x of [-.34, .34]) { box(g, .08, .28, .3, C.woodD, x); box(g, .07, .7, .06, C.woodD, x, 0, -.18); box(g, .08, .05, .3, C.woodD, x, .43, -.02); }
     box(g, .22, .03, .2, C.pink, -.2, .33, 0);                   // a cushion
+    box(g, .9, .04, .07, C.woodD, 0, .66, -.17); for (const x of [-.34, .34]) { ico(g, .018, C.iron, x, .47, -.14); ico(g, .018, C.iron, x, .61, -.14); cyl(g, .05, .06, .03, 6, C.stoneD, x, 0, .1); } // a top rail, bolts and stone pads under the legs
   },
   rock(g) { // a boulder with two smaller stones, a cushion of moss on top, pebbles and a little flower
     put(g, G('Dodecahedron', .34, 0), M(C.stone), 0, .2, 0).scale.set(1.2, .8, 1);
@@ -783,6 +789,10 @@ const BUILD = {
   fountain(g, live) {
     cyl(g, .92, .96, .3, 8, C.stone); cyl(g, .8, .8, .34, 8, C.water);
     cyl(g, .16, .22, .8, 6, C.stoneD, 0, .3); cyl(g, .46, .3, .12, 8, C.stone, 0, 1.0); cyl(g, .38, .38, .14, 8, C.water, 0, 1.02);
+    // the detail pass: coping stones round the rim, moss, a lily pad and four little spouts under the bowl
+    for (let i = 0; i < 8; i++) { const a = i * .7854 + .3927; box(g, .34, .05, .13, i % 2 ? C.stoneD : '#b9b6bf', Math.sin(a) * .86, .3, Math.cos(a) * .86).rotation.y = a; }
+    for (let i = 0; i < 4; i++) { const a = i * 1.5708 + .7854; box(g, .07, .07, .1, C.stoneD, Math.sin(a) * .34, .98, Math.cos(a) * .34).rotation.y = a; }
+    dome(g, .1, C.leaf, .62, .35, .58, .5); cyl(g, .1, .1, .345, 6, C.leafL, .5, 0, .2); cyl(g, .2, .26, .06, 6, C.stone, 0, .3);
     if (!live) PARTS.fountain(g);
   },
   windmill(g, live) {
@@ -806,6 +816,10 @@ const BUILD = {
     ico(g, .26, C.cream, 0, .76, 0, 1); ico(g, .2, C.cream, 0, 1.1, .04, 1);
     for (const x of [-.12, .12]) cone(g, .07, .2, 4, C.cream, x, 1.22);
     put(g, G('Octahedron', .07, 0), MX('glow', '#8fe3f5', { emissive: '#8fe3f5', emissiveIntensity: .8 }), 0, .42, .29);
+    // the detail pass: paws, a curled tail, eyes and a nose, a capped plinth with a brass plate, and moss creeping over the step
+    for (const x of [-.1, .1]) { ico(g, .07, C.cream, x, .56, .2); ico(g, .022, C.stoneD, x * .75, 1.13, .225); } ico(g, .016, C.stoneD, 0, 1.07, .235);
+    cone(g, .06, .3, 5, C.cream, .22, .5, -.18).rotation.set(-.6, 0, -.9); box(g, .6, .05, .6, C.stoneD, 0, .47); box(g, .26, .1, .02, C.brass, 0, .27, .275);
+    dome(g, .12, C.leaf, -.3, .2, .28, .5); dome(g, .08, C.leafL, .3, .2, -.3, .5); tuft(g, .4, .36, .8);
   },
   glow(g, live) { // a stepped stone foot, an iron post with a collar and three prongs that cradle the crystal, and shards growing at the foot
     cyl(g, .15, .19, .08, 6, C.stoneD); cyl(g, .09, .12, .07, 6, C.stone, 0, .08); cyl(g, .028, .034, .42, 5, C.iron, 0, .15); cyl(g, .05, .05, .04, 6, C.brass, 0, .32); cyl(g, .075, .04, .05, 6, C.iron, 0, .55);
@@ -821,7 +835,7 @@ const BUILD = {
     cyl(g, .4, .44, .1, 6, C.woodD); cyl(g, .09, .09, 1.3 + up, 6, C.straw, 0, .1);
     cyl(g, .32, .32, .08, 6, C.lilac, .12, .6);
     box(g, .3, .22, .3, C.wood, .2, .1, .2);
-    if (lv < 2) { cyl(g, .28, .28, .08, 6, C.pink, -.08, 1.36); ico(g, .07, C.yellow, -.3, .9, .1); box(g, .012, .4, .012, C.cream, -.3, .96, .1); return; }
+    if (lv < 2) { cyl(g, .28, .28, .08, 6, C.pink, -.08, 1.36); cyl(g, .2, .22, .025, 6, '#ffd9e4', -.08, 1.44); cyl(g, .097, .097, .03, 6, sisal, 0, .42); cyl(g, .097, .097, .03, 6, sisal, 0, .9); ico(g, .07, C.yellow, -.3, .9, .1); box(g, .012, .4, .012, C.cream, -.3, .96, .1); return; }
     for (const y of [.22, .42, .82, 1.02, 1.22, ...(lv >= 3 ? [1.44, 1.64] : [])]) cyl(g, .097, .097, .03, 6, sisal, 0, y); // rope wound round the post
     put(g, G('Cylinder', .075, .075, .04, 8), M('#5a3a2e'), .2, .2, .35).rotation.x = Math.PI / 2; box(g, .32, .03, .32, C.woodD, .2, .32, .2); // the den at the foot has a round door
     cyl(g, .045, .045, .5, 6, C.straw, .36, .1, -.14); cyl(g, .05, .05, .03, 6, sisal, .36, .3, -.14); // a second leg under the platform
@@ -886,10 +900,14 @@ const BUILD = {
   picnic(g) {
     for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) box(g, .22, .02, .22, (i + j) % 2 ? C.red : C.white, -.33 + i * .22, 0, -.33 + j * .22);
     box(g, .26, .16, .2, C.wood, .15, .02, .1); box(g, .28, .03, .06, C.woodD, .15, .2, .1); ico(g, .06, C.red, -.2, .08, -.1); ico(g, .06, C.yellow, -.1, .08, .2); cyl(g, .1, .1, .02, 8, C.white, -.22, .02, .18);
+    // the detail pass: a handle on the basket, a sandwich on a second plate, an apple, a bottle and a napkin
+    put(g, G('Torus', .1, .015, 4, 8, Math.PI), M(C.woodD), .15, .2, .1); cyl(g, .1, .1, .02, 8, C.white, .22, .02, -.22); const sw = cone(g, .07, .04, 3, '#f4d9a0', .22, .04, -.22); sw.rotation.y = .4; box(g, .08, .012, .05, C.leafL, .22, .055, -.22).rotation.y = .4;
+    ico(g, .035, C.red, -.22, .07, .18); cyl(g, .035, .035, .14, 6, '#5fb04a', -.3, .02, -.28); cyl(g, .014, .02, .06, 6, '#5fb04a', -.3, .16, -.28); box(g, .1, .012, .1, C.yellow, -.05, .02, -.3).rotation.y = .5;
   },
   birdbath(g) {
     cyl(g, .12, .16, .08, 6, C.stoneD); cyl(g, .05, .06, .4, 6, C.stone, 0, .08); cyl(g, .22, .1, .1, 8, C.stone, 0, .48); cyl(g, .17, .17, .02, 8, C.water, 0, .57);
     ico(g, .06, '#5b8fd6', .14, .66, 0); cone(g, .02, .05, 4, C.yellow, .2, .64, 0).rotation.z = -1.57;
+    cone(g, .025, .08, 4, '#4a7ac0', .08, .63, 0).rotation.z = 1.1; ico(g, .012, C.iron, .17, .68, .045); dome(g, .07, C.leaf, -.1, .08, .08, .5); tuft(g, .16, .12, .7); cyl(g, .012, .012, .1, 4, C.leafD, -.17, 0, -.1); ico(g, .035, C.yellow, -.17, .12, -.1).scale.y = .6; // the bird's tail and eye, moss and a flower at the foot
   },
   haybale(g) { // three bales tied with twine, straw poking out of their ends and loose stalks on the grass
     bale(g, -.05, 0, .06, 0, .36, .21, .26, C.straw); bale(g, .09, 0, -.17, .5, .36, .21, .26, '#dfbd55'); bale(g, 0, .21, -.05, .2, .3, .2, .24, '#f0d67a');
@@ -940,11 +958,17 @@ const BUILD = {
   rainbow(g) {
     ['#e8615a', '#ffb547', '#ffe066', '#7fd08a', '#6fb7e8', '#b79cf0'].forEach((c, i) => { const t = put(g, G('Torus', .86 - i * .08, .045, 4, 12, Math.PI), M(c)); t.position.y = .02; });
     for (const x of [-.8, .8]) { ico(g, .2, C.white, x, .14, 0); ico(g, .15, C.white, x + .12, .12, .14); }
+    for (const x of [-.8, .8]) { ico(g, .16, C.white, x - .14, .1, -.12); ico(g, .12, C.white, x + .02, .28, .04); ico(g, .1, '#eef6ff', x - .2, .08, .12); } // fuller clouds at each foot
   },
   treehouse(g) {
     cyl(g, .2, .28, 1.3, 6, C.woodD); box(g, 1.2, .08, 1.2, C.wood, 0, 1.1); box(g, .8, .6, .8, '#f4e3c1', 0, 1.18); put(g, gable(1.0, .4, 1.0), M(C.red), 0, 1.78, 0);
     box(g, .2, .29, .04, C.woodD, 0, 1.19, .41); ico(g, .5, C.leaf, -.6, 1.7, -.4); ico(g, .45, C.leafD, .6, 1.9, -.3); ico(g, .4, C.leafL, 0, 2.3, -.2);
     for (let i = 0; i < 5; i++) box(g, .3, .04, .05, C.wood, 0, .15 + i * .2, .62); for (const x of [-.14, .14]) box(g, .04, 1.1, .04, C.woodD, x, 0, .62);
+    // the detail pass: windows, railings, a lantern by the door, a pennant, a rope swing and a fuller crown
+    win(g, .4, 1.4, 0, .24, .22, Math.PI / 2); win(g, 0, 1.4, -.4, .24, .22, Math.PI); ico(g, .018, C.yellow, .06, 1.33, .44); lantern(g, .26, 1.52, .43, .8);
+    for (const x of [-.56, .56]) { for (const z of [-.56, .56]) box(g, .05, .3, .05, C.woodD, x, 1.18, z); box(g, .04, .04, 1.12, C.woodD, x, 1.42, 0); } box(g, 1.12, .04, .04, C.woodD, 0, 1.42, -.56);
+    lumps(g, [[.36, C.leafL, -.3, 2.1, .3], [.34, C.leaf, .5, 1.6, .4], [.3, C.leafD, -.72, 1.95, .1], [.28, C.leafL, .4, 2.25, -.1]]); pennant(g, .32, 2.0, 0, C.yellow, .4, .8);
+    for (const x of [-.52, -.36]) box(g, .012, .62, .012, C.cream, x, .5, .5); box(g, .22, .03, .1, C.wood, -.44, .48, .5);
   },
   palbench(g) { // a slatted bench for two with armrests, a curved back with a heart in the middle, and a cushion each
     for (const z of [-.1, .02, .14]) box(g, .86, .045, .1, C.pink, 0, .3, z);
@@ -1071,9 +1095,13 @@ const BUILD = {
     const m = GOLDM(); put(g, G('Icosahedron', .25, 1), m, 0, .56, 0).scale.set(1, .95, 1.1); put(g, G('Icosahedron', .19, 1), m, 0, .92, .06);
     for (const x of [-.11, .11]) { put(g, G('Cone', .07, .2, 4), m, x, 1.12, .04); put(g, G('Icosahedron', .07, 0), m, x * 1.2, .34, .2); }
     const tail = put(g, G('Cone', .06, .3, 4), m, 0, .6, -.3); tail.rotation.x = -.9;
+    // the detail pass: eyes, a red collar with a blue gem, a gold band round the plinth and coins at its feet
+    for (const x of [-.07, .07]) put(g, G('Icosahedron', .022, 0), M(C.goldD), x, .95, .235); put(g, G('Torus', .15, .025, 4, 10), M(C.red), 0, .76, .03).rotation.x = Math.PI / 2; put(g, G('Octahedron', .04, 0), M('#6ecbff'), 0, .72, .19);
+    box(g, .6, .03, .6, C.gold, 0, .255); for (const [x, z] of [[.2, .22], [-.22, .18], [.23, -.1]]) cyl(g, .05, .05, .015, 8, C.gold, x, .3, z);
   },
   balloon(g, live) {
     cyl(g, .2, .24, .1, 6, C.stoneD); box(g, .1, .1, .1, C.iron, 0, .1); // the weight it is tied to
+    for (const [x, z] of [[.16, .08], [-.14, .12], [-.02, -.18]]) ico(g, .07, C.straw, x, .13, z).scale.y = .8; tuft(g, .24, -.1, .8); // sandbags round the weight
     if (!live) PARTS.balloon(g);
   },
   coinfount(g, live) {
@@ -1091,6 +1119,7 @@ const BUILD = {
   miniwheel(g, live) {
     box(g, .7, .08, .4, C.woodD); for (const x of [-.22, .22]) { const l = box(g, .07, .86, .07, C.wood, x, .06, -.06); l.rotation.z = x * 1.1; }
     put(g, G('Cylinder', .4, .4, .05, 12), M(C.gold), 0, .78, -.02).rotation.x = Math.PI / 2; put(g, G('Cone', .07, .16, 4), M(C.red), 0, 1.22, .04).rotation.z = Math.PI;
+    put(g, G('Cylinder', .1, .1, .03, 8), M(C.woodD), 0, .78, -.055).rotation.x = Math.PI / 2; for (const r of [.785, -.785]) put(g, G('Box', .76, .05, .02), M(C.goldD), 0, .78, -.05).rotation.z = r; // the back of the wheel: spokes and a hub
     if (!live) PARTS.miniwheel(g);
   },
   // The Farm Journal set (journal.js): one decoration for each chapter. (jvane is the Prize Pumpkin and jscope the
