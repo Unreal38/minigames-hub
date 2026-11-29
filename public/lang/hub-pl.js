@@ -43,7 +43,7 @@ export const OPT_PL = {
   '1 against 1': '1 na 1', '2 against 2': '2 na 2', 'One rack': 'Jedna partia', 'Shot timer': 'Czas na uderzenie',
   Cards: 'Karty', 'Time to dress up': 'Czas na przebranie', 'On the runway': 'Na wybiegu', 'Names shown': 'Imiona widoczne', 'Secret walk': 'Tajny wybieg',
   Sneaks: 'Łasuchy', Auto: 'Automatycznie', 'Talk at meetings': 'Rozmowa na naradzie', 'Chores each': 'Prace na osobę', 'Time between lulls': 'Odstęp między uśpieniami', 'The ferry shows': 'Prom pokazuje', 'Their side': 'Stronę gracza', Nothing: 'Nic', 'Pawprint clues': 'Tropy łap',
-  Rounds: 'Rundy', 'Players on the trail': 'Gracze na szlaku', 'Time to write': 'Czas na pisanie', Categories: 'Kategorie', Letters: 'Litery', Easy: 'Łatwe', 'With Ł, Ś, Ż': 'Także Ł, Ś, Ż', 'Extra category: Pet Farm pet': 'Dodatkowa kategoria: zwierzak z Farmy',
+  Rounds: 'Rundy', 'Players in the brawl': 'Gracze w bitwie', 'Players on the trail': 'Gracze na szlaku', 'Time to write': 'Czas na pisanie', Categories: 'Kategorie', Letters: 'Litery', Easy: 'Łatwe', 'With Ł, Ś, Ż': 'Także Ł, Ś, Ż', 'Extra category: Pet Farm pet': 'Dodatkowa kategoria: zwierzak z Farmy',
   'Time to draw': 'Czas na rysunek', 'Words in': 'Język haseł', Polski: 'Polski', English: 'English', 'Words about': 'Tematyka haseł', Everything: 'Wszystko', Animals: 'Zwierzęta', Food: 'Jedzenie', Things: 'Przedmioty',
   'Nature and places': 'Przyroda i miejsca', 'People and tales': 'Ludzie i bajki', 'Rides and play': 'Pojazdy i zabawa', 'Pet Farm pets': 'Zwierzaki z farmy', 'Letter hints': 'Podpowiedzi liter',
   'Wins to take the match': 'Wygrane do zwycięstwa', Arena: 'Arena', 'Mossy Woods': 'Omszały Las', 'Pebble Ridge': 'Kamykowa Grań', 'Sweet Shop': 'Wyspa Słodyczy', 'Crumbling edge': 'Kruszący się brzeg', 'Players in the maze': 'Gracze w labiryncie',
@@ -726,6 +726,20 @@ export const GAMES_PL = {
       <li>Wygrywa ten, kto <b>pierwszy pozbędzie się kart</b>, a pozostali zajmują miejsca według liczby kart w ręce: im mniej, tym lepiej. Przy ustawieniu <b>Koniec gry: Gramy do ostatniego</b> gra toczy się dalej, miejsca idą w kolejności pozbywania się kart, a przegrywa ten, kto zostanie z kartami.</li>
       <li>Monety zależą od zajętego miejsca: <b>10 za 1. miejsce</b>, aż do 1 za ostatnie.</li>
       <li>Gdy minie czas na ruch, za ciebie zagra bot. Skróty: <b>Enter</b> kładzie pasującą kartę, <b>D</b> dobiera (albo bierze karty, albo czeka), <b>K</b> zatrzymuje dobraną kartę, <b>1–4</b> wybierają kolor, <b>5–9 i 0</b> wybierają żądanie, <b>M</b> mówi „Makao!”, a <b>C</b> łapie.</li>
+    </ol>`,
+  },
+  beacon: {
+    name: 'Bitwa o Latarnię', start: 'Zapal latarnie', openSeat: 'Jeśli nikt nie usiądzie, do drużyny dołączy tu bot',
+    pitch: 'Dwie drużyny zwierzaków z Farmy walczą na mglistej wyspie w zatoce. Pchaj ścieżki z pomocnikami, burz Wieże i rozbij Latarnię rywali.',
+    howto: `Dwie drużyny zwierzaków z Farmy walczą na mglistej wyspie w zatoce. Wybierz bohatera, idź ścieżkami razem z małymi pomocnikami, zburz Wieże rywali i pierwszy rozbij ich Latarnię. 6 miejsc to 3 na 3, a 10 miejsc to 5 na 5.`,
+    rules: `<ol>
+      <li>Gracze dzielą się na <b>Niebieskich</b> i <b>Czerwonych</b>: 3 na 3 na dwóch ścieżkach (6 miejsc) albo 5 na 5 na trzech (10 miejsc). Puste miejsca zajmują boty. Potem każdy po cichu wybiera <b>bohatera</b>; w drużynie każdy zwierzak może być tylko raz.</li>
+      <li><b>Kliknij ziemię</b> (albo prawy przycisk), żeby iść, i kliknij rywala, żeby go zaatakować. Twój zwierzak ma trzy moce: <b>Q</b> i <b>E</b> zależą od gatunku, a <b>R</b> od żywiołu. Naciśnij klawisz, wyceluj i kliknij. Na telefonie przeciągnij od przycisku mocy, żeby wycelować.</li>
+      <li>Żywioły biją się w kółko: <b>Fala</b> bije Żar, <b>Żar</b> bije Liść, <b>Liść</b> bije Kamień, <b>Kamień</b> bije Iskrę, a <b>Iskra</b> bije Falę. Moc przeciw żywiołowi, który bije, trafia mocniej.</li>
+      <li>Ścieżkami idą falami małe <b>pomocniki</b>. Pokonuj je i <b>obozy</b> dzikich zwierzaków, żeby zdobywać żołędzie, a wydawaj je w sklepie w swoim domu (<b>B</b>). Małe przedmioty składają się w duże; gwiazdka pokazuje dobry następny zakup dla twojej roli.</li>
+      <li>Wyspę spowija mgła: widzisz tylko to, co widzi twoja drużyna. Wysoka trawa ukrywa zwierzaki. <b>F</b> sadzi Nasiono latarenki, które rozjaśnia mgłę, a <b>1–3</b> wysyłają drużynie sygnał (Naprzód, Uwaga, Pomocy). Pokonany zwierzak odlatuje do domu w balonie i po chwili wraca.</li>
+      <li>Na każdej ścieżce stoją <b>Wieże</b>, które strzelają do rywali w pobliżu. Zburz je, żeby dojść do <b>Latarni</b> rywali. Rozbij ją, a twoja drużyna wygrywa. O <b>15:00</b> przychodzi sztormowy przypływ i budowle dostają podwójne obrażenia. O <b>25:00</b> wygrywa drużyna, której Wieże i Latarnia mają więcej serc.</li>
+      <li>Zwycięzcy dostają monety za <b>1. miejsce</b>, a druga drużyna za 2. Mecze z botami nie liczą się do rankingów.</li>
     </ol>`,
   },
   siege: {
