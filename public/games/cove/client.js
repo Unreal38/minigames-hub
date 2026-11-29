@@ -103,7 +103,7 @@ export function mount(app, ctx) {
     S.seats.forEach((p, i) => {
       const el = tagEls[i]; if (!el) return;
       el.classList.toggle('now', i === S.turn && S.stage === 'play');
-      setHtml(el.querySelector('.plate .cnt'), `${I.boat}${S.left[i].length}`);
+      setHtml(el.querySelector('.plate .cnt'), `${I.boat}${leftOf(i).length}`);
       setHtml(el.firstElementChild, S.stage === 'setup' && S.ready[i] ? `<span>${L('Ready!', 'Gotowe!')}</span>` : '');
     });
     for (const el of tagEls) el._w = el.offsetWidth;
@@ -115,7 +115,7 @@ export function mount(app, ctx) {
     if (!S || S.stage === 'setup') { setHtml(el, ''); return; }
     const mine = S.me >= 0 ? S.me : 0, order = [1 - mine, mine];
     setHtml(el, order.map(i => {
-      const left = S.left[i].slice(), p = S.seats[i];
+      const left = leftOf(i).slice(), p = S.seats[i];
       const pips = S.lens.map(len => { const k = left.indexOf(len), up = k >= 0; if (up) left.splice(k, 1); return `<i class="${up ? '' : 'gone'}" style="--n:${len};--c:${esc(p.color)}"></i>`; }).join('');
       return `<div class="row${i === mine ? ' own' : ''}"><b>${i === S.me ? L('Your boats', 'Twoje łódki') : nameOf(i)}</b><span class="pips">${pips}</span></div>`;
     }).join(''));
@@ -194,8 +194,14 @@ export function mount(app, ctx) {
     }
   }
 
+  // A sinking shot changes the boats left the moment it is fired, but the coconut is still in the air for FLY ms: the
+  // tags and fleets keep the old count until it lands (Kuba, 2026-11-29).
+  let oldLeft = null, landAt = 0;
+  const leftOf = i => (oldLeft && performance.now() < landAt ? oldLeft[i] : null) || S.left[i];
+
   function update(s) {
     if (destroyed) return;
+    if (S && s.gid === gid && s.mv !== S.mv && String(s.left) !== String(S.left)) { oldLeft = S.left; landAt = performance.now() + FLY; later(() => S && render(), FLY + 20); }
     const fresh = s.gid !== gid, was = S ? S.turn + '/' + S.stage + '/' + S.mv : '', wasStage = S?.stage;
     S = s;
     if (fresh) {

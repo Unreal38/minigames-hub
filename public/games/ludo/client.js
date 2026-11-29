@@ -127,12 +127,23 @@ export function mount(app, ctx) {
     return `${L('Move', 'Ruch o')} ${m.to - m.from} · ${tail}`;
   }
 
+  // The server moves the pawn (and knocks any pawn it lands on back to the yard) as soon as the move is made, while the
+  // board still walks it there: the list keeps the old pawns until the walk is over (Kuba, 2026-11-29).
+  let moveN = -1, moveEnd = 0, oldToks = null, listTimer = 0;
+  const shownToks = i => (oldToks && performance.now() < moveEnd ? oldToks[i] : null) || S.seats[i].toks;
+  function noteMove(prev, s) {
+    if (!s.move || s.move.n === moveN) return;
+    moveN = s.move.n; oldToks = prev ? prev.seats.map(p => p.toks) : null;
+    moveEnd = performance.now() - (s.move.ago || 0) + (s.move.ms || 0);
+    clearTimeout(listTimer); listTimer = setTimeout(() => !destroyed && renderList(), Math.max(0, moveEnd - performance.now()) + 30);
+  }
+
   // ----- rendering -----
   function renderList() {
     if (!S) return;
     setHtml($('lu-list'), S.seats.map((p, i) => {
-      const now = i === S.turn && S.ph === 'play', home = p.toks.filter(t => t === HOME).length, yard = p.toks.filter(t => t < 0).length;
-      const dots = p.toks.map(t => `<u class="${t === HOME ? 'h' : t < 0 ? 'y' : 'b'}" style="--c:${esc(p.col)}"></u>`).sort().join('');
+      const toks = shownToks(i), now = i === S.turn && S.ph === 'play', home = toks.filter(t => t === HOME).length, yard = toks.filter(t => t < 0).length;
+      const dots = toks.map(t => `<u class="${t === HOME ? 'h' : t < 0 ? 'y' : 'b'}" style="--c:${esc(p.col)}"></u>`).sort().join('');
       return `<li class="${pbRowCls(p.fl)} ${now ? 'now' : ''}${i === S.me ? ' me' : ''}" title="${L(`${home} home, ${yard} in the yard`, `w domku: ${home}, w bazie: ${yard}`)}">${avatarHtml(p.color, p.av, 30, frameCls(p.fl))}<i class="sw" style="background:${esc(p.col)}"></i><b>${nameHtml(p.name, p.fl)}</b><span class="dots">${dots}</span>${rowBg(p.fl)}</li>`;
     }).join(''));
     pbRows($('lu-list'));
@@ -200,6 +211,7 @@ export function mount(app, ctx) {
   function update(s) {
     if (destroyed) return;
     const fresh = s.gid !== gid, prev = S ? S.turn + S.stage : '';
+    if (!fresh) noteMove(S, s); else { moveN = s.move?.n ?? -1; oldToks = null; }
     S = s;
     if (fresh) {
       gid = s.gid; hideResults(); clearTimeout(resultsTimer); lastTick = -1;

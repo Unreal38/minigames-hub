@@ -100,8 +100,8 @@ export function mount(app, ctx) {
     S.seats.forEach((p, i) => {
       const el = tagEls[i]; if (!el) return;
       el.classList.toggle('now', i === S.turn && S.ph === 'play' && S.stage !== 'deal');
-      el.classList.toggle('lead', S.ph === 'play' && p.score > 0 && p.score === Math.max(...S.seats.map(x => x.score)));
-      setHtml(el.querySelector('.plate .cnt'), `${I.pair}${p.score}`);
+      el.classList.toggle('lead', S.ph === 'play' && scoreOf(i) > 0 && scoreOf(i) === Math.max(...S.seats.map((_, k) => scoreOf(k))));
+      setHtml(el.querySelector('.plate .cnt'), `${I.pair}${scoreOf(i)}`);
       const b = bubbles.get(i);
       setHtml(el.firstElementChild, b && b.until > now ? b.html : '');
     });
@@ -119,7 +119,7 @@ export function mount(app, ctx) {
   function renderDock() {
     const el = $('pr-dock');
     if (!S || S.ph !== 'play') { setHtml(el, ''); layout(); return; }
-    const p = me(), mine = p ? `<span class="pr-mine">${I.pair}<b>${pts(p.score)}</b></span>` : '';
+    const p = me(), mine = p ? `<span class="pr-mine">${I.pair}<b>${pts(scoreOf(S.me))}</b></span>` : '';
     const left = `<span class="pr-left">${L(`${S.left} left`, `zostało: ${S.left}`)}</span>`;
     let say;
     if (S.stage === 'deal') say = `<span class="pr-wait"><span>${L('Laying out the cards…', 'Rozkładanie kart…')}</span></span>`;
@@ -185,8 +185,15 @@ export function mount(app, ctx) {
     }
   }
 
+  // A found pair scores the moment the second card is picked, while it is still turning over: the counts wait for the
+  // flip (Kuba, 2026-11-29: the score jumping early gave the pair away).
+  const FLIP_MS = 420;
+  let oldScores = null, scoreAt = 0;
+  const scoreOf = i => (oldScores && performance.now() < scoreAt ? oldScores[i] : null) ?? S.seats[i].score;
+
   function update(s) {
     if (destroyed) return;
+    if (S && s.gid === gid && s.seats.some((p, i) => p.score > (S.seats[i]?.score ?? 0))) { oldScores = S.seats.map(p => p.score); scoreAt = performance.now() + FLIP_MS; setTimeout(() => !destroyed && S && render(), FLIP_MS + 20); }
     const fresh = s.gid !== gid, was = S ? S.turn + '/' + S.stage + '/' + S.mv : '';
     S = s;
     if (fresh) {
