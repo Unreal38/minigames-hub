@@ -1303,13 +1303,14 @@ function onMsg(m) {
     st.onMe?.(); emojiPaint();
     setPeekHost(m.me.admin); paintSkyWx(); // the season and weather previews work for hosts only
     if (!!m.me.admin !== !!st.noticeAdmin) { st.noticeAdmin = !!m.me.admin; send({ t: 'notice' }); } // a host just logged in (or out): with or without the hosts' extras
-    if (m.gain) {
+    const skyWas = st.skyWas;
+    if (m.gain) afterResults(() => {
       const cg = m.gain.coins | 0;
       const pl = m.gain.place;
       toast(`${m.gain.win ? L('Win! ', 'Wygrana! ') : pl > 1 && m.gain.of > 1 ? `${ord(pl)} ${L('place', 'miejsce')} · ` : ''}+${m.gain.xp} XP${cg ? ` · ${cg > 0 ? '+' : '−'}${cnt(Math.abs(cg), 'coin', 'coins', 'moneta', 'monety', 'monet')}` : ''}${m.gain.solo ? L(` · solo, not ranked, pays ${m.gain.pay}%`, ` · gra solo, bez rankingu: ${m.gain.pay}% nagrody`) : `${m.gain.ranked === false ? L(' · played with bots, not ranked', ' · gra z botami, bez rankingu') : ''}${m.gain.pay < 100 ? L(` · bots pay ${m.gain.pay}%`, ` · boty: ${m.gain.pay}% nagrody`) : ''}`}`);
       if (m.gain.levelUp) { sfx.join(); toast(`<span class="tic">${rankIcon(rankOf(m.me.level).icon)}</span> ${L('Level', 'Poziom')} ${m.me.level}: ${esc(rankOf(m.me.level).name)}`); }
-      if (st.skyWas && m.me.sky?.stars > st.skyWas.stars) { sfx.win?.(); toast(`★ ${L('A new star! Light it in Profile › Your sky.', 'Nowa gwiazda! Zapal ją w: Profil › Twoje niebo.')}`); }
-    }
+      if (skyWas && m.me.sky?.stars > skyWas.stars) { sfx.win?.(); toast(`★ ${L('A new star! Light it in Profile › Your sky.', 'Nowa gwiazda! Zapal ją w: Profil › Twoje niebo.')}`); }
+    });
     if (st.view === 'plaza') st.plaza?.me();
     if (st.view === 'hub') { if (adopted) renderHub(); else { paintMe(); mountSkyHero(); } } else if (st.view === 'lobby') renderLobby(); else if (st.view === 'farm') st.farm?.me(); else if (st.view === 'hay') st.hay?.me(); else if (st.view === 'pop') st.pop?.me(); else if (st.view === 'mj') st.mj?.me();
     if (m.me.user !== st.dailyFor) { st.dailyFor = m.me.user; if (st.view === 'hub' || st.daily) send({ t: 'daily' }); send({ t: 'word' }); send({ t: 'wheel' }); }
@@ -1451,6 +1452,15 @@ function mountWithCss(key, mount) {
   return r;
 }
 function gameCss(key) { for (const [k, links] of gameSheets) for (const l of links) l.disabled = k !== key; }
+
+// The "Win! +6 XP · +10 coins" toast arrives the moment the server scores the match, while the last move may still be
+// playing (Kuba, 2026-11-29). It waits until the game puts its results screen up (games hold that back with afterFx in
+// again.js), or the player leaves the game, or 25 s at most.
+function afterResults(fn) {
+  const t0 = Date.now(), up = () => st.view !== 'game' || !!document.querySelector('.results:not([hidden])') || Date.now() - t0 > 25_000;
+  if (up()) return fn();
+  const id = setInterval(() => { if (up()) { clearInterval(id); fn(); } }, 150);
+}
 
 function mountGame() {
   if (st.game) return Promise.resolve(st.game);

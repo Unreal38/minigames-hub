@@ -4,7 +4,7 @@ import { sfx } from '../../sfx.js';
 import { L, PL, cnt, word } from '../../i18n.js';
 import { avatarHtml } from '../../avatar.js';
 import { tagPlacer, tagFace, tagCls, tagBg } from '../../nametag.js';
-import { againHtml, paidHtml, paintPaid } from '../../again.js';
+import { againHtml, paidHtml, paintPaid, afterFx } from '../../again.js';
 import { reactHtml } from '../../react.js';
 import { nameHtml, titleHtml, frameCls, pbRowCls, pbRows, rowBg } from '../../cosmetics.js';
 
@@ -66,7 +66,7 @@ export function mount(app, ctx) {
   const root = app.querySelector('.mg'), $ = id => root.querySelector('#' + id);
   const canvas = root.querySelector('.g3d'), tagsEl = root.querySelector('.tags'), placer = tagPlacer(tagsEl);
   let S = null, Rm = ctx.room(), scene = null, destroyed = false, gid = null, lastEv = 0, live = null;
-  let tagEls = [], tagKey = '', resultsTimer = 0, bigTimer = 0, endsAt = 0, lastTick = -1, readyAt = 0, power = 0, aiming = false, keys = false, rolling = false, sentAt = 0, turnAt = 0;
+  let tagEls = [], tagKey = '', resultsTimer = 0, doneTimer = 0, doneOk = true, bigTimer = 0, endsAt = 0, lastTick = -1, readyAt = 0, power = 0, aiming = false, keys = false, rolling = false, sentAt = 0, turnAt = 0;
 
   import('./scene3d.js').then(m => {
     if (destroyed) return;
@@ -139,6 +139,15 @@ export function mount(app, ctx) {
     if (!shotSeen.has(sh.n)) shotSeen.set(sh.n, performance.now() - sh.ago);
     return performance.now() < shotSeen.get(sh.n) + sh.ms + 1600 ? sh.pen : 0;
   }
+  // The server also knows at once that a putt will drop (or was the last stroke allowed), but the ball still has to roll
+  // there: the list and the putt panel show "in the hole" / "picked up" only once this screen got that far (Kuba,
+  // 2026-11-29: the tick appearing as the ball set off gave the putt away).
+  function stillRolling(p) {
+    const sh = p?.shot; if (!sh || !(p.sunk || p.out)) return false;
+    if (!shotSeen.has(sh.n)) shotSeen.set(sh.n, performance.now() - sh.ago);
+    return performance.now() < shotSeen.get(sh.n) + sh.ms + 300; // + the backswing the scene shows first
+  }
+  const shownSunk = p => !!p?.sunk && !stillRolling(p), shownOut = p => !!p?.out && !stillRolling(p);
   const shownStrokes = p => p.strokes - pendingPen(p);
   const shownPen = p => (p.pen || 0) - pendingPen(p);
   const penHtml = p => { const n = shownPen(p); return n > 0 ? `<small class="pen" title="${L('Includes', 'W tym')} ${cnt(n, 'penalty stroke', 'penalty strokes', 'uderzenie karne', 'uderzenia karne', 'uderzeń karnych')} ${L('for water', 'za wodę')}">+${n}</small>` : ''; };
@@ -159,8 +168,8 @@ export function mount(app, ctx) {
     const ord = S.seats.map((_, i) => i).sort((a, b) => S.seats[a].total - S.seats[b].total || S.seats[b].wins - S.seats[a].wins || a - b);
     setHtml($('mg-list'), ord.map(i => {
       const p = S.seats[i], playing = S.stage === 'play';
-      const now = playing ? (p.sunk ? `<em class="in">${I.check}${shownStrokes(p)}${penHtml(p)}</em>` : p.out ? `<em class="out" title="${L(`Picked up after ${S.max} strokes, counts as ${S.cap}`, `Podniesiona po ${S.max} uderzeniach, liczy się jako ${S.cap}`)}">${S.cap}</em>` : `<em>${shownStrokes(p)}${penHtml(p)}</em>`) : '';
-      return `<li class="${pbRowCls(p.fl)} ${i === S.me ? 'mg-me' : ''}${playing && S.turn === i ? ' turn' : ''}${playing && (p.sunk || p.out) ? ' fin' : ''}">${avatarHtml(p.color, p.av, 30, frameCls(p.fl))}<b>${nameHtml(p.name, p.fl)}${p.bot && p.human ? L(' (away)', ' (poza grą)') : ''}</b>${now}<span>${done ? vsPar(p.total - par) : '–'}</span>${rowBg(p.fl)}</li>`;
+      const now = playing ? (shownSunk(p) ? `<em class="in">${I.check}${shownStrokes(p)}${penHtml(p)}</em>` : shownOut(p) ? `<em class="out" title="${L(`Picked up after ${S.max} strokes, counts as ${S.cap}`, `Podniesiona po ${S.max} uderzeniach, liczy się jako ${S.cap}`)}">${S.cap}</em>` : `<em>${shownStrokes(p)}${penHtml(p)}</em>`) : '';
+      return `<li class="${pbRowCls(p.fl)} ${i === S.me ? 'mg-me' : ''}${playing && S.turn === i ? ' turn' : ''}${playing && (shownSunk(p) || shownOut(p)) ? ' fin' : ''}">${avatarHtml(p.color, p.av, 30, frameCls(p.fl))}<b>${nameHtml(p.name, p.fl)}${p.bot && p.human ? L(' (away)', ' (poza grą)') : ''}</b>${now}<span>${done ? vsPar(p.total - par) : '–'}</span>${rowBg(p.fl)}</li>`;
     }).join(''));
     pbRows($('mg-list'));
   }
@@ -171,8 +180,8 @@ export function mount(app, ctx) {
     if (el.hidden) return;
     let html;
     if (!my) html = `<p>${L('You are watching. Take a seat for the next hole from the bar above.', 'Oglądasz. Na następny dołek możesz usiąść z paska u góry.')}</p>`;
-    else if (my.sunk) html = `<p class="good">${I.flag}${L(`In the hole in <b>${my.strokes}</b>${penNote(my)}. ${scoreName(my.strokes, S.par).replace('!', '')}. Waiting for the others.`, `W dołku za <b>${my.strokes}</b>${penNote(my)}. ${scoreName(my.strokes, S.par).replace('!', '')}. Czekamy na pozostałych.`)}</p>`;
-    else if (my.out) html = `<p>${L(`Picked up after ${S.max} strokes. That counts as ${S.cap}.`, `Piłka podniesiona po ${S.max} uderzeniach. Liczy się to jako ${S.cap}.`)}</p>`;
+    else if (shownSunk(my)) html = `<p class="good">${I.flag}${L(`In the hole in <b>${my.strokes}</b>${penNote(my)}. ${scoreName(my.strokes, S.par).replace('!', '')}. Waiting for the others.`, `W dołku za <b>${my.strokes}</b>${penNote(my)}. ${scoreName(my.strokes, S.par).replace('!', '')}. Czekamy na pozostałych.`)}</p>`;
+    else if (shownOut(my)) html = `<p>${L(`Picked up after ${S.max} strokes. That counts as ${S.cap}.`, `Piłka podniesiona po ${S.max} uderzeniach. Liczy się to jako ${S.cap}.`)}</p>`;
     else if (my.bot) html = `<p>${L('A bot is putting for you. Welcome back!', 'Bot uderza za ciebie. Witaj z powrotem!')}</p>`;
     else if (aiming) html = `<div class="power" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(power * 100)}"><i style="width:${Math.round(power * 100)}%"></i></div><p>${L(`${keys ? 'Left and right to aim, up and down for power, space to putt' : power < .04 ? 'Pull further back, or let go to cancel' : 'Let go to putt'}`, `${keys ? 'Lewo i prawo celują, góra i dół ustawiają siłę, spacja uderza' : power < .04 ? 'Pociągnij dalej albo puść, żeby anulować' : 'Puść, żeby uderzyć'}`)} · ${Math.round(power * 100)}%</p>`;
     else if (S.turn !== S.me) html = S.turn >= 0 ? L(`<p><b>${nameOf(S.turn)}</b> ${turnOpen() ? 'is putting' : 'is up next'}. You have taken <b>${shownStrokes(my)}</b> of ${S.max} strokes${penNote(my)}.</p>`, `<p>${turnOpen() ? 'Uderza' : 'Następny uderza'} <b>${nameOf(S.turn)}</b>. Twoje uderzenia: <b>${shownStrokes(my)}</b> z ${S.max}${penNote(my)}.</p>`) : `<p>${L('Rolling…', 'Piłka się toczy…')}</p>`;
@@ -183,7 +192,7 @@ export function mount(app, ctx) {
 
   function renderDone() {
     const el = $('mg-done'), R = S.holeRes;
-    el.hidden = !(S.stage === 'done' && R && S.ph === 'play');
+    el.hidden = !(S.stage === 'done' && R && S.ph === 'play' && doneOk);
     if (el.hidden) return;
     const ord = S.seats.map((_, i) => i).sort((a, b) => (a === R.win ? -1 : b === R.win ? 1 : R.scores[a] - R.scores[b]));
     setHtml(el, `<h2>${L(`${R.win >= 0 ? `${youOr(R.win)} take${R.win === S.me ? '' : 's'} hole ${S.hole}` : `Nobody holed out on hole ${S.hole}`}`, `${R.win >= 0 ? (R.win === S.me ? `Dołek ${S.hole} jest twój` : `Dołek ${S.hole} wygrywa ${nameOf(R.win)}`) : `Nikt nie trafił do dołka ${S.hole}`}`)}</h2>
@@ -220,15 +229,17 @@ export function mount(app, ctx) {
   function playEv(e) {
     if (e.t === 'hole') { hideResults(); sfx.draw(); big(L(`Hole ${S.hole}`, `Dołek ${S.hole}`), `${esc(holeName(S.name))} · Par ${S.par}`, 2000); }
     else if (e.t === 'go') { big(L('Tee off!', 'Zaczynamy!'), `${esc(holeName(S.name))} · Par ${S.par}`, 1300); sfx.turn(); }
-    else if (e.t === 'holeEnd') { const R = S.holeRes; if (R?.win === S.me) sfx.set(); else sfx.pop(); }
+    else if (e.t === 'holeEnd') { // the hole card (and its sound) waits until every ball on screen has stopped
+      clearTimeout(doneTimer); doneOk = false; renderDone();
+      doneTimer = afterFx(() => { if (destroyed || S?.stage !== 'done') return; doneOk = true; renderDone(); const R = S.holeRes; if (R?.win === S.me) sfx.set(); else sfx.pop(); }, 0, () => scene?.rolling?.());
+    }
     else if (e.t === 'late') {
       if (e.s === S.me) ctx.toast(L('Out of time, so the game putted for you. It counts as a stroke.', 'Koniec czasu, więc gra uderzyła za ciebie. To liczy się jako uderzenie.'));
       else ctx.toast(L(`${nameOf(e.s)} ran out of time, so the game putted for them.`, `${nameOf(e.s)}: koniec czasu, gra uderzyła za tę osobę.`));
     }
     else if (e.t === 'sit') ctx.toast(L(`${nameOf(e.s)} joins the round.`, `${nameOf(e.s)} dołącza do rundy.`));
     else if (e.t === 'end') {
-      if (S.win === S.me) { sfx.win(); confetti(); } else sfx.lose();
-      clearTimeout(resultsTimer); resultsTimer = setTimeout(showResults, 1200);
+      clearTimeout(resultsTimer); resultsTimer = afterFx(() => { if (destroyed) return; if (S?.win === S?.me) { sfx.win(); confetti(); } else sfx.lose(); showResults(); }, 1200, () => scene?.busy?.());
     }
   }
 
@@ -306,14 +317,15 @@ export function mount(app, ctx) {
   }
 
   // clock: the banner, the last-seconds ticks, and the moment your ball is ready again
-  let wasReady = false, wasOpen = false;
+  let wasReady = false, wasOpen = false, finKey = '';
   const timer = setInterval(() => {
     if (!S || S.ph !== 'play') return;
     renderBanner();
     const n = Math.ceil((endsAt - performance.now()) / 1000);
     if (n !== lastTick && n <= 5 && n > 0 && ((S.stage === 'play' && S.turn === S.me && turnOpen()))) { lastTick = n; sfx.tick(); }
     const r = canAim(), o = S.stage === 'play' && turnOpen();
-    if (r !== wasReady || o !== wasOpen) { if (r && !wasReady) sfx.turn(); wasReady = r; wasOpen = o; renderPutt(); renderTags(); renderList(); }
+    const fin = S.seats.map(p => (shownSunk(p) ? 1 : shownOut(p) ? 2 : 0)).join('') + (doneOk ? 1 : 0);
+    if (r !== wasReady || o !== wasOpen || fin !== finKey) { if (r && !wasReady) sfx.turn(); wasReady = r; wasOpen = o; finKey = fin; renderPutt(); renderTags(); renderList(); renderDone(); }
   }, 100);
 
   root.addEventListener('click', e => {
@@ -336,6 +348,6 @@ export function mount(app, ctx) {
     update,
     room(r) { Rm = r; if (S) render(); paintAgain(); },
     react,
-    destroy() { destroyed = true; document.body.classList.remove('in-game'); clearInterval(timer); clearTimeout(resultsTimer); clearTimeout(bigTimer); scene?.dispose(); },
+    destroy() { destroyed = true; document.body.classList.remove('in-game'); clearInterval(timer); clearTimeout(resultsTimer); clearTimeout(doneTimer); clearTimeout(bigTimer); scene?.dispose(); },
   };
 }

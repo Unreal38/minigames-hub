@@ -205,7 +205,7 @@ export function createScene(canvas, { onFrame } = {}) {
   }
 
   // ---------- state ----------
-  let S = null, gid = '', digN = 0, digAt = 0, pending = null, hover = -1, startBurst = false, endKey = '';
+  let S = null, gid = '', digN = 0, digAt = 0, pending = null, hover = -1, startBurst = false, endKey = '', walkers = 0, endLeft = 0;
   const endOpen = new Set();
   const now = () => performance.now();
   function setState(st) {
@@ -238,7 +238,7 @@ export function createScene(canvas, { onFrame } = {}) {
     }
     shownHidden = st.tiles.map((t, i) => ((t < 0 && !endOpen.has(i)) || (pending && !pending.done && pending.cells.includes(i))));
     if (st.ph === 'end' && st.all) {
-      if (endKey !== st.gid) { endKey = st.gid; setTimeout(() => { if (!dead && S?.ph === 'end') { const hid = S.tiles.map((t, i) => (t < 0 ? i : -1)).filter(i => i >= 0); hid.forEach((i, k) => setTimeout(() => { if (dead || S?.gid !== endKey) return; endOpen.add(i); popAt(i); shownHidden[i] = false; }, k * 40)); } }, 900); }
+      if (endKey !== st.gid) { endKey = st.gid; endLeft = 1; setTimeout(() => { endLeft = 0; if (!dead && S?.ph === 'end') { const hid = S.tiles.map((t, i) => (t < 0 ? i : -1)).filter(i => i >= 0); endLeft = hid.length; hid.forEach((i, k) => setTimeout(() => { endLeft--; if (dead || S?.gid !== endKey) return; endOpen.add(i); popAt(i); shownHidden[i] = false; }, k * 40)); } }, 900); }
     }
     S = st;
   }
@@ -356,6 +356,7 @@ export function createScene(canvas, { onFrame } = {}) {
     if (cursor.visible) { tilePos(hover, TOP + .02, cursor.position); const k = 1 + Math.sin(T * 6) * .05; cursor.scale.set(k, 1, k); }
 
     // avatars: walk home, or hop to the tile being dug
+    walkers = 0;
     seats.forEach((s, i) => {
       s.active = S.ph === 'play' && S.turn === i && S.stage !== 'start';
       const digging = pending && pending.s === i && S.ph !== 'end' && (t < pending.revealAt + 900 || (S.turn === i && S.stage !== 'start'));
@@ -388,7 +389,7 @@ export function createScene(canvas, { onFrame } = {}) {
       s.av.position.y = FEET + Math.abs(Math.sin(s.hop * Math.PI * 2)) * .35 * s.hop;
       s.av.rotation.x = -Math.sin((s.knock || 0) * Math.PI) * .5;
       animateAvatar(s.av, T, { seed: i, active: s.active && !walking, hop: s.hop, nod: Math.sin(Math.min(1, s.nod) * Math.PI) * .9 });
-      walkAvatar(s.av, s.ph, walking);
+      walkAvatar(s.av, s.ph, walking); walkers += walking;
       // --- the shovel: held in both hands. Two scoops: push it into the tile, lever it, then lift and toss the dirt aside ---
       const arms = s.av.userData.arms, hold = digU >= 0 && t < pending.revealAt + 350;
       s.shovel.visible = hold;
@@ -444,6 +445,8 @@ export function createScene(canvas, { onFrame } = {}) {
 
   return {
     setState, pick,
+    // still playing something: a dig, a find flying to its digger, grass popping, someone walking, the end reveal (results wait, again.js)
+    busy() { return !!(pending && !pending.done) || finds.length > 0 || pops.size > 0 || walkers > 0 || endLeft > 0; },
     setHover(i) { hover = i; },
     setHud(bottom, top = hudTop) { const fit = hudFitOk(canvas), grew = bottom > hudBottom + 6 || top > hudTop + 6; if ((Math.abs(bottom - hudBottom) > 6 || top !== hudTop) && (fit || grew)) { hudBottom = bottom; hudTop = top; fit ? resize(true) : easeRefit(camera, camBase, camLook, () => resize(true)); } }, // a HUD growing mid-game eases the camera out (camfit.js)
     tileScreen(i) { if (!w) return null; tilePos(i, .5, tv).project(camera); return { x: (tv.x + 1) / 2 * W, y: (1 - tv.y) / 2 * H }; },
