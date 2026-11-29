@@ -12,7 +12,7 @@
 //
 // Stages: teams (pick a side, ready) -> pick (30 s blind pet pick) -> load (both teams shown) -> play -> end.
 import {
-  Q, SIZES, PICK_MS, TEAM_MS, LOAD_MS, MATCH, ECON, WAVE, RESPAWN, MAX_LV, XP_NEED, VR, HOME_R, BEATS, HEROES, HERO_KEYS, AB, CDS, MOVES, abOf, ITEMS,
+  Q, SIZES, PICK_MS, PICK_TURN, pickTeams, TEAM_MS, LOAD_MS, MATCH, ECON, WAVE, RESPAWN, MAX_LV, XP_NEED, VR, HOME_R, BEATS, HEROES, HERO_KEYS, AB, CDS, MOVES, abOf, ITEMS,
   STARTER, BAG, SEEDS_MAX, WARDS_MAX, SELL, BELL, BUFF_S, stat, costFor, bagAfter, mapOf, grassAt, blocked, los, sight,
   findPath, stepTo, nearestFree, moveEnd, DASH_SPD, LIGHT, LIGHT_ROLE, CAMP, JAR, WEB, STARTERS, freeOn, AB_LV, RECALL, BUILDS, buildOn,
 } from '../../public/games/beacon/rules.js';
@@ -66,9 +66,19 @@ const teamSeats = (G, t) => G.seats.map((_, i) => i).filter(i => G.tm[i] === t);
 
 // ---------- teams and pet pick ----------
 function startPick(G, now) {
-  G.stage = 'pick'; G.stageAt = now; G.endsAt = now + PICK_MS; G.dirty = true;
-  G.seats.forEach((s, i) => { if (!s.human || s.bot) G.botPickAt[i] = now + 2500 + rnd() * 14000; });
+  G.stage = 'pick'; G.stageAt = now; G.dirty = true;
+  // the snake order: each team's seats in seat order, taken by the team pattern B R R B B R ...
+  const q = { b: teamSeats(G, 'b'), r: teamSeats(G, 'r') };
+  G.order = pickTeams(G.seats.length).map(t => q[t].shift()).filter(s => s != null); G.turn = -1;
+  nextTurn(G, now + 2000); // a moment to look at the grid first
   pushEv(G, { t: 'pick' });
+}
+// the next seat in the order picks; bots (and people away) pick a few seconds into their turn
+function nextTurn(G, now) {
+  G.turn++; const s = G.order[G.turn]; G.dirty = true;
+  if (s == null) return;
+  G.endsAt = now + PICK_TURN; G.botPickAt = G.seats.map(() => 0);
+  const seat = G.seats[s]; if (!seat.human || seat.bot) G.botPickAt[s] = now + 2500 + rnd() * 3500;
 }
 // a pet for a bot: fills a missing job in its team first, never a pet a teammate already has
 function botPet(G, s) {
@@ -82,16 +92,21 @@ function botPet(G, s) {
 // may seat s play hero k? bots play anything; people play the starters, today's free pets and the species on their farm
 function may(G, s, k) { const seat = G.seats[s]; return !!HEROES[k] && (!seat?.human || STARTERS.includes(k) || G.free.includes(k) || !!seat.farm?.[k]); }
 function takenInTeam(G, s, k) { return teamSeats(G, G.tm[s]).some(i => i !== s && G.lock[i] && G.pick[i] === k); }
-function lockPick(G, s, k) {
+function lockPick(G, s, k, now = Date.now()) {
+  if (G.order && G.order[G.turn] !== s) return false; // not your turn
   if (!HEROES[k] || !may(G, s, k) || takenInTeam(G, s, k)) return false;
   G.pick[s] = k; G.hov[s] = k; G.lock[s] = true; G.dirty = true;
-  pushEv(G, { t: 'lk', s, tm: G.tm[s] });
+  pushEv(G, { t: 'lk', s, tm: G.tm[s], k });
+  if (G.order) nextTurn(G, now);
   return true;
 }
 function pickTick(G, now) {
-  G.seats.forEach((seat, s) => { if (!G.lock[s] && G.botPickAt[s] && now >= G.botPickAt[s]) lockPick(G, s, botPet(G, s)); });
-  if (G.lock.every(Boolean) || now >= G.endsAt) {
-    G.seats.forEach((_, s) => { if (!G.lock[s]) { const h = G.hov[s] && !takenInTeam(G, s, G.hov[s]) ? G.hov[s] : botPet(G, s); lockPick(G, s, h); } });
+  const s = G.order?.[G.turn];
+  if (s != null) {
+    if (G.botPickAt[s] && now >= G.botPickAt[s]) lockPick(G, s, botPet(G, s), now);
+    else if (now >= G.endsAt) { const h = G.hov[s] && may(G, s, G.hov[s]) && !takenInTeam(G, s, G.hov[s]) ? G.hov[s] : botPet(G, s); lockPick(G, s, h, now); }
+  }
+  if (G.lock.every(Boolean)) {
     G.stage = 'load'; G.stageAt = now; G.endsAt = now + LOAD_MS; G.dirty = true;
     pushEv(G, { t: 'load' });
   }
@@ -761,7 +776,7 @@ export function act(G, s, a) {
   }
   if (G.stage === 'pick') {
     if (a.t === 'hov' && HEROES[a.v] && may(G, s, a.v) && !G.lock[s]) { G.hov[s] = a.v; G.dirty = true; return true; }
-    if (a.t === 'lock' && !G.lock[s]) return lockPick(G, s, a.v);
+    if (a.t === 'lock' && !G.lock[s]) return lockPick(G, s, a.v, now);
     return false;
   }
   if (G.stage !== 'play') return false;
@@ -793,7 +808,7 @@ export function setAway(G, s, away) {
   const seat = G.seats[s];
   if (!seat || !seat.human || seat.bot === away) return false;
   seat.bot = away; G.ready[s] = G.ready[s] || away;
-  if (away && G.stage === 'pick' && !G.lock[s]) G.botPickAt[s] = Date.now() + 3000;
+  if (away && G.stage === 'pick' && !G.lock[s] && G.order?.[G.turn] === s) G.botPickAt[s] = Date.now() + 3000;
   const e = H(G, s); if (e) { e.path = null; e.think = 0; e.moving = false; if (!away) e.snap++; }
   G.dirty = true;
   return true;
@@ -814,7 +829,9 @@ export function view(G, s) {
     if (s >= 0) out.may = HERO_KEYS.filter(k => may(G, s, k)); // the heroes this seat can play (Pet Farm unlocks)
     if (s >= 0 && G.seats[s].farm) out.mine = Object.fromEntries(Object.entries(G.seats[s].farm).filter(([k]) => HEROES[k]).map(([k, v]) => [k, v.n])); // its own farm pets' names
     // the other team's picks stay hidden until loading
-    out.pk = G.seats.map((_, i) => (G.stage === 'load' || !team || G.tm[i] === team) ? [G.lock[i] ? G.pick[i] : G.hov[i], G.lock[i] ? 1 : 0] : ['', G.lock[i] ? 1 : 0]);
+    // locked picks show to everyone; the other team's hovers stay hidden
+    out.pk = G.seats.map((_, i) => G.lock[i] ? [G.pick[i], 1] : (G.stage === 'load' || !team || G.tm[i] === team) ? [G.hov[i], 0] : ['', 0]);
+    if (G.order) { out.order = G.order; out.turn = G.order[G.turn] ?? -1; }
   }
   // each person plays their own farm pet: its name and look (colours, element variant, patterns); stats stay the hero's
   if (G.stage === 'load' || G.stage === 'end' || (G.stage === 'play' && (G.full || s < 0))) out.pets = G.seats.map((x, i) => { const f = x.farm?.[G.pick[i]]; return f ? [f.n, f.look || null] : null; });

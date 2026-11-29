@@ -483,3 +483,15 @@ body.night .bc .bc-ab.bc-sm { color: var(--on-paper); }
 .bc .bc-lbld { margin-top: 2px; padding-top: 5px; border-top: 2px dashed #3b221933; display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: baseline; }
 .bc .bc-lbld b { font-family: var(--fd); font-size: 14px; } .bc .bc-lbld em { font-style: normal; font-weight: 800; font-size: 12px; color: var(--acc-tx); }
 .bc .bc-lbld span { flex-basis: 100%; font-size: 12.5px; }
+
+/* snake pick: both teams side by side, the seat picking now glows, counter badges */
+.bc .bc-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.bc .bc-sides h4 { margin: 0 0 4px; font-family: var(--fd); font-size: 13px; color: var(--tc); }
+.bc .bc-sides .bc-strip { flex-direction: column; flex-wrap: nowrap; }
+.bc .bc-sides .bc-strip li { flex: none; min-width: 0; }
+.bc .bc-strip li.now { border-color: #ffd34d; box-shadow: 0 0 0 3px #ffd34d88; animation: bcNow 1.1s ease-in-out infinite; }
+@keyframes bcNow { 50% { box-shadow: 0 0 0 5px #ffd34d55; } }
+.bc .bc-pick.myturn .bc-phead h2 { color: var(--acc-tx); }
+.bc .bc-badge.ctr { background: #ffe0d6; color: #a2321c; border-color: #a2321c; }
+@media (max-width: 560px) { .bc .bc-sides { gap: 6px; } .bc .bc-sides .bc-strip li { font-size: 12px; padding-right: 4px; } .bc .bc-sides .bc-strip li small { font-size: 10.5px; } }
+.bc .bc-pc .bc-badge.ctr { top: 26px; padding: 0 4px; }

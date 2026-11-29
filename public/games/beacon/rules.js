@@ -7,6 +7,10 @@ export const Q = 10;                    // positions travel as whole tenths of a
 export const TICK = 50;                 // fast() runs every 50 ms
 export const SIZES = [3, 5];            // 3v3 on two lanes, 5v5 on three
 export const PICK_MS = 30000, TEAM_MS = 45000, LOAD_MS = 2200;
+// Snake pick (Kuba, 2026-11-29, like LoL): teams take turns, Blue 1, Red 2, Blue 2, ... Red 1; locked heroes show to
+// everyone at once (hovers stay hidden from the other team). PICK_TURN ms a pick.
+export const PICK_TURN = 15000;
+export const pickTeams = n => Array.from({ length: n }, (_, i) => ((i + 1) >> 1) % 2 ? 'r' : 'b'); // b r r b b r r b b r
 export const MATCH = { storm: 15 * 60, cap: 25 * 60 };   // storm tide at 15:00 (structures take double), hard end at 25:00
 export const ECON = { start: 60, glade: 4, last: 3, rainbow: 1, buffCamp: 14, camp: 10, tower: 30, bop: 20, whale: 30, assist: 6 };
 export const WAVE = { first: 3, every: 22 };
@@ -241,6 +245,7 @@ export function mapOf(size) {
     }
   }
   for (const [x, z, w, d] of GRASSW) [[x, z], [-x, -z]].forEach(([gx, gz]) => M.grass.push({ x: gx * f, z: gz * f, w: w * f, d: d * f }));
+  placeBuilds(M);
   return (MAPS[5] = finish(M));
 }
 // glades, their links and roads, and a Lighthouse by each Lighthouse lamp, from a layout in metres
@@ -280,15 +285,27 @@ function isle3() {
   // rock pillars round the Heart, in the gaps between its roads
   for (const deg of [17, 73, 135, 197, 253, 315]) { const a = deg * Math.PI / 180, x = +(Math.cos(a) * W.pillarR).toFixed(2), z = +(Math.sin(a) * W.pillarR).toFixed(2);
     if (Math.abs(x - z) < 2 || nearLane(M, x, z) < 2.6) continue; M.wallPts.push([x, z]); }
+  placeBuilds(M);
   // the woods: every tree spot that is on the isle and off the bay, roads, trails, glades, groves and homes
   for (let x = -S + .5; x < S; x++) for (let z = -S + .5; z < S; z++) {   // 1 m cells
     if (!inIsle(M, x, z) || Math.abs(x - z) < W.river) continue;
     if (nearLane(M, x, z) < W.road || trailD(x, z) < W.trail) continue;
     if (M.glades.some(q => Math.hypot(q.x - x, q.z - z) < (q.k === 'heart' ? W.heart : q.k === 'home' ? W.home : q.r + W.glade))) continue;
     if (M.groves.some(g => Math.hypot(g.x - x, g.z - z) < g.r)) continue;
+    if (M.builds.some(b => Math.hypot(b.x - x, b.z - z) < 2.8)) continue;
     M.wood.push([x, z]);
   }
   return finish(M);
+}
+// where each lamp structure stands: just outside its glade, in the direction furthest from every road (and on dry land),
+// in a small clearing of its own (Kuba: buildings never on the roads)
+function placeBuilds(M) {
+  M.builds = [];
+  M.glades.forEach((q, g) => { const k = buildOn(q.k); if (!k) return; let best = null;
+    for (const d of [q.r + 1.6, q.r + 2.4, q.r + 3.2]) for (let a = 0; a < 48; a++) { const an = a / 48 * Math.PI * 2, x = q.x + Math.cos(an) * d, z = q.z + Math.sin(an) * d;
+      if (!inIsle(M, x - 1.5, z - 1.5) || !inIsle(M, x + 1.5, z + 1.5) || Math.abs(x - z) / Math.SQRT2 < 6) continue;
+      const v = nearLane(M, x, z) - d * .15; if (!best || v > best.v) best = { v, x: +x.toFixed(2), z: +z.toFixed(2) }; }
+    if (best) M.builds.push({ g, k, x: best.x, z: best.z, face: Math.atan2(q.x - best.x, q.z - best.z) }); });
 }
 function finish(M) {
   const S = M.S, base = M.base;
@@ -300,6 +317,7 @@ function finish(M) {
   M.wallPts.forEach(([x, z]) => { stamp(G, x, z, 1.45); stamp(V, x, z, 1.1); });
   (M.wood || []).forEach(([x, z]) => { stamp(G, x, z, .6); stamp(V, x, z, .6); });
   M.towers.forEach(t => stamp(G, t.x, t.z, 1.9));
+  (M.builds || []).forEach(b => stamp(G, b.x, b.z, 1.3)); // you walk round a structure, not through it
   ['b', 'r'].forEach(tm => stamp(G, base[tm].x, base[tm].z, 3.8));
   M.grid = G; M.wallg = V;
   // where each team's home stall and spawn spots are
