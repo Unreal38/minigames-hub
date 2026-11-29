@@ -134,12 +134,12 @@ export const FEAT = {
     if (F === 2) { Gm(g, .2, '#d9455f', [.2, .1, .12], [1.2, .5, 1]); Gm(g, .08, '#d9455f', [.42, .02, .2], [1, .5, 1]); }
   } },
   flickit: { slot: 'top', name: 'a candle flame', b(g, F) {
-    const h = [0, .22, .45][F];
-    if (h) { Cy(g, [.13, .15, h, 6], '#fff6e0', [0, h / 2, 0]); if (F === 2) { Bx(g, [.07, .2, .07], '#fff6e0', [.13, h - .12, .05]); Bx(g, [.06, .13, .06], '#fff6e0', [-.12, h - .08, -.06]); } }
+    const h = [0, .22, .38][F];
+    if (h) { Cy(g, [.2, .16, .05, 8], '#e8b84a', [0, .015, 0]); Cy(g, [.13, .15, h, 6], '#fff6e0', [0, h / 2, 0]); Cy(g, [.15, .14, .04, 6], '#fff6e0', [0, h - .02, 0]); if (F === 2) { Bx(g, [.07, .2, .07], '#fff6e0', [.13, h - .12, .05]); Bx(g, [.06, .13, .06], '#fff6e0', [-.12, h - .08, -.06]); } }
     flame(g, [0, h, 0], [.45, .6, .85][F]);
   } },
   magmutt: { slot: 'back', name: 'lava rocks', b(g, F) {
-    const rock = (x, y, z, r) => { Gm(g, r, '#4a3f45', [x, y, z], [1, .8, 1], [x, z, r]); Bx(g, [r * .25, r * 1.3, r * .25], GL('#ff7a2c', .8), [x, y, z], [.5, x * 2, .6]); };
+    const rock = (x, y, z, r) => { Gm(g, r, '#4a3f45', [x, y, z], [1.1, .7, 1.1], [0, x * 2 + z, 0]); Bx(g, [r * .12, r * .1, r * 1.5], GL('#ff7a2c', .8), [x, y + r * .56, z], [0, x * 2 + .5, 0]); };
     rock(0, .1, 0, .34); if (F) { rock(-.36, .02, -.2, .26); rock(.36, .02, -.2, .26); } if (F === 2) { rock(0, .12, -.5, .3); rock(0, .4, -.1, .22); }
   } },
   puddlepup: { slot: 'tail', name: 'seal flippers', b(g, F, K) {
@@ -194,9 +194,9 @@ export const FEAT = {
   fluffcoon: { slot: 'tail', name: 'a bushy tail', b(g, F, K) { const d = mix(K.a, '#4a342c', .45); catTail(g, F, [K.a, d, K.a, d, K.a, d, K.b], 1.9); } },
   glazemew: { slot: 'back', name: 'pink icing', b(g, F) {
     const w = [.36, .42, .48][F], L = [.4, .62, .82][F], c = '#ff9ec4', sp = ['#ffffff', '#ffd23e', '#7cc4ee', '#8fe0a0', '#ff6b6b'];
-    Sp(g, 1, c, [0, -.06, 0], [w, .14, L]);
-    if (F) for (let i = 0; i < 4 + F * 3; i++) { const a = i * 2.4, r = .25 + (i % 3) * .28; Bx(g, [.04, .035, .13], sp[i % 5], [Math.sin(a) * r * w, .07, Math.cos(a) * r * L], [0, a * 1.7, 0]); }
-    if (F === 2) for (const [x, z] of [[-1, .3], [1, -.2], [-1, -.5], [1, .5]]) Sp(g, .09, c, [x * w * .92, -.14, z * L], [1, 1.6, 1], 1);
+    Sp(g, 1, c, [0, .0, 0], [w * 1.42, .27, L * 1.15]); // a thick coat of icing over the back, with sprinkles from the start and drips down the sides once it grows
+    for (let i = 0; i < 5 + F * 3; i++) { const a = i * 2.4, r = .2 + (i % 3) * .26, x = Math.sin(a) * r, z = Math.cos(a) * r; Bx(g, [.045, .04, .14], sp[i % 5], [x * w * 1.3, .27 * Math.sqrt(Math.max(.05, 1 - x * x - z * z)) + .005, z * L * 1.05], [0, a * 1.7, 0]); }
+    if (F) for (const [x, z] of [[-1, .3], [1, -.2], [-1, -.5], [1, .5], [-1, -.05], [1, .15]].slice(0, F * 3)) Sp(g, .11, c, [x * w * 1.32, -.14, z * L], [1, 1.8, 1], 1);
   } },
   munchmew: { slot: 'top', name: 'a ribbon bow', b(g, F) {
     const k = [.7, .95, 1.15][F], c = '#ff8fb0', t = Grp(g, [0, -.04, .04], [.25, 0, 0], k);
@@ -218,7 +218,8 @@ export const FEAT = {
     for (const [x, z, r] of [[0, 0, 0], [-.28, .05, .5], [.28, .05, -.5], [0, -.3, 0], [0, .3, 0]].slice(0, F ? 5 : 3)) Co(g, [.09 * k, .34 * k, 4], c, [x * k, .12 * k, z * k], [z * 1.6, 0, r]);
   } },
   ottershell: { slot: 'tail', name: 'a paddle tail', b(g, F, K) {
-    const k = [.6, .9, 1.15][F]; Co(g, [.24 * k, 1.0 * k, 6], K.a, [0, .1 * k, -.42 * k], [-PI / 2 + .25, 0, 0], [1, 1, .5]);
+    const k = [.6, .9, 1.15][F]; // thick at the root and tapering to a rounded tip, lying on the ground
+    Rd(g, [.38 * k, .24 * k, .5 * k], K.a, [0, .14 * k, -.12 * k]); Rd(g, [.3 * k, .19 * k, .5 * k], K.a, [0, .1 * k, -.48 * k]); Rd(g, [.2 * k, .14 * k, .44 * k], K.a, [0, .07 * k, -.82 * k]);
   } },
   cinnapanda: { slot: 'tail', name: 'a ringed tail', b(g, F, K) { const d = mix(K.a, '#7a2f1c', .55); catTail(g, F, [K.a, K.b, d, K.b, d, K.b, d], 1.7); } },
   yuzubara: { slot: 'top', name: 'a yuzu', b(g, F) {
@@ -254,8 +255,8 @@ export const FEAT = {
     const k = F === 2 ? 1.25 : .75;
     for (const s of [-1, 1]) {
       const w = Grp(g, [s * .12, .1, 0], [.35, 0, -s * .5], k);
-      Oc(w, .62, GL('#9fe8c8', .45), [s * .58, .25, 0], [1, .9, .06]); Oc(w, .2, GL('#fff3a0', .8), [s * .6, .3, .03], [1, 1, .1]);
-      if (F === 2) { Oc(w, .42, GL('#c9b5ff', .45), [s * .42, -.3, -.03], [1, .9, .06]); Oc(w, .12, GL('#fff3a0', .8), [s * .44, -.3, .01], [1, 1, .1]); }
+      Sp(w, .6, GL('#9fe8c8', .45), [s * .58, .25, 0], [1, .82, .07], 1).rotation.z = s * .3; Sp(w, .19, GL('#fff3a0', .8), [s * .64, .3, .035], [1, 1, .12], 1); Sp(w, .09, GL('#c9b5ff', .7), [s * .98, .5, .035], [1, 1, .12], 1);
+      if (F === 2) { Sp(w, .4, GL('#c9b5ff', .45), [s * .42, -.3, -.03], [1, .9, .07], 1).rotation.z = -s * .3; Sp(w, .12, GL('#fff3a0', .8), [s * .46, -.32, .01], [1, 1, .12], 1); }
     }
   } },
   acornip: { slot: 'top', name: 'an acorn cap', b(g, F) {
@@ -1284,7 +1285,7 @@ const BODY = {
     Rb(g, [h.r * 1.9, h.r * 1.6, h.r * 1.6], K.a, h.p, null, .24); Rb(g, [h.r * 1.05, h.r * .62, .4], K.b, [0, h.p[1] - h.r * .36, h.p[2] + h.r * .85]);
     for (const s of [-1, 1]) { Rb(g, [.3, .5 + F * .08, .16], rock, [s * h.r * .98, h.p[1] + h.r * .25, h.p[2] - .1], [0, 0, s * .25]); Bx(g, [.04, .34, .07], lava, [s * .505, by + .05, L * .35], [s * .6, 0, 0]); Bx(g, [.04, .26, .07], lava, [s * .505, by - .05, -L * .4], [-s * .7, 0, 0]); if (F === 2) Co(g, [.12, .4, 4], rock, [s * .42, h.p[1] + h.r * 1.02, h.p[2] - .05], [0, 0, -s * .3]); }
     Gm(g, .2 + F * .06, rock, [0, h.p[1] + h.r * .8, h.p[2] + .1], [1.2, .6, 1]);
-    if (F === 2) for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2; Gm(g, .22, rock, [Math.sin(a) * .58, by + .42 + Math.cos(a) * .1, L * .5 + Math.cos(a) * .12], null, [a, a, 0]); }
+    if (F === 2) for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2; Gm(g, .17, rock, [Math.sin(a) * .56, by + .42 + Math.cos(a) * .1, L * .5 + Math.cos(a) * .12], [1, .75, 1], [0, a, 0]); }
     const t = Grp(g, [0, by + .2, -L - .1], [-.7, 0, 0]); Bx(t, [.2, .2, .5 + F * .15], rock, [0, 0, -.2]); Gm(t, .16 + F * .05, lava, [0, 0, -.5 - F * .15]);
     face(g, X.eyes, [0, h.p[1] + .05, h.p[2] - .1], h.r * 1.05, { z: .92, eye: [1.3, 1.15, 1.05][F], nose: '#2b2230', gap: .4 });
     Rd(g, [.18, .09, .08], '#ff7a9a', [0, h.p[1] - h.r * .66, h.p[2] + h.r * 1.1]);
@@ -1415,7 +1416,8 @@ const BODY = {
     Sp(g, 1, K.b, [0, y - w * .1, -.1], [w * .92, w * .4, w * 1.08]); Sp(g, 1, shell, [0, y + w * .05, -.1], [w, w * .58, w * 1.15]);
     for (let i = 0; i < [3, 5, 7][F]; i++) { const a = i / [3, 5, 6][F] * PI * 2, c = i === 6 ? 0 : .5; Cy(g, [.16 * w / .7, .16 * w / .7, .03, 6], '#6cc0b4', [Math.sin(a) * w * c, y + w * (c ? .5 : .62), -.1 + Math.cos(a) * w * c * 1.1], [Math.cos(a) * c, 0, -Math.sin(a) * c]); }
     Sp(g, hr, K.a, A.head.p);
-    for (const s of [-1, 1]) { Rd(g, [w * 1.1, .1, w * .5], K.a, [s * w * 1.25, y - .02, w * .45], [0, s * .5, -s * .25]); Rd(g, [w * .5, .09, w * .36], K.a, [s * w * .85, y - .08, -w * 1.0], [0, -s * .6, 0]); }
+    for (const s of [-1, 1]) { Rd(g, [w * 1.1, .17, w * .5], K.a, [s * w * 1.25, y - .02, w * .45], [0, s * .5, -s * .25]); Rd(g, [w * .5, .15, w * .36], K.a, [s * w * .85, y - .08, -w * 1.0], [0, -s * .6, 0]); }
+    Sp(g, hr * .62, K.a, [0, y + .02, w * .82], [1, .9, 1.1], 1); // a neck between head and shell
     Co(g, [.1, .28, 4], K.a, [0, y - .05, -w * 1.28], [-PI / 2, 0, 0]);
     face(g, X.eyes, A.head.p, hr, { eye: [1.3, 1.15, 1.05][F], nose: null });
     A.top = [0, A.head.p[1] + hr * .9, A.head.p[2]]; A.tail = [0, y, -w * 1.2]; A.back = [0, y + w * .6, -.15]; A.fs = [.8, 1, 1.1][F];
@@ -1618,7 +1620,8 @@ const BODY = {
   },
   maplander(g, F, K, X) { // a salamander: low and long, leafy gills, and a tail that ends in a glowing maple leaf
     const A = walker(g, F, K, X, { w: [.46, .44, .5][F], L: [.5, .72, .9][F], leg: [.08, .14, .18][F], lw: .2, faceO: { gap: .4, nose: null } }), h = A.head, b = A.body, n = 2 + F;
-    for (const s of [-1, 1]) for (let i = 0; i < 2; i++) leaf(g, [s * h.r * (.95 + i * .08), h.p[1] + h.r * (.25 - i * .3), h.p[2] - .1], [0, 0, s * (-.5 + i * .5)], 1.0 + F * .2, i ? '#e0402a' : '#f0683c'); // gills
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const t = .75 + i * .5, yo = .42 - i * .3, L = h.r * (.85 - Math.abs(i - 1) * .14), bx = h.r * Math.sqrt(1 - yo * yo) * .9; // three gill fronds fanning out of each cheek
+      Co(g, [h.r * .2, L, 5], i === 1 ? '#f0683c' : '#e0402a', [s * (bx + Math.sin(t) * L * .42), h.p[1] + h.r * yo + Math.cos(t) * L * .42, h.p[2] - h.r * .22], [0, 0, -s * t], [1, 1, .55]); }
     Sp(g, h.r * .62, K.b, [0, h.p[1] - h.r * .5, h.p[2] + h.r * .2], [1.1, .6, 1]); for (const s of [-1, 1]) Sp(g, h.r * .12, '#ffd65a', [s * h.r * .5, h.p[1] + h.r * .62, h.p[2] + h.r * .45], [1, .5, 1], 1);
     for (let i = 0; i < n; i++) Sp(g, .26 - i * .04, i % 2 ? mix(K.a, '#f0a04a', .45) : K.a, [0, b.p[1] - .04 + i * .03, -b.r[2] - .1 - i * .24], null, 1);
     for (let i = 0; i < 2 + F; i++) Sp(g, .11, i % 2 ? '#ffd65a' : '#f0683c', [(i % 2 ? .16 : -.16), b.p[1] + b.r[1] * .88, .3 - i * .3], [1, .45, 1], 1); // ember spots
@@ -1721,6 +1724,43 @@ function markings(g, A, pats, K) {
   }
 }
 
+// ---------- small coat details (the detail pass) ----------
+// Marks that sit on a pet's body: a point on the body at angle a round it (0 is the front, PI the back) and e up it,
+// a thin patch lying flat on the skin there, and a row of them down the spine.
+const onB = (b, a, e, k = 1) => [b.p[0] + Math.sin(a) * Math.cos(e) * b.r[0] * k, b.p[1] + Math.sin(e) * b.r[1] * k, b.p[2] + Math.cos(a) * Math.cos(e) * b.r[2] * k];
+const patch = (g, b, a, e, r, c, flat = .2) => { // a thin plate of colour lying on the skin
+  const p = onB(b, a, e), m = Sp(g, r, c, p, [1, flat, 1], 1);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3((p[0] - b.p[0]) / b.r[0] ** 2, (p[1] - b.p[1]) / b.r[1] ** 2, (p[2] - b.p[2]) / b.r[2] ** 2).normalize());
+  return m;
+};
+const spine = (g, b, c, n, r, e0 = 1.25, e1 = -.1) => { for (let i = 0; i < n; i++) patch(g, b, PI, e0 + (e1 - e0) * i / Math.max(1, n - 1), r * (1 - Math.abs(i - (n - 1) / 2) / n * .5), c); };
+const dark = (K, t = .32) => mix(K.a, '#4a342c', t), pale = (K, t = .45) => mix(K.a, '#ffffff', t);
+const DETAIL = {
+  dustmole(g, b, F, K) { spine(g, b, dark(K, .22), 3 + F, .13 + F * .02); Sp(g, .1, dark(K, .2), onB(b, PI, -.55), null, 1).userData.solid = 1; },                // a darker stripe of fur and a stub of a tail
+  voltvole(g, b, F, K) { spine(g, b, dark(K, .2), 3 + F, .11 + F * .02); },
+  yuzubara(g, b, F, K) { spine(g, b, dark(K, .18), 3 + F, .14 + F * .02, 1.2, .2); },
+  nessling(g, b, F, K) { for (let i = 0; i < 4 + F * 2; i++) patch(g, b, (i % 2 ? 1 : -1) * (1.3 + (i * .31 % .9)), .1 + (i * .23 % .8), .08 + (i % 3) * .02, pale(K, .4)); }, // pale freckles on its sides
+  puddlepup(g, b, F, K) { const c = mix(K.a, '#8fa3b8', .5); for (let i = 0; i < 4 + F * 2; i++) patch(g, b, PI + (i % 2 ? 1 : -1) * (.25 + (i * .37 % .8)), .35 + (i * .29 % .8), .07 + (i % 3) * .02, c); }, // a seal pup's grey speckles
+  donuseal(g, b, F, K) { const c = mix(K.a, '#8fa3b8', .5); for (let i = 0; i < 4 + F * 2; i++) patch(g, b, PI + (i % 2 ? 1 : -1) * (.25 + (i * .37 % .8)), .5 + (i * .29 % .7), .07 + (i % 3) * .02, c); },
+  truffowl(g, b, F, K) { const c = dark(K, .22); for (let r = 0; r < 1 + F; r++) for (let i = -1; i <= 1; i++) patch(g, b, PI + (i + (r % 2) * .5) * .5, .5 - r * .4, .1, c); }, // rows of feather tips down its back
+  dripfrog(g, b, F, K) { for (const [a, e, r] of [[PI - .5, .6, .1], [PI + .45, .3, .13], [PI - .1, -.05, .08], [PI + .8, .8, .07]].slice(0, 2 + F)) patch(g, b, a, e, r, pale(K, .5)); }, // pale drops on its back
+};
+
+// The marks of one pet become a single mesh with no ink line of its own: drawn round every patch, the line made them
+// look like buttons.
+function coatMarks(g, sp, body, F, K) {
+  const t = new THREE.Group(), pos = [], nor = []; let mt = null;
+  DETAIL[sp](t, body.r.length ? body : { p: body.p, r: [body.r, body.r, body.r] }, F, K);
+  for (const m of [...t.children]) {
+    if (m.userData.solid) { g.add(m); continue; }
+    m.updateMatrix(); const q = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); q.applyMatrix4(m.matrix);
+    pos.push(...q.attributes.position.array); nor.push(...q.attributes.normal.array); mt = m.material; q.dispose();
+  }
+  if (!mt) return;
+  const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  const m = new THREE.Mesh(q, mt); m.userData.noInk = 1; g.add(m);
+}
+
 const SCALE = [.62, .8, 1];
 export function petModel(sp, form = 0, look = null) {
   if (!BODY[sp]) sp = 'mossbun';
@@ -1735,6 +1775,7 @@ export function petModel(sp, form = 0, look = null) {
   const els = SPECIES[sp]?.el2 ? [SPECIES[sp].el, SPECIES[sp].el2] : [K.el || SPECIES[sp]?.el];
   IRIS = IRISES[els[0]] || IRISES.none; IRIS2 = els[1] ? IRISES[els[1]] : null; // a hybrid's eyes shade from one element into the other
   const A = BODY[sp](g, F, K, X);
+  if (DETAIL[sp] && A.body) coatMarks(g, sp, A.body, F, K);
   const lent = borrowed && part(borrowed, A[FEAT[borrowed].slot], A.fs || 1);
   if (K.el && sp !== 'sizzlet' && A.head) { const h = A.head, hr = h.r[0] || h.r; CHARM[K.el](Grp(g, [h.p[0] - hr * .6, h.p[1] + hr * .72, h.p[2] + hr * .15], [0, 0, .45], hr / .65)); }
   markings(g, A, look?.pat, K);
