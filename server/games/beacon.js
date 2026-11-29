@@ -13,7 +13,7 @@
 import {
   Q, SIZES, PICK_MS, TEAM_MS, LOAD_MS, MATCH, ECON, WAVE, RESPAWN, MAX_LV, XP_NEED, VR, HOME_R, BEATS, HEROES, HERO_KEYS, AB, CDS, MOVES, abOf, ITEMS,
   STARTER, BAG, SEEDS_MAX, WARDS_MAX, SELL, BELL, BUFF_S, stat, costFor, bagAfter, mapOf, laneAt, laneDir, laneNear, grassAt, blocked, los, sight,
-  findPath, stepTo, nearestFree, moveEnd, DASH_SPD, LIGHT,
+  findPath, stepTo, nearestFree, moveEnd, DASH_SPD, LIGHT, LIGHT_ROLE,
 } from '../../public/games/beacon/rules.js';
 import { randomAv } from '../../public/avatar.js';
 import { cleanSeats } from '../seats.js';
@@ -189,15 +189,18 @@ function lightStep(G, dt, now) {
   // who stands at each post (pets count 1, parade pets .4)
   for (let i = 0; i < GL.length; i++) {
     const q = GL[i], g = G.gl[i]; if (q.k === 'home') continue;
-    let nb = 0, nr = 0;
-    for (const e of G.E) { if (!alive(e) || (e.k !== 'h' && e.k !== 'm') || Math.hypot(e.x - q.x, e.z - q.z) > q.r) continue; const w = e.k === 'h' ? 1 : .4; if (e.team === 'b') nb += w; else nr += w; }
+    let nb = 0, nr = 0, db = 1, dr = 1;
+    for (const e of G.E) { if (!alive(e) || (e.k !== 'h' && e.k !== 'm')) continue; const R = e.k === 'h' ? LIGHT_ROLE[HEROES[e.hero].role] : null;
+      if (Math.hypot(e.x - q.x, e.z - q.z) > q.r + (R?.reach || 0)) continue;
+      const w = e.k === 'h' ? (R?.rate || 1) : (G.stormed ? .8 : .4); if (e.team === 'b') { nb += w; db = Math.max(db, R?.dim || 1); } else { nr += w; dr = Math.max(dr, R?.dim || 1); } }
     g.who = nb > 0 && nr > 0 ? 3 : nb > 0 ? 1 : nr > 0 ? 2 : 0;
     const t = nb > 0 && !nr ? 'b' : nr > 0 && !nb ? 'r' : '', n = Math.max(nb, nr);
-    if (t && (g.own === t || canLight(G, i, t))) {
-      const sg = t === 'b' ? 1 : -1, before = g.p;
-      g.p = Math.max(-1, Math.min(1, g.p + sg * LIGHT.rate * Math.min(2.5, .6 + .4 * n + (n > 1 ? .5 * (n - 1) : 0)) * dt));
+    if (g.hold > 0) g.hold -= dt;
+    if (t && (g.own === t || canLight(G, i, t)) && !(g.own && g.own !== t && g.hold > 0)) {
+      const sg = t === 'b' ? 1 : -1, before = g.p, taking = g.p * sg < 0 ? (t === 'b' ? db : dr) : 1;
+      g.p = Math.max(-1, Math.min(1, g.p + sg * LIGHT.rate * taking * Math.min(2.5, .6 + .4 * n + (n > 1 ? .5 * (n - 1) : 0)) * dt));
       if (g.own && g.own !== t && Math.sign(g.p) !== Math.sign(before) && before !== 0) { pushEv(G, { t: 'gd', g: i, tm: g.own, x: q.x, z: q.z }); g.own = ''; G.dirty = true; }
-      if (!g.own && Math.abs(g.p) >= 1) { g.own = t; G.dirty = true; pushEv(G, { t: 'gl', g: i, tm: t, x: q.x, z: q.z });
+      if (!g.own && Math.abs(g.p) >= 1) { g.own = t; g.hold = LIGHT.hold; G.dirty = true; pushEv(G, { t: 'gl', g: i, tm: t, x: q.x, z: q.z });
         for (const e of G.E) if (e.k === 'h' && e.team === t && alive(e) && Math.hypot(e.x - q.x, e.z - q.z) <= q.r) { G.stats[e.s].lit = (G.stats[e.s].lit || 0) + 1; give(G, e, ECON.glade, q.x, q.z); } }
     }
   }
@@ -206,7 +209,7 @@ function lightStep(G, dt, now) {
     const h = GL.findIndex(q => q.k === 'home' && q.t === t), seen = new Set([h]), st = [h];
     while (st.length) { const i = st.pop(); for (const j of M.adj[i]) if (!seen.has(j) && G.gl[j].own === t) { seen.add(j); st.push(j); } }
     G.gl.forEach((g, i) => { if (g.own !== t) return; const c = seen.has(i) ? 1 : 0; if (c !== g.conn) { g.conn = c; G.dirty = true; }
-      if (!c && g.who !== (t === 'b' ? 1 : 2)) { g.p -= (t === 'b' ? 1 : -1) * LIGHT.dim * dt; if (t === 'b' ? g.p <= 0 : g.p >= 0) { g.p = 0; g.own = ''; g.conn = 1; G.dirty = true; pushEv(G, { t: 'gd', g: i, tm: t, x: GL[i].x, z: GL[i].z }); } } });
+      if (!c && g.who !== (t === 'b' ? 1 : 2) && !G.E.some(e => e.k === 'h' && e.team === t && alive(e) && LIGHT_ROLE[HEROES[e.hero].role].anchor && Math.hypot(e.x - GL[i].x, e.z - GL[i].z) < LIGHT_ROLE[HEROES[e.hero].role].anchor)) { g.p -= (t === 'b' ? 1 : -1) * LIGHT.dim * dt; if (t === 'b' ? g.p <= 0 : g.p >= 0) { g.p = 0; g.own = ''; g.conn = 1; G.dirty = true; pushEv(G, { t: 'gd', g: i, tm: t, x: GL[i].x, z: GL[i].z }); } } });
     G.lit[t] = G.gl.filter(g => g.own === t && g.conn).length;
   }
   // light pays every pet of the team, and heals them in it when they have not been hit for 3 s
@@ -219,10 +222,10 @@ function lightStep(G, dt, now) {
   for (const t of ['b', 'r']) {
     const B = G.E.find(e => e.k === 'B' && e.team === other(t)); if (!B) continue;
     const open = snuffOpen(G, t);
-    const at = open ? G.E.filter(e => e.k === 'h' && e.team === t && alive(e) && dist(e, B) < LIGHT.snuffR).length : 0;
-    const guard = G.E.some(e => e.k === 'h' && e.team !== t && alive(e) && dist(e, B) < LIGHT.guardR);
+    const at = open ? G.E.filter(e => e.k === 'h' && e.team === t && alive(e) && dist(e, B) < LIGHT.snuffR).reduce((a, e) => a + (LIGHT_ROLE[HEROES[e.hero].role].snuff || 1), 0) : 0;
+    const guard = G.E.filter(e => e.k === 'h' && e.team !== t && alive(e) && dist(e, B) < LIGHT.guardR).length, net = at - guard * (G.stormed ? .5 : 1); // each defender cancels one snuffer (half one in the storm)
     const was = G.sn[t];
-    if (at && !guard) G.sn[t] = Math.min(1, G.sn[t] + (1 + .5 * (at - 1)) * (G.stormed ? 1.5 : 1) * dt / LIGHT.snuff);
+    if (at && net > 0) G.sn[t] = Math.min(1, G.sn[t] + Math.max(.5, 1 + .5 * (net - 1)) * (G.stormed ? 1.5 : 1) * dt / LIGHT.snuff);
     else if (!at) G.sn[t] = Math.max(0, G.sn[t] - dt / 20);
     if (was === 0 && G.sn[t] > 0) pushEv(G, { t: 'sn', tm: t });
     if (G.sn[t] >= 1) { B.hp = 0; pushEv(G, { t: 'out', tm: other(t), x: B.x, z: B.z }); finish(G, t, now); return; }
@@ -626,7 +629,7 @@ function botStep(G, e, dt, now) {
   // the way to their Beacon is open: go and snuff it (with the parade, or late, or when they are down)
   const late0 = (now - G.playAt) / 1000 > 540;
   if (snuffOpen(G, e.team) && e.hp > e.max * .5) { const eb = M.base[other(e.team)], foes = G.E.filter(o => o.k === 'h' && o.team !== e.team && alive(o) && Math.hypot(o.x - eb.x, o.z - eb.z) < 16).length;
-    if (late0 || foes === 0 || G.E.some(m => m.k === 'm' && m.team === e.team && alive(m) && Math.hypot(m.x - eb.x, m.z - eb.z) < 14)) {
+    if (late0 || G.stormed || foes === 0 || G.E.some(m => m.k === 'm' && m.team === e.team && alive(m) && Math.hypot(m.x - eb.x, m.z - eb.z) < 14)) {
       const f = nearestFoe(G, e, e.range + 1, 'h'); if (f && f.k === 'h' && inReach(G, e, f)) { attackOn(G, e, f, now); return false; }
       return walkTo(G, e, eb.x + (e.team === 'b' ? -3 : 3), eb.z + (e.team === 'b' ? 3 : -3), dt); } }
   if (e.lane === -1) return jungle(G, e, dt, now);
@@ -656,7 +659,7 @@ function botStep(G, e, dt, now) {
 function gladeChore(G, e, r) {
   const M = G.map; let best = -1, bd = r;
   for (let i = 0; i < M.glades.length; i++) { const q = M.glades[i], g = G.gl[i]; if (q.k === 'home') continue;
-    const want = g.own === e.team ? Math.abs(g.p) < .98 : canLight(G, i, e.team); if (!want) continue;
+    const want = g.own === e.team ? Math.abs(g.p) < .98 : canLight(G, i, e.team) && !(g.own && g.hold > 0); if (!want) continue;
     const d = Math.hypot(q.x - e.x, q.z - e.z); if (d < bd) { bd = d; best = i; } }
   return best;
 }
@@ -756,8 +759,8 @@ export function view(G, s) {
       cd: [me.cdq, me.cde, me.cdr, me.cdd].map(v => Math.round(v * 10) / 10), cdm: ['q', 'e', 'r'].map(k => Math.round(CDS[k] * (1 - Math.min(.4, heroSt(me, 'haste'))) * 10) / 10),
       buffs: Object.fromEntries(Object.entries(me.buffs).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v)])), rooted: me.rooted > 0 ? 1 : 0, slow: me.slow > 0 ? 1 : 0, fx: Object.fromEntries(Object.entries({ root: me.rooted, slow: me.slow, burn: me.burn, cut: me.cutT, shield: me.absorb > 0 ? (me.absorbT || 1) : 0 }).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.ceil(v)])),
       spd: Math.round(heroSpeed({ ...me, rooted: 0 }) * 100) / 100, reach: Math.round(reachOf(me) * 10) / 10, home: atHome(G, me) ? 1 : 0, dash: me.dash ? [qn(me.dash.tx), qn(me.dash.tz)] : null };
-    // the glades (everyone sees the whole map of light): [light -50..50, owner 0/1 blue/2 red, joined to home, who stands there]
-    out.gl = G.gl.map(g => [Math.round(g.p * 50), g.own === 'b' ? 1 : g.own === 'r' ? 2 : 0, g.conn, g.who]);
+    // the glades (everyone sees the whole map of light): [light -50..50, owner 0/1 blue/2 red, joined to home, who stands there, who can light it 1 blue 2 red, seconds it can't be taken yet]
+    out.gl = G.gl.map((g, i) => [Math.round(g.p * 50), g.own === 'b' ? 1 : g.own === 'r' ? 2 : 0, g.conn, g.who, G.map.glades[i].k === 'home' ? 0 : (g.own !== 'b' && canLight(G, i, 'b') ? 1 : 0) | (g.own !== 'r' && canLight(G, i, 'r') ? 2 : 0), g.own && g.hold > 0 ? Math.ceil(g.hold) : 0]);
     out.lit = G.lit; out.sn = { b: Math.round(G.sn.b * 100), r: Math.round(G.sn.r * 100) };
     // projectiles in the air that this team can see either end of
     out.sh = G.shots.filter(x => { const a = byId(G, x.a), b = byId(G, x.b); return a && b && (seen(G, a, team) || seen(G, b, team)); }).length;

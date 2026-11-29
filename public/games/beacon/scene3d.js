@@ -197,7 +197,7 @@ export function createScene(canvas, opts = {}) {
   // ---------- Light the isle: glades, lantern posts and the light that joins them ----------
   // Each glade: a coloured patch of ground (its light), a lantern post whose lamp takes the team colour, a ring that fills
   // while someone lights it, and a soft glow over the lamp. Links between joined glades of a team glow on the ground.
-  let glades = [], links = [], glState = null;
+  let glades = [], links = [], glState = null, flowerSpots = [], flowerMesh = null;
   const NEUTRAL = '#e9e2d0', gladeGlowMat = c => new THREE.SpriteMaterial({ map: glowTexture(), color: c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
   function postModel() {
     const g = new THREE.Group(), wood = '#7a5236';
@@ -225,15 +225,22 @@ export function createScene(canvas, opts = {}) {
       const glow = new THREE.Sprite(gladeGlowMat('#ffffff')); glow.scale.setScalar(0); const wp = new THREE.Vector3(); post.lamp.getWorldPosition(wp); grp.updateMatrixWorld(true); post.lamp.getWorldPosition(wp); glow.position.copy(wp).sub(grp.position); glow.position.y -= .15; glow.renderOrder = 6; grp.add(glow);
       glades.push({ grp, patch, edge, fill, glass: post.glass, glow, theta: 0, p: 0, own: 0, pulse: 0, r: q.r });
     });
+    // flowers that bloom in a lit glade (one instanced mesh for the whole isle)
+    const FL = 10, rf = mulberry(5); flowerSpots = [];
+    glades.forEach((G2, gi) => { if (!G2) return; const q = M.glades[gi]; for (let k = 0; k < FL; k++) { const a = rf() * 6.28, d = 1.4 + rf() * (q.r - 2.2); flowerSpots.push({ gi, x: q.x + Math.cos(a) * d, z: q.z + Math.sin(a) * d, s: .7 + rf() * .6, ph: rf() * 6.28, b: 0 }); } });
+    flowerMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.22, 0), new THREE.MeshLambertMaterial({ color: '#ffffff' }), flowerSpots.length);
+    flowerMesh.frustumCulled = false; flowerMesh.count = flowerSpots.length; world.add(flowerMesh);
+    flowerSpots.forEach((f, k) => { bm4.compose(v3.set(f.x, -5, f.z), fq, v4.set(.001, .001, .001)); flowerMesh.setMatrixAt(k, bm4); flowerMesh.setColorAt(k, bcol.set('#ffffff')); });
     for (const [i, j] of M.links) { const a = M.glades[i], b = M.glades[j], d = Math.hypot(b.x - a.x, b.z - a.z), ra = a.k === 'home' ? a.r : a.r, rb = b.r;
       if (d <= ra + rb) { links.push(null); continue; }
       const ux = (b.x - a.x) / d, uz = (b.z - a.z) / d, ax = a.x + ux * ra, az = a.z + uz * ra, bx = b.x - ux * rb, bz = b.z - uz * rb;
       const m = new THREE.Mesh(new THREE.PlaneGeometry(.5, d - ra - rb).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false }));
       m.position.set((ax + bx) / 2, .14, (az + bz) / 2); m.rotation.y = Math.atan2(bx - ax, bz - az); m.renderOrder = 1; world.add(m); links.push({ m, i, j }); }
   }
-  const tcol = new THREE.Color(), ncol = new THREE.Color(NEUTRAL);
+  const tcol = new THREE.Color(), ncol = new THREE.Color(NEUTRAL), fq = new THREE.Quaternion();
   // gl: [light -50..50, owner 0/1/2, joined to home, who stands there] per glade
-  function setGlades(gl) { glState = gl; }
+  let snuffOf = { b: 0, r: 0 };
+  function setGlades(gl, sn) { glState = gl; if (sn) snuffOf = sn; }
   function stepGlades(dt) {
     if (!glState || !glades.length) return;
     for (let i = 0; i < glades.length; i++) {
@@ -245,17 +252,26 @@ export function createScene(canvas, opts = {}) {
       tcol.set(col);
       G2.patch.material.color.copy(ncol).lerp(tcol, own ? 1 : a * .7);
       G2.patch.material.opacity = own ? (conn ? .26 : .12 + .08 * Math.sin(T * 6)) : a * .2;
-      G2.edge.material.color.set(own ? col : '#ffffff'); G2.edge.material.opacity = own ? .85 : .35;
-      G2.glass.material.color.copy(ncol).lerp(tcol, own ? 1 : a);
+      const myBit = myTeam === 'b' ? 1 : 2, canMe = (st[4] || 0) & myBit, hold = st[5] || 0, mineOwn = own === myBit;
+      // where to go next: glades you can light pulse white, glades out of your reach stay faint
+      G2.edge.material.color.set(own ? col : canMe ? '#ffffff' : '#d8d2c4');
+      G2.edge.material.opacity = own ? .85 : canMe ? .55 + .4 * Math.sin(T * 4 + i) : .12;
+      G2.edge.scale.setScalar(canMe && !own ? 1 + .03 * Math.sin(T * 4 + i) : 1);
+      G2.glass.material.color.copy(ncol).lerp(tcol, a);
       const glowK = own ? (conn ? 1 : .5 + .3 * Math.sin(T * 6)) : a * .6;
       G2.glow.material.color.set(col); G2.glow.scale.setScalar((night ? 3.2 : 2.2) * glowK + G2.pulse * 3); G2.glow.material.opacity = (night ? .95 : .6) * Math.min(1, glowK + G2.pulse);
-      // the ring fills while it is being lit (half-lit glades show how far they got)
-      const th = own ? 0 : a * Math.PI * 2;
+      // the ring fills while it is being lit (half-lit glades show how far they got); a freshly lit glade shows its hold running down
+      const th = own ? (hold ? hold / 20 * Math.PI * 2 : 0) : a * Math.PI * 2; void mineOwn;
       if (Math.abs(th - G2.theta) > .05) { G2.theta = th; G2.fill.geometry.dispose(); G2.fill.geometry = new THREE.RingGeometry(G2.r - .5, G2.r - .2, 48, 1, Math.PI / 2, Math.max(.01, th)).rotateX(-Math.PI / 2); }
-      G2.fill.visible = th > .05; G2.fill.material.color.set(col);
+      G2.fill.visible = th > .05; G2.fill.material.color.set(own && hold ? '#ffffff' : col); G2.fill.material.opacity = own && hold ? .55 : .9;
       G2.edge.material.opacity *= st[3] === 3 ? .5 + .5 * Math.sin(T * 14) : 1;
       if (G2.pulse > 0) G2.pulse = Math.max(0, G2.pulse - dt * 1.5);
     }
+    if (flowerMesh) { let ch = false; flowerSpots.forEach((f, k) => { const st = glState[f.gi], own = st?.[1] || 0, want = own ? 1 : 0;
+        if (Math.abs(f.b - want) < .002 && !(f.b > 0)) return; f.b += (want - f.b) * Math.min(1, dt * (want ? 2.2 : 1.2)); if (f.b < .003) f.b = 0;
+        const sc = f.b * f.s * (1 + .08 * Math.sin(T * 2 + f.ph)); bm4.compose(v3.set(f.x, .25 + .1 * f.b, f.z), fq, v4.set(sc, sc * .8, sc)); flowerMesh.setMatrixAt(k, bm4);
+        if (own) flowerMesh.setColorAt(k, bcol.set(own === 1 ? (k % 3 ? '#8fc8ff' : '#ffffff') : (k % 3 ? '#ffa496' : '#fff2b0'))); ch = true; });
+      if (ch) { flowerMesh.instanceMatrix.needsUpdate = true; if (flowerMesh.instanceColor) flowerMesh.instanceColor.needsUpdate = true; } }
     for (const L of links) { if (!L) continue; const a = glState[L.i], b = glState[L.j], ownA = L.i < 2 ? L.i + 1 : a?.[1], ownB = L.j < 2 ? L.j + 1 : b?.[1];
       const on = ownA && ownA === ownB && (L.i < 2 || a[2]) && (L.j < 2 || b[2]);
       L.m.material.opacity = on ? .55 + .15 * Math.sin(T * 3 + L.i) : 0; if (on) L.m.material.color.set(TEAM_COL[ownA === 1 ? 'b' : 'r']); }
@@ -550,6 +566,10 @@ export function createScene(canvas, opts = {}) {
   const elOf = e => e && e.k === 'h' ? HEROES[e.hero]?.el : '';
   function onEv(ev) {
     const t = ev.t;
+    if (t === 'gl' && M?.glades[ev.g]) { const q = M.glades[ev.g], c = TEAM_COL[ev.tm]; glowGlade(ev.g);
+      fx.burst(P(q.x, 2.6, q.z), { n: few ? 10 : 26, colors: [c, '#ffffff', '#fff2b0'], shape: STAR, speed: 4, up: 3, size: .3, life: .9, grav: 2 });
+      wave(q.x, q.z, q.r, c, .7); return; }
+    if (t === 'gd' && M?.glades[ev.g]) { const q = M.glades[ev.g]; fx.puff(P(q.x, 1.8, q.z), { n: few ? 4 : 9, color: ['#d9dde6', '#ffffff'], size: .6, speed: .8, life: 1 }); return; }
     if (t === 'atk') { const a = posOf(ev.a), b = posOf(ev.b); if (!a) return;
       if (a.k === 'h' || a.k === 'm' || a.k === 'c') { a.lunge = 1; a.lungeR = !!ev.r; if (b) { a.lungeDir = Math.atan2(b.x - a.x, b.z - a.z); } }
       if (!ev.r && b) { const col = a.k === 'h' ? (EL_COL[elOf(a)] || '#ffffff') : '#ffffff'; swipe(a.x + Math.sin(a.lungeDir) * .9, a.z + Math.cos(a.lungeDir) * .9, a.lungeDir, a.k === 'h' ? '#ffffff' : '#fff4e2', a.k === 'h' ? 1.1 : .7); if (a.k === 'h') swipe(a.x + Math.sin(a.lungeDir) * 1, a.z + Math.cos(a.lungeDir) * 1, a.lungeDir + .3, col, .9); }
@@ -719,7 +739,9 @@ export function createScene(canvas, opts = {}) {
         if (e.hp <= 0) { if (!e.fell) { e.fell = T - 5; } const u = Math.min(1, (T - e.fell) / 1.1); b.rotation.set(e.k === 't' ? ease(u) * 1.25 : 0, 0, e.k === 't' ? ease(u) * .3 : 0); b.position.y = -ease(u) * (e.k === 't' ? 1.6 : 3.5); if (ud.lamp) ud.lamp.visible = false; if (ud.beam) ud.beam.material.opacity = 0; }
         else { e.lampHot = Math.max(0, (e.lampHot || 0) - dt * 4); const shake2 = e.punch * .05; b.position.x = Math.sin(T * 60) * shake2; b.position.y = 0;
           if (ud.lamp) { ud.lamp.material.color.set(e.lampHot > .1 ? '#ffffff' : night ? '#ffe08a' : '#ffe9a8'); ud.lamp.scale.setScalar(1 + e.lampHot * .6); }
-          if (ud.pivot) { ud.pivot.rotation.y = T * .6; ud.beam.material.opacity = night ? .2 : .06; } }
+          if (ud.pivot) { const sn = e.k === 'B' ? (snuffOf[e.team === 'b' ? 'r' : 'b'] || 0) / 100 : 0, fl = sn > 0 ? .75 + .25 * Math.sin(T * 23) * Math.sin(T * 7) : 1;
+            ud.pivot.rotation.y = T * .6 * (1 - sn * .8); ud.beam.material.opacity = (night ? .2 : .06) * (1 - sn) * fl;
+            if (ud.glass) ud.glass.material.color.set('#fff2b0').lerp(tcol.set('#3a3550'), sn * (2 - fl)); } }
       }
       if (e.k === 'd' && b.userData.bulb) b.userData.bulb.scale.setScalar(1 + Math.sin(T * 4 + e.id) * .15);
       // little status marks: shield bubble, roots, burning, slowed, Nimbus
