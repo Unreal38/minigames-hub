@@ -440,31 +440,30 @@ export function mount(app, ctx) {
   const LAMP_KIND = { lh: ['Gate lamp', 'Latarnia bramy'], near: ['Home lamp', 'Latarnia przy domu'], wing: ['Wing lamp', 'Latarnia skrzydła'], mid: ['Middle lamp', 'Latarnia środka'], heart: ['The Heart', 'Serce'], bay: ['Bay lamp', 'Latarnia zatoki'] };
   function renderLamp() {
     const el = $('bc-lamp'); let gi = -1;
-    if (inPlay() && playing() && S?.gl && M?.glades && my && !(my.down > 0)) gi = M.glades.findIndex(q => q.k !== 'home' && Math.hypot(q.x - me.x, q.z - me.z) < q.r);
+    if (inPlay() && playing() && S?.gl && M?.glades && my && !(my.down > 0) && !(my.fly > 0)) gi = M.glades.findIndex(q => q.k !== 'home' && Math.hypot(q.x - me.x, q.z - me.z) < q.r);
     if (gi < 0) { if (!el.hidden) el.hidden = true; return; }
     const q = M.glades[gi], [p, own, conn, who, can, hold, guard] = S.gl[gi], us = myTeam === 'b' ? 1 : 2, them = 3 - us, k = LAMP_KIND[q.k] || ['Lamp', 'Latarnia'];
     const sp = us === 1 ? p : -p, ourP = Math.min(100, Math.max(0, sp) * 2), theirP = Math.min(100, Math.max(0, -sp) * 2), lit = Math.abs(p) >= 49, oc = TEAM_COL[myTeam], tc = TEAM_COL[myTeam === 'b' ? 'r' : 'b'];
     const tag = own === us ? `<em style="background:${oc};color:#fff">${L('Ours', 'Nasza')}</em>` : own === them ? `<em style="background:${tc};color:#fff">${L('Theirs', 'Ich')}</em>` : `<em>${L('Unlit', 'Zgaszona')}</em>`;
     const tw = q.k === 'lh' && rows.find(r => r[1] === 2 && r[5] > 0 && Math.hypot(r[3] / Q - q.x, r[4] / Q - q.z) < 4);
-    const lines = [];
-    if (tw) lines.push(tw[2] === myTeam ? L('Our Lookout keeps it lit until it falls', 'Nasza wieża trzyma ją zapaloną, dopóki stoi') : L('Their Lookout keeps it lit: knock it down first', 'Ich wieża trzyma ją zapaloną: najpierw ją przewróć'));
+    // one short line: the most pressing thing about this lamp (the panel is a slim strip, so it never covers the fight)
+    let line = '', warn = false;
+    if (tw) line = tw[2] === myTeam ? L('Held by our Lookout', 'Trzyma ją nasza wieża') : L('Knock down their Lookout first', 'Najpierw przewróć ich wieżę');
     else if (own === us) {
-      if (!conn) lines.push(L('Cut off from home: it dims. Light a lamp that joins it back.', 'Odcięta od domu: gaśnie. Zapal latarnię, która ją połączy.'));
-      if (who === 3 || who === them) lines.push(L('They are taking it! Stand here to hold it.', 'Przejmują ją! Stój tu, żeby ją utrzymać.'));
-      else if (hold > 0) lines.push(L(`Safe for ${hold} s: they can't take it yet`, `Bezpieczna przez ${hold} s: jeszcze nie mogą jej przejąć`));
-      else if (conn) lines.push(L('Joined to home: it pays acorns and heals you', 'Połączona z domem: daje żołędzie i leczy'));
-    } else {
-      if (own === them && hold > 0) lines.push(L(`Just lit by them: you can take it in ${hold} s`, `Właśnie zapalona przez nich: przejmiesz ją za ${hold} s`));
-      else if (can & us) lines.push(who === 3 ? L('Both teams here: whoever has more pets wins it', 'Obie drużyny tutaj: wygrywa ta z większą liczbą zwierzaków') : L('Stand by the post to light it', 'Stój przy latarni, żeby ją zapalić'));
-      else lines.push(L('Not touching your light yet: light a lamp next to it first', 'Nie dotyka jeszcze waszego światła: najpierw zapal sąsiednią'));
-      if (my.buffs?.jar > 0 && (can & us)) lines.push(L('Your firefly jar lights it at once', 'Twój słoik ze świetlikami zapali ją od razu'));
-    }
-    if (guard) lines.push(L('A wild pet guards it', 'Pilnuje jej dziki zwierzak'));
+      if (who === 3 || who === them) { line = L('They are taking it! Stay here', 'Przejmują ją! Zostań tu'); warn = true; }
+      else if (!conn) { line = L('Cut off from home: it dims', 'Odcięta od domu: gaśnie'); warn = true; }
+      else if (hold > 0) line = L(`Safe for ${hold} s`, `Bezpieczna przez ${hold} s`);
+      else line = L('Pays acorns and heals you', 'Daje żołędzie i leczy');
+    } else if (guard) line = L('A wild pet guards it', 'Pilnuje jej dziki zwierzak');
+    else if (own === them && hold > 0) line = L(`You can take it in ${hold} s`, `Przejmiesz ją za ${hold} s`);
+    else if (can & us) line = my.buffs?.jar > 0 ? L('Your jar lights it at once', 'Twój słoik zapali ją od razu') : who === 3 ? L('More pets here wins it', 'Wygrywa liczniejsza drużyna') : L('Stand by the post to light it', 'Stań przy latarni, żeby ją zapalić');
+    else line = L('Light a lamp next to it first', 'Najpierw zapal sąsiednią');
+    if (q.k === 'heart' && !warn && own !== them && !(S.t > 0 && S.t / 1000 > 240)) line = L('The Nimbowhale comes after 4:00', 'Chmurowal przyleci po 4:00');
     const bk = buildOn(q.k), B = bk && BUILDS[bk];
-    const bline = B ? `<div class="bc-lbld"><b>${esc(L(...B.n))}</b> <em>${own === us ? L('works for you', 'działa dla was') : own === them ? L('works for them', 'działa dla nich') : L('idle', 'nieczynny')}</em><span>${esc(L(...B.d))}</span></div>` : '';
-    if (q.k === 'heart' && !(S.t > 0 && S.t / 1000 > 300)) lines.push(L('The Nimbowhale comes here after 4:00', 'Chmurowal przylatuje tu po 4:00'));
+    const bline = B ? `<span class="bc-lbld ${own === us ? 'on' : own === them ? 'foe' : ''}" title="${esc(L(...B.d))}"><i></i>${esc(L(...B.n))}</span>` : '';
+    const pct = lit && own ? '' : `<small>${theirP > 0 ? theirP : ourP}%</small>`;
     const bar = `<i class="bc-lbar" style="background:linear-gradient(90deg, ${oc} ${ourP}%, #f4efe2 ${ourP}%, #f4efe2 ${100 - theirP}%, ${tc} ${100 - theirP}%)"></i>`;
-    setHtml(el, `<div class="bc-lhead"><span class="bc-abi">${icon('lamp')}</span><b>${esc(L(...k))}</b>${tag}</div>${bar}<small>${lit && own ? L('Fully lit', 'W pełni zapalona') : theirP > 0 ? L(`${theirP}% their light`, `${theirP}% ich światła`) : L(`${ourP}% your light`, `${ourP}% waszego światła`)}</small>${lines.map(t => `<span>${esc(t)}</span>`).join('')}${bline}`);
+    setHtml(el, `<span class="bc-lhead"><span class="bc-abi">${icon('lamp')}</span><b>${esc(L(...k))}</b>${tag}</span><span class="bc-lmeter">${bar}${pct}</span><span class="bc-lst${warn ? ' warn' : ''}">${esc(line)}</span>${bline}`);
     if (el.hidden) el.hidden = false;
   }
   function renderFly() {
