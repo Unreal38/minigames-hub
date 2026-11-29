@@ -169,7 +169,7 @@ export function mount(app, ctx) {
   const canvas = root.querySelector('.g3d'), tagsEl = root.querySelector('.tags'), popsEl = root.querySelector('.bc-pops'), placer = tagPlacer(tagsEl);
   const snd = makeSounds();
   let S = null, info = null, petsOf = [], Rm = ctx.room(), scene = null, destroyed = false, gid = null, lastEv = 0, recvAt = 0, built = 0, M = null;
-  let rows = [], byId = new Map(), my = null, myId = 0, myTeam = '', resultsTimer = 0, bigTimer = 0, snapN = -1, sentAt = 0, sent = '', tagEls = new Map(), tagKey = '';
+  let turnShout = false, rows = [], byId = new Map(), my = null, myId = 0, myTeam = '', resultsTimer = 0, bigTimer = 0, snapN = -1, sentAt = 0, sent = '', tagEls = new Map(), tagKey = '';
   let castStyle = LS.get('bc_cast') === 'quick' ? 'quick' : 'click', armed = null, pointer = { x: 0, y: 0, in: false }, hoverId = 0;
   const me = { x: 0, z: 0, f: 0, moving: false, on: false, path: null, tgt: 0, dash: null, chaseAt: 0, goal: null };
   let firstMatch = (+LS.get('bc_games') || 0) < 2, guideOn = firstMatch && LS.get('bc_guide') !== 'off', gDone = {}, gLast = 0, gStart = null;
@@ -492,6 +492,19 @@ export function mount(app, ctx) {
     if (S.ph === 'play' && S.stage === 'play' && S.me < 0) msg = L('You’re watching', 'Oglądasz');
     if (el.textContent !== msg) el.textContent = msg;
   }
+  // a ribbon across the whole pick screen the moment your pick starts (Kuba): big enough that nobody misses their turn
+  function turnSplash() {
+    root.querySelector('.bc-splash')?.remove();
+    const d = document.createElement('div'); d.className = 'bc-splash'; d.setAttribute('role', 'status');
+    d.innerHTML = `<b>${L('Your turn!', 'Twoja kolej!')}</b><span>${L('Pick your pet', 'Wybierz swojego zwierzaka')}</span>`;
+    root.appendChild(d); setTimeout(() => d.remove(), 2100);
+  }
+  // the first picker's turn starts behind the start curtain: wait for it to open before the ribbon plays
+  function splashSoon(wait = 0) {
+    const mine = () => S && S.stage === 'pick' && S.me >= 0 && S.turn === S.me && !S.pk?.[S.me]?.[1];
+    if (document.querySelector('.shut .pc-l')) { setTimeout(() => mine() && splashSoon(450), 250); return; }
+    if (wait) setTimeout(() => mine() && turnSplash(), wait); else turnSplash();
+  }
   function big(text, sub = '', ms = 1600, color = '') {
     const el = $('bc-big');
     el.innerHTML = `<b${color ? ` style="color:${color}"` : ''}>${text}</b>${sub ? `<span>${sub}</span>` : ''}`;
@@ -659,7 +672,7 @@ export function mount(app, ctx) {
     if (!on) { if (!el.hidden) { el.hidden = true; scene?.setPreview(null); } return; }
     el.hidden = false;
     if (st === 'teams') setHtml(el, teamsHtml());
-    else if (st === 'pick') { setHtml(el, pickHtml()); petPics(el); const mp = S.me >= 0 ? S.pk?.[S.me] : null, k = mp?.[1] ? mp[0] : pickHover || mp?.[0]; scene?.setPreview(k || null, myTeam || 'b'); }
+    else if (st === 'pick') { setHtml(el, pickHtml()); petPics(el); { const mine = S.me >= 0 && S.turn === S.me && !S.pk?.[S.me]?.[1]; if (mine && !turnShout) splashSoon(); turnShout = mine; } const mp = S.me >= 0 ? S.pk?.[S.me] : null, k = mp?.[1] ? mp[0] : pickHover || mp?.[0]; scene?.setPreview(k || null, myTeam || 'b'); }
     else { if (!loadT0) loadT0 = performance.now(); setHtml(el, loadHtml()); petPics(el); scene?.setPreview(null); }
     pbRows(el);
   }
@@ -731,8 +744,10 @@ export function mount(app, ctx) {
       : S.me < 0 ? L('You are watching the pick.', 'Oglądasz wybór.')
       : away <= 1 ? L('You are next! Choose your pet now.', 'Jesteś następny! Wybierz już zwierzaka.') : L(`Your turn comes in ${away} picks. Look around and choose ahead.`, `Twoja kolej za ${away} ${away < 5 ? 'wybory' : 'wyborów'}. Rozejrzyj się i wybierz zawczasu.`);
     const ms = Math.max(0, S.left - sinceRecv()), sec = Math.ceil(ms / 1000);
+    // pick progress: one dot per pick in order, in the picking team's colour; done picks are filled, the current one pulses
+    const ord = S.order || [], track = ord.length ? `<ol class="bc-track" aria-label="${L(`Pick ${Math.min(ord.length, ord.indexOf(turn) + 1) || ord.length} of ${ord.length}`, `Wybór ${Math.min(ord.length, ord.indexOf(turn) + 1) || ord.length} z ${ord.length}`)}">${ord.map((i, n) => `<li class="${S.pk?.[i]?.[1] ? 'dn' : i === turn ? 'now' : ''}${i === S.me ? ' mine' : ''}" style="--dc:${TEAM_COL[S.tm[i]]}"><i>${S.pk?.[i]?.[1] ? '✓' : n + 1}</i></li>`).join('')}</ol>` : '';
     const lockBtn = S.me >= 0 && !locked ? `<button type="button" class="btn big bc-go" data-a="lock"${!ready || !myTurn ? ' disabled' : ''}>${myTurn ? L('Lock in', 'Wybieram') : L('Wait for your turn', 'Poczekaj na swoją kolej')}</button>` : '';
-    return `<div class="bc-pin bc-pick${myTurn ? ' myturn' : ''}"><div class="bc-turn ${locked ? 'done' : myTurn ? 'me' : 'wait'}" style="--tc:${who ? TEAM_COL[wt] : 'var(--ink)'}"><span class="bc-pt${sec <= 10 ? ' low' : ''}" id="bc-pickt" style="--f:${Math.min(1, ms / PICK_TURN).toFixed(3)}" aria-label="${L('Seconds left for this pick', 'Sekundy na ten wybór')}"><b>${sec}</b></span><div class="bc-tmsg"><h2>${head}</h2><p>${sub}</p></div>${lockBtn}</div>
+    return `<div class="bc-pin bc-pick${myTurn ? ' myturn' : ''}"><div class="bc-turn ${locked ? 'done' : myTurn ? 'me' : 'wait'}" style="--tc:${who ? TEAM_COL[wt] : 'var(--ink)'}"><span class="bc-pt${sec <= 10 ? ' low' : ''}" id="bc-pickt" style="--f:${Math.min(1, ms / PICK_TURN).toFixed(3)}" aria-label="${L('Seconds left for this pick', 'Sekundy na ten wybór')}"><b>${sec}</b></span><div class="bc-tmsg"><h2>${head}</h2><p>${sub}</p></div>${lockBtn}${track}</div>
       <div class="bc-p3">${teamCol(myTeam, mates, S.me >= 0)}
         <div class="bc-pmid">${card}<div class="pills bc-roles">${['', ...ROLES].map(r => `<button type="button" class="pill${roleFilter === r ? ' on' : ''}" data-a="role" data-v="${r}">${r ? esc(ln(ROLE_N[r])) : L('All', 'Wszystkie')}</button>`).join('')}</div>
           <div class="bc-pgrid">${grid}</div></div>${teamCol(theirTeam, foes, false)}</div></div>`;
