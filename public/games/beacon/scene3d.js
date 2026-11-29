@@ -319,8 +319,8 @@ export function createScene(canvas, opts = {}) {
     if (!p) { let m; try { m = litePet(petModel(sp, form)); } catch { m = new THREE.Group(); } p = normPet(m, H); protos.set(key, p); }
     const c = p.clone(); c.userData.w = p.userData.w; return c;
   }
-  function heroOf(sp) {
-    let m; try { m = petModel(sp, 2); } catch { m = new THREE.Group(); }
+  function heroOf(sp, look = null) {
+    let m; try { m = petModel(sp, 2, look); } catch { m = new THREE.Group(); }
     const wigs = []; m.traverse(o => { if (o.userData.wig) wigs.push({ o, k: o.userData.wig, r: [o.rotation.x, o.rotation.y, o.rotation.z] }); }); m.userData.wigs = wigs;
     toonify(m, .045); return normPet(m, 1.6);
   }
@@ -339,7 +339,7 @@ export function createScene(canvas, opts = {}) {
       ph: Math.random() * 6, amt: 0, lunge: 0, lungeDir: 0, punch: 0, flash: 0, cast: 0, born: T, gone: false, goneT: 0, H: 1, R: .6, mv: null, fell: 0 };
     if (k === 'h') {
       const key = HERO_KEYS[a] || HERO_KEYS[0]; e.hero = key; e.seat = (b / 100) | 0; e.lv = b % 100;
-      e.body = heroOf(key); e.H = 1.6; e.R = .8;
+      e.body = heroOf(key, petLooks[e.seat]?.[1] || null); e.H = 1.6; // a person's hero wears their own farm pet's look e.R = .8;
       const mine = id === meId, col = mine ? ME_COL : TEAM_COL[team];
       e.ring = new THREE.Mesh(ringGeo, ringMat(col)); e.ring.scale.setScalar(mine ? .95 : .85); e.ring.position.y = .14; e.ring.renderOrder = 2; e.g.add(e.ring);
     } else if (k === 'm') {
@@ -404,6 +404,9 @@ export function createScene(canvas, opts = {}) {
     if (e.fl & 16) bar(e.x, y + h * .9, e.z, w, h * .35, '#ffffff');
   }
 
+  // each seat's own farm pet for its hero: [name, look] or null (set before the heroes appear)
+  let petLooks = [];
+  const setPets = list => { petLooks = Array.isArray(list) ? list : []; };
   // ---------- folk at home ----------
   let folk = [], seatsInfo = null, tmOf = null;
   function setSeats(info, tm) {
@@ -818,7 +821,7 @@ export function createScene(canvas, opts = {}) {
   function entInfo(id) { const e = ents.get(id); return e && !e.gone ? { x: e.x, z: e.z, top: e.sy || e.H + .5, k: e.k, team: e.team, vis: e.g.visible } : null; }
 
   return {
-    build, setEnts, setGlades, glowGlade, setMine, setMeId, setSeats, onEv, aim, mark, hover, target, setPreview, lookAt, setZoom, toScreen, ground, pick, entInfo, cheer,
+    build, setEnts, setGlades, glowGlade, setMine, setMeId, setSeats, setPets, onEv, aim, mark, hover, target, setPreview, lookAt, setZoom, toScreen, ground, pick, entInfo, cheer,
     shake: a => shake.kick(a),
     fogCanvas: () => fogCv, heroes: () => [...ents.values()].filter(e => e.k === 'h' && !e.gone && e.g.visible && !(e.fl & 1)).map(e => ({ id: e.id, seat: e.seat, x: e.x, z: e.z, top: e.sy || 2, team: e.team })),
     built: () => M?.size,

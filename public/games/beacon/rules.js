@@ -18,6 +18,16 @@ export const LIGHT = { hold: 20, sup: .3, supLo: .5, supHi: 1.9, rate: .125, dim
 // each role's trick in the light: rate = lights faster, dim = takes the other team's glades faster, anchor = your glades
 // this close to you never dim, snuff = snuffs faster, reach = lights posts from further away, camp/campHit = damage to and
 // from camps
+// Pet Farm unlocks (Kuba, 2026-11-29): one free starter per role; every other hero is played by owning that species on
+// Pet Farm (any variant). FREE_N other heroes are free for everyone each day, the same for everyone (Warsaw days).
+export const STARTERS = ['sproutle', 'mossbun', 'cindercub', 'rocktopus', 'tricerock', 'zapkit'];
+export const FREE_N = 2;
+export function freeOn(day) {
+  const rest = Object.keys(HEROES).filter(k => !STARTERS.includes(k)); let h = 7;
+  for (const ch of String(day)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const out = []; while (out.length < Math.min(FREE_N, rest.length)) { h = (h * 1103515245 + 12345) >>> 0; const k = rest[h % rest.length]; if (!out.includes(k)) out.push(k); }
+  return out;
+}
 export const LIGHT_ROLE = {
   Helper: { rate: 1.6, t: ['Lantern friend: lights glades 60% faster.', 'Przyjaciel latarni: rozświetla polany o 60% szybciej.'] },
   Prowler: { dim: 2, camp: 1.6, campHit: .5, t: ['Mist walker: takes the other team\'s glades twice as fast, deals 60% more to camps and takes half their damage.', 'Mglisty: przejmuje polany rywali dwa razy szybciej, zadaje obozom o 60% więcej i dostaje od nich połowę obrażeń.'] },

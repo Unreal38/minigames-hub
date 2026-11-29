@@ -1,7 +1,8 @@
 // Beacon Brawl test: options, teams and seats, the teams and pick stages (hidden enemy picks, one pet per team),
 // moves the server refuses, fog in the view, and whole bot matches on a fake clock that must end with a winner.
 import * as bc from '../server/games/beacon.js';
-import { HEROES, HERO_KEYS, MATCH, PICK_MS, LOAD_MS, Q } from '../public/games/beacon/rules.js';
+import { HEROES, HERO_KEYS, MATCH, PICK_MS, LOAD_MS, Q, STARTERS, freeOn } from '../public/games/beacon/rules.js';
+import { dayOf } from '../server/day.js';
 import { SPECIES } from '../public/games/farm/data.js';
 
 const fail = m => { console.error('FAIL', m); process.exit(1); };
@@ -116,6 +117,27 @@ const toPlay = G => { for (let t = 0; t < PICK_MS + 60000 && G.stage !== 'play';
   step(G, 30000); if (G.gl[ok].own === t) fail('a glade cut off from home should go dark');
   if (bc.view(G, 0).sn[t] !== 0) fail('no snuffing without light next to their home');
   void home; void o;
+}
+
+// ----- Pet Farm unlocks: starters and today's free pets for everyone, other heroes only for owners of that species -----
+{
+  const free = freeOn(dayOf()), locked = HERO_KEYS.filter(k => !STARTERS.includes(k) && !free.includes(k));
+  if (STARTERS.length !== 6 || new Set(STARTERS.map(k => HEROES[k].role)).size !== 6) fail('one starter per role');
+  if (free.length !== 2 || free.some(k => STARTERS.includes(k))) fail('two free pets a day, never starters');
+  if (freeOn('2026-12-01').join() !== freeOn('2026-12-01').join()) fail('free pets are the same all day');
+  if (!locked.length) fail('some heroes should be locked');
+  const own = locked[0], look = { el: 'Spark' };
+  const G = bc.create([{ ...ppl(1)[0], farm: { [own]: { n: 'Biscuit', look, lv: 9 } } }, { ...ppl(2)[1], farm: null }], { seats: 6 });
+  bc.act(G, 0, { t: 'ready' }); bc.act(G, 1, { t: 'ready' }); for (let k = 0; k < 400 && G.stage !== 'pick'; k++) { now += 50; bc.fast(G, now); }
+  if (G.stage !== 'pick') fail('two people should reach the pick');
+  const v1 = bc.view(G, 1);
+  if (!v1.may || v1.may.includes(own) || !STARTERS.every(k => v1.may.includes(k)) || !free.every(k => v1.may.includes(k))) fail('a guest may play starters and free pets only');
+  if (bc.act(G, 1, { t: 'hov', v: own })) fail('a guest hovered a locked pet');
+  if (bc.act(G, 1, { t: 'lock', v: own })) fail('a guest locked a pet they do not own');
+  const v0 = bc.view(G, 0); if (!v0.may.includes(own) || v0.mine?.[own] !== 'Biscuit') fail('an owner may play their own species');
+  if (!bc.act(G, 0, { t: 'lock', v: own })) fail('an owner could not lock their own species');
+  toPlay(G);
+  const pv = bc.view(G, 0).pets; if (!pv || pv[0]?.[0] !== 'Biscuit' || pv[0]?.[1]?.el !== 'Spark' || pv[1] !== null) fail('the view should carry each person\'s own pet look');
 }
 
 // ----- whole bot matches: must end with a winner before the hard cap, quickly enough per tick -----
