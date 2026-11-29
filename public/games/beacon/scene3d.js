@@ -30,30 +30,61 @@ function strip(g, ax, az, bx, bz, w, c, y) {
 const disc = (g, r, c, x, y, z, seg = 28) => { const m = put(g, new THREE.CylinderGeometry(r, r, .06, seg), flat(c), x, y, z); return m; };
 
 // ---------- buildings ----------
+// Kuba (2026-11-29): the map's own pieces looked weak next to the Pet Farm props. They are built like those now: a
+// stone foot, plaster walls, warm wood, a roof in the team colour and a big lit lantern, all chunky enough to read from
+// the match camera.
+const STONE = '#b9b0a2', STONE_LT = '#d6cdbd', PLASTER = '#f6eedc', WOOD = '#8a5a3a', WOOD_LT = '#c98f58', IRON = '#3a2a20', GOLD = '#ffc93c';
+const lit = c => new THREE.MeshBasicMaterial({ color: c });
+function ringOf(g, r, y, c, t = .06) { const m = put(g, new THREE.TorusGeometry(r, t, 5, 18), flat(c), 0, y, 0); m.rotation.x = Math.PI / 2; return m; }
+function railing(g, r, y, n, c = WOOD) { for (let i = 0; i < n; i++) { const a = i / n * 6.283; put(g, new THREE.BoxGeometry(.1, .5, .1), flat(c), Math.cos(a) * r, y + .25, Math.sin(a) * r); } ringOf(g, r, y + .5, c); }
+// A Lookout: a small round watch tower with a lantern room under a team roof.
 function lookoutModel(team) {
-  const g = new THREE.Group(), tc = TEAM_COL[team], wood = '#8a5a3a', plank = '#c98f58';
-  for (const [x, z] of [[-.7, -.7], [.7, -.7], [-.7, .7], [.7, .7]]) { const l = put(g, new THREE.BoxGeometry(.26, 3.4, .26), flat(wood), x, 1.7, z); l.rotation.y = .05; }
-  put(g, new THREE.BoxGeometry(1.7, .14, .14), flat(wood), 0, 1.3, .7); put(g, new THREE.BoxGeometry(1.7, .14, .14), flat(wood), 0, 1.3, -.7);
-  put(g, new THREE.BoxGeometry(2.3, .3, 2.3), flat('#b27b4c'), 0, 3.4, 0);
-  for (const [w, d, x, z] of [[2.3, .16, 0, 1.07], [2.3, .16, 0, -1.07], [.16, 2.3, 1.07, 0], [.16, 2.3, -1.07, 0]]) put(g, new THREE.BoxGeometry(w, .7, d), flat(plank), x, 3.85, z);
-  const roof = put(g, new THREE.ConeGeometry(1.85, 1.3, 4), flat(tc), 0, 5.1, 0); roof.rotation.y = Math.PI / 4;
-  put(g, new THREE.CylinderGeometry(.05, .05, 1.3, 5), flat('#5a3a24'), 0, 6.2, 0);
-  put(g, new THREE.BoxGeometry(.7, .45, .05), flat(tc), .36, 6.6, 0);
-  // a striped base ring in the team colour, so it is clear whose Lookout it is from far away
-  put(g, new THREE.CylinderGeometry(1.25, 1.35, .3, 12), flat(tc), 0, .15, 0);
+  const g = new THREE.Group(), tc = TEAM_COL[team];
+  put(g, new THREE.CylinderGeometry(1.75, 1.95, .45, 12), flat(STONE), 0, .22, 0);
+  put(g, new THREE.CylinderGeometry(1.5, 1.6, .25, 12), flat(STONE_LT), 0, .57, 0);
+  for (let i = 0; i < 5; i++) { const a = i * 1.26 + .4; const r = put(g, new THREE.DodecahedronGeometry(.36 + (i % 2) * .12, 0), flat(i % 2 ? STONE : '#a59a8c'), Math.cos(a) * 1.9, .22, Math.sin(a) * 1.9); r.rotation.set(i, i * 2, 0); }
+  put(g, new THREE.CylinderGeometry(1.0, 1.32, 3.0, 12), flat(PLASTER), 0, 2.2, 0);
+  put(g, new THREE.CylinderGeometry(1.2, 1.27, .5, 12), flat(tc), 0, 1.75, 0);         // the team band
+  put(g, new THREE.CylinderGeometry(1.02, 1.06, .22, 12), flat(tc), 0, 3.5, 0);
+  put(g, new THREE.BoxGeometry(.62, 1.0, .16), flat(WOOD), 0, 1.2, 1.27);               // the door
+  put(g, new THREE.BoxGeometry(.78, .14, .2), flat(WOOD_LT), 0, 1.76, 1.27);
+  put(g, new THREE.CylinderGeometry(1.62, 1.5, .22, 12), flat(WOOD_LT), 0, 3.81, 0);    // the gallery
+  put(g, new THREE.CylinderGeometry(1.5, 1.2, .3, 12), flat(WOOD), 0, 3.58, 0);
+  railing(g, 1.5, 3.92, 10);
+  for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; put(g, new THREE.BoxGeometry(.12, 1.0, .12), flat(IRON), Math.cos(a) * .72, 4.42, Math.sin(a) * .72); }
+  put(g, new THREE.CylinderGeometry(.9, .9, .12, 10), flat(IRON), 0, 4.96, 0);
+  put(g, new THREE.ConeGeometry(1.42, 1.35, 10), flat(tc), 0, 5.68, 0);
+  put(g, new THREE.CylinderGeometry(1.46, 1.46, .12, 10), flat(STONE_LT), 0, 5.04, 0);
+  put(g, new THREE.SphereGeometry(.16, 8, 6), flat(GOLD), 0, 6.42, 0);
+  put(g, new THREE.CylinderGeometry(.04, .04, .9, 5), flat(IRON), 0, 6.8, 0);
+  put(g, new THREE.BoxGeometry(.72, .42, .05), flat(tc), .38, 7.0, 0);
   bake(g); const out = mergeStatic(g, .05);
-  const lamp = new THREE.Mesh(new THREE.SphereGeometry(.3, 10, 8), new THREE.MeshBasicMaterial({ color: '#ffe9a8' })); lamp.position.y = 4.4; out.add(lamp); out.userData.lamp = lamp;
+  const lamp = new THREE.Mesh(new THREE.CylinderGeometry(.66, .66, .9, 10), lit('#ffe9a8')); lamp.position.y = 4.42; out.add(lamp); out.userData.lamp = lamp;
+  for (const [a, y] of [[.9, 2.5], [-1.1, 2.9], [2.6, 2.3]]) { const w = new THREE.Mesh(new THREE.BoxGeometry(.3, .42, .08), lit('#ffe08a')); const r = 1.16 - (y - 2.2) * .1; w.position.set(Math.sin(a) * r, y, Math.cos(a) * r); w.rotation.y = a; out.add(w); }
   return out;
 }
+// The Beacon: the team's lighthouse on a rocky foot, with striped walls, lit windows, a gallery and a turning light.
 function beaconModel(team) {
   const g = new THREE.Group(), tc = TEAM_COL[team];
-  put(g, new THREE.CylinderGeometry(3.2, 3.6, .6, 16), flat('#d8cdb8'), 0, .3, 0);
-  for (let i = 0; i < 4; i++) put(g, new THREE.CylinderGeometry(1.5 - i * .12, 1.6 - i * .12, 1.6, 12), flat(i % 2 ? '#ffffff' : tc), 0, 1.4 + i * 1.6, 0);
-  put(g, new THREE.CylinderGeometry(1.25, 1.25, .25, 12), flat('#5a3a24'), 0, 7.6, 0);
-  const cap = put(g, new THREE.ConeGeometry(1.15, 1, 10), flat(tc), 0, 9.3, 0);
+  put(g, new THREE.CylinderGeometry(3.3, 3.8, .7, 16), flat(STONE), 0, .35, 0);
+  put(g, new THREE.CylinderGeometry(2.6, 2.8, .35, 16), flat(STONE_LT), 0, .87, 0);
+  for (let i = 0; i < 9; i++) { const a = i * .7 + .2, d = 3.5 + (i % 3) * .25; const r = put(g, new THREE.DodecahedronGeometry(.5 + (i % 3) * .2, 0), flat(i % 2 ? '#a59a8c' : STONE), Math.cos(a) * d, .3, Math.sin(a) * d); r.rotation.set(i * 1.3, i * 2.1, 0); }
+  const R = y => 2.05 - (y - 1.05) * .115; // the tower narrows on the way up
+  for (let i = 0; i < 5; i++) { const y0 = 1.05 + i * 1.3; put(g, new THREE.CylinderGeometry(R(y0 + 1.3), R(y0), 1.3, 14), flat(i % 2 ? tc : '#ffffff'), 0, y0 + .65, 0); }
+  put(g, new THREE.BoxGeometry(.9, 1.4, .2), flat(WOOD), 0, 1.75, R(1.75) - .02);       // the door, under a little porch roof
+  put(g, new THREE.BoxGeometry(1.25, .16, .6), flat(tc), 0, 2.55, R(2.5) + .12);
+  put(g, new THREE.CylinderGeometry(1.95, 1.5, .4, 14), flat(WOOD), 0, 7.72, 0);         // the gallery
+  put(g, new THREE.CylinderGeometry(2.05, 2.05, .16, 14), flat(WOOD_LT), 0, 7.98, 0);
+  railing(g, 1.92, 8.06, 14, IRON);
+  for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; put(g, new THREE.BoxGeometry(.12, 1.25, .12), flat(IRON), Math.cos(a) * .98, 8.66, Math.sin(a) * .98); }
+  put(g, new THREE.CylinderGeometry(1.2, 1.2, .14, 12), flat(IRON), 0, 9.32, 0);
+  put(g, new THREE.CylinderGeometry(1.62, 1.62, .12, 12), flat(STONE_LT), 0, 9.42, 0);
+  const cap = put(g, new THREE.ConeGeometry(1.58, 1.5, 12), flat(tc), 0, 10.2, 0);
+  put(g, new THREE.SphereGeometry(.2, 8, 6), flat(GOLD), 0, 11.02, 0);
   bake(g); const out = mergeStatic(g, .06);
-  const glass = new THREE.Mesh(new THREE.CylinderGeometry(.85, .85, 1.1, 10), new THREE.MeshBasicMaterial({ color: '#fff2b0' })); glass.position.y = 8.3; out.add(glass);
-  const pivot = new THREE.Group(); pivot.position.y = 8.3; out.add(pivot);
+  const glass = new THREE.Mesh(new THREE.CylinderGeometry(.92, .92, 1.2, 12), lit('#fff2b0')); glass.position.y = 8.66; out.add(glass);
+  for (const [a, y] of [[.7, 3.2], [-.9, 4.5], [2.4, 5.6], [.2, 6.5], [-2.3, 3.6]]) { const w = new THREE.Mesh(new THREE.BoxGeometry(.38, .56, .1), lit('#ffe08a')); const r = R(y) + .01; w.position.set(Math.sin(a) * r, y, Math.cos(a) * r); w.rotation.y = a; out.add(w); }
+  const pivot = new THREE.Group(); pivot.position.y = 8.66; out.add(pivot);
   const beam = new THREE.Mesh(new THREE.ConeGeometry(2.4, 16, 16, 1, true), new THREE.MeshBasicMaterial({ color: '#fff4c0', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
   beam.rotation.z = Math.PI / 2; beam.position.x = 8; pivot.add(beam);
   out.userData = { ...out.userData, glass, pivot, beam, cap };
@@ -102,7 +133,7 @@ export function createScene(canvas, opts = {}) {
 
   // ---------- the isle ----------
   function clearWorld() {
-    if (!world) return; scene.remove(world);
+    if (!world) return; scene.remove(world); fogMats.clear();
     world.traverse(o => { if (o.isMesh) { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) if (!m.userData?.shared) m.dispose?.(); } });
     world = null;
   }
@@ -129,10 +160,15 @@ export function createScene(canvas, opts = {}) {
     for (const tm of ['b', 'r']) { const b = M.base[tm];
       disc(deco, HOME_R, tm === 'b' ? '#cfe3f5' : '#f6d6cf', b.x, .1, b.z, 36);
       const st = M.stall(tm), g = new THREE.Group(); g.position.set(st.x, 0, st.z); g.rotation.y = tm === 'b' ? Math.PI * .75 : -Math.PI * .25;
-      put(g, new THREE.BoxGeometry(2.8, .95, 1.3), flat('#c98f58'), 0, .48, 0);
-      for (const x of [-1.3, 1.3]) put(g, new THREE.BoxGeometry(.13, 2.3, .13), flat('#7a5236'), x, 1.15, -.55);
-      put(g, new THREE.BoxGeometry(3.1, .2, 1.7), flat(TEAM_COL[tm]), 0, 2.3, -.2);
-      for (let i = 0; i < 5; i++) ico(g, .2, '#a8753e', -.9 + i * .45, 1.08, .1);
+      // the acorn stall: a plank counter under a striped awning in the team colour, with baskets, a barrel and a crate
+      put(g, new THREE.BoxGeometry(3.0, .9, 1.3), flat(WOOD_LT), 0, .45, 0); put(g, new THREE.BoxGeometry(3.2, .12, 1.5), flat('#e2b47e'), 0, .96, 0);
+      for (let i = -2; i <= 2; i++) put(g, new THREE.BoxGeometry(.06, .8, .04), flat(WOOD), i * .6, .45, .66);
+      for (const x of [-1.45, 1.45]) { put(g, new THREE.BoxGeometry(.15, 2.5, .15), flat(WOOD), x, 1.25, -.6); put(g, new THREE.BoxGeometry(.12, 2.0, .12), flat(WOOD), x, 1.0, .68); }
+      for (let i = 0; i < 6; i++) { const m = put(g, new THREE.BoxGeometry(.56, .1, 2.0), flat(i % 2 ? '#ffffff' : TEAM_COL[tm]), -1.4 + i * .56, 2.27, .05); m.rotation.x = .28; }
+      for (let i = 0; i < 6; i++) put(g, new THREE.ConeGeometry(.28, .3, 3), flat(i % 2 ? '#ffffff' : TEAM_COL[tm]), -1.4 + i * .56, 1.86, 1.02).rotation.set(Math.PI, 0, 0);
+      for (const x of [-.95, 0, .95]) { put(g, new THREE.CylinderGeometry(.32, .24, .26, 8), flat('#d9a55f'), x, 1.15, .1); for (let k = 0; k < 4; k++) ico(g, .13, k % 2 ? '#a8753e' : '#8f5f2e', x + (k % 2 - .5) * .22, 1.33 + (k > 1 ? .1 : 0), .1 + ((k >> 1) - .5) * .2); }
+      put(g, new THREE.CylinderGeometry(.42, .42, .9, 9), flat(WOOD), 2.15, .45, .2); put(g, new THREE.CylinderGeometry(.44, .44, .08, 9), flat(IRON), 2.15, .7, .2); put(g, new THREE.CylinderGeometry(.44, .44, .08, 9), flat(IRON), 2.15, .22, .2);
+      put(g, new THREE.BoxGeometry(.7, .6, .7), flat('#d9a55f'), -2.1, .3, .3).rotation.y = .4;
       deco.add(g); }
     // trees and rocks in the outer woods (the inner woods are walls and grass)
     const rnd = mulberry(7); let n = 0;
@@ -149,26 +185,28 @@ export function createScene(canvas, opts = {}) {
     bake(deco); deco.traverse(m => { if (m.isMesh) m.userData.noInk = true; }); world.add(deco);
     // the bay's water, a little lit so it reads at night too
     waterM = new THREE.MeshBasicMaterial({ color: WATER, transparent: true, opacity: .92 });
-    const wl = Math.hypot(e * 2, e * 2), water = new THREE.Mesh(new THREE.BoxGeometry(8, .06, wl), waterM); water.position.set(0, .06, 0); water.rotation.y = Math.atan2(2 * e, 2 * e); world.add(water);
+    const wl = Math.hypot(e * 2, e * 2), water = new THREE.Mesh(new THREE.BoxGeometry(8, .06, wl), waterM); water.position.set(0, .06, 0); water.userData.noFog = true; water.rotation.y = Math.atan2(2 * e, 2 * e); world.add(water);
     const shineM = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .25, depthWrite: false });
     for (let i = 0; i < 18; i++) { const u = (i + .5) / 18 * 2 - 1, m = new THREE.Mesh(new THREE.PlaneGeometry(.9 + (i % 3) * .4, .14), shineM); m.rotation.x = -Math.PI / 2; m.rotation.z = Math.PI / 4; m.position.set(u * e + ((i * 37) % 5 - 2) * .6, .1, u * e - ((i * 37) % 5 - 2) * .6); m.userData.shine = i; world.add(m); }
     buildWalls(); buildWoods(); buildGrass(); buildFog(); buildGlades();
     // the folk at home, cheering their team on
     placeFolk();
+    fogify(world);
     lastCam = null;
   }
   function buildWalls() {
     const n = M.wallPts.length, rnd = mulberry(11), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3(), m4 = new THREE.Matrix4(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
-    const rockG = new THREE.DodecahedronGeometry(1.05, 0), hedgeG = new THREE.IcosahedronGeometry(1.05, 1);
+    const rockG = new THREE.DodecahedronGeometry(1.05, 0), hedgeG = new THREE.DodecahedronGeometry(1.05, 0);
     const ink = new THREE.MeshBasicMaterial({ color: '#3a2620', side: THREE.BackSide });
     const rockM = new THREE.InstancedMesh(rockG, flat('#ffffff'), n), hedgeM = new THREE.InstancedMesh(hedgeG, flat('#ffffff'), n);
     const rockI = new THREE.InstancedMesh(rockG, ink, n), hedgeI = new THREE.InstancedMesh(hedgeG, ink, n);
     M.wallPts.forEach(([x, z], i) => {
       const ry = rnd() * 6.28, h = .8 + rnd() * .35; q.setFromAxisAngle(up, ry);
       sc.set(1, h, 1); pos.set(x, .55 * h, z); m4.compose(pos, q, sc); rockM.setMatrixAt(i, m4); sc.set(1.07, h * 1.07, 1.07); m4.compose(pos, q, sc); rockI.setMatrixAt(i, m4);
-      const hh = .75 + rnd() * .4; sc.set(.95, hh, .95); pos.set(x + (rnd() - .5) * .3, 1.1 * h + .5 * hh, z + (rnd() - .5) * .3); q.setFromAxisAngle(up, -ry); m4.compose(pos, q, sc); hedgeM.setMatrixAt(i, m4);
-      sc.set(1.02, hh * 1.07, 1.02); m4.compose(pos, q, sc); hedgeI.setMatrixAt(i, m4);
-      rockM.setColorAt(i, col.set(rnd() < .5 ? '#a59a8c' : '#958a7c')); hedgeM.setColorAt(i, col.set(rnd() < .5 ? '#4f9e43' : '#5aaa4a'));
+      // a few smaller stones leaning on the boulder (the old green ball on top read as a tree stump)
+      const hh = .34 + rnd() * .14, an = rnd() * 6.28; sc.set(hh, hh, hh); pos.set(x + Math.cos(an) * .95, .3 * hh + .12, z + Math.sin(an) * .95); q.setFromAxisAngle(up, -ry); m4.compose(pos, q, sc); hedgeM.setMatrixAt(i, m4);
+      sc.multiplyScalar(1.1); m4.compose(pos, q, sc); hedgeI.setMatrixAt(i, m4);
+      rockM.setColorAt(i, col.set(rnd() < .5 ? '#a59a8c' : '#958a7c')); hedgeM.setColorAt(i, col.set(rnd() < .5 ? '#b9b0a2' : '#8f8578'));
     });
     world.add(rockM, hedgeM, rockI, hedgeI);
   }
@@ -220,15 +258,22 @@ export function createScene(canvas, opts = {}) {
   // while someone lights it, and a soft glow over the lamp. Links between joined glades of a team glow on the ground.
   let glades = [], links = [], glState = null, flowerSpots = [], flowerMesh = null;
   const NEUTRAL = '#e9e2d0', gladeGlowMat = c => new THREE.SpriteMaterial({ map: glowTexture(), color: c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  // A lamp of the isle: a stout post on a stone foot carrying a big lantern (its glass takes the colour of the light).
   function postModel() {
-    const g = new THREE.Group(), wood = '#7a5236';
-    put(g, new THREE.CylinderGeometry(.13, .17, 2.6, 6), flat(wood), 0, 1.3, 0);
-    put(g, new THREE.BoxGeometry(.9, .12, .12), flat(wood), .3, 2.45, 0);
-    put(g, new THREE.CylinderGeometry(.5, .6, .18, 8), flat('#5a3d2a'), 0, .09, 0);
-    const lamp = new THREE.Group(); lamp.position.set(.68, 2.05, 0); g.add(lamp);
-    put(lamp, new THREE.CylinderGeometry(.06, .06, .3, 4), flat('#3a2a20'), 0, .27, 0);
-    put(lamp, new THREE.ConeGeometry(.32, .22, 6), flat('#3a2a20'), 0, .1, 0);
-    const glass = new THREE.Mesh(new THREE.CylinderGeometry(.24, .2, .42, 8), new THREE.MeshBasicMaterial({ color: NEUTRAL })); glass.position.y = -.16; lamp.add(glass);
+    const g = new THREE.Group();
+    put(g, new THREE.CylinderGeometry(.66, .78, .24, 8), flat(STONE), 0, .12, 0);
+    put(g, new THREE.CylinderGeometry(.46, .54, .22, 8), flat(STONE_LT), 0, .35, 0);
+    for (let i = 0; i < 3; i++) { const a = i * 2.1 + .5; const r = put(g, new THREE.DodecahedronGeometry(.2 + i * .04, 0), flat('#a59a8c'), Math.cos(a) * .82, .12, Math.sin(a) * .82); r.rotation.set(i, i * 2, 0); }
+    put(g, new THREE.CylinderGeometry(.15, .2, 1.75, 7), flat(WOOD), 0, 1.32, 0);
+    put(g, new THREE.CylinderGeometry(.22, .22, .1, 7), flat(IRON), 0, .62, 0); put(g, new THREE.CylinderGeometry(.19, .19, .1, 7), flat(IRON), 0, 1.75, 0);
+    put(g, new THREE.CylinderGeometry(.44, .2, .22, 8), flat(WOOD_LT), 0, 2.28, 0);
+    const lamp = new THREE.Group(); lamp.position.set(0, 2.82, 0); g.add(lamp);
+    put(lamp, new THREE.CylinderGeometry(.5, .46, .1, 8), flat(IRON), 0, -.4, 0);
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; put(lamp, new THREE.BoxGeometry(.07, .76, .07), flat(IRON), Math.cos(a) * .42, 0, Math.sin(a) * .42); }
+    put(lamp, new THREE.CylinderGeometry(.54, .54, .08, 8), flat(IRON), 0, .4, 0);
+    put(lamp, new THREE.ConeGeometry(.66, .46, 8), flat('#5a3d2a'), 0, .66, 0);
+    put(lamp, new THREE.SphereGeometry(.1, 6, 5), flat(GOLD), 0, .94, 0);
+    const glass = new THREE.Mesh(new THREE.CylinderGeometry(.38, .34, .72, 8), new THREE.MeshBasicMaterial({ color: NEUTRAL })); lamp.add(glass);
     return { g, glass, lamp };
   }
   function buildGlades() {
@@ -243,7 +288,7 @@ export function createScene(canvas, opts = {}) {
       const fill = new THREE.Mesh(new THREE.RingGeometry(q.r - .5, q.r - .2, 48, 1, 0, .01).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .9, depthWrite: false, side: THREE.DoubleSide }));
       fill.position.y = .62; fill.renderOrder = 4; grp.add(fill);
       const post = postModel(); post.g.scale.setScalar(q.k === 'heart' ? 1.9 : 1.35); post.g.rotation.y = (i * 1.7) % 6.28; grp.add(post.g);
-      const glow = new THREE.Sprite(gladeGlowMat('#ffffff')); glow.scale.setScalar(0); const wp = new THREE.Vector3(); post.lamp.getWorldPosition(wp); grp.updateMatrixWorld(true); post.lamp.getWorldPosition(wp); glow.position.copy(wp).sub(grp.position); glow.position.y -= .15; glow.renderOrder = 6; grp.add(glow);
+      const glow = new THREE.Sprite(gladeGlowMat('#ffffff')); glow.scale.setScalar(0); const wp = new THREE.Vector3(); post.lamp.getWorldPosition(wp); grp.updateMatrixWorld(true); post.lamp.getWorldPosition(wp); glow.position.copy(wp).sub(grp.position); glow.renderOrder = 6; grp.add(glow);
       // a lamp structure (mill, watchtower, drum): the Pet Farm's own windmill, climbing tower and bandstand, set off the
       // roads inside the glade, with a pennant in the colour of the team that holds the lamp
       let bld = null; const B = M.builds?.find(x => x.g === i);
@@ -294,7 +339,7 @@ export function createScene(canvas, opts = {}) {
       G2.glass.material.color.copy(ncol).lerp(tcol, a);
       if (G2.bld) { G2.bld.cloth.material.color.set(own ? col : '#e9e2d0'); G2.bld.cloth.rotation.y = Math.sin(T * 2.2 + i) * .25; if (own && G2.bld.tick) G2.bld.tick(T); }
       const glowK = own ? (conn ? 1 : .5 + .3 * Math.sin(T * 6)) * dim : a * .6;
-      G2.glow.material.color.set(col); G2.glow.scale.setScalar((night ? 3.2 : 2.2) * glowK + G2.pulse * 3); G2.glow.material.opacity = (night ? .95 : .6) * Math.min(1, glowK + G2.pulse);
+      G2.glow.material.color.set(col); G2.glow.scale.setScalar((night ? 5.4 : 3.8) * glowK + G2.pulse * 3.5); G2.glow.material.opacity = (night ? .95 : .7) * Math.min(1, glowK + G2.pulse);
       // the ring fills while it is being lit (half-lit glades show how far they got); a freshly lit glade shows its hold running down
       const th = own ? (hold ? hold / 20 * Math.PI * 2 : a < .98 ? a * Math.PI * 2 : 0) : a * Math.PI * 2; void mineOwn; // owned and losing light: the ring shows the light left
       if (Math.abs(th - G2.theta) > .05) { G2.theta = th; G2.fill.geometry.dispose(); G2.fill.geometry = new THREE.RingGeometry(G2.r - .5, G2.r - .2, 48, 1, Math.PI / 2, Math.max(.01, th)).rotateX(-Math.PI / 2); }
@@ -315,12 +360,32 @@ export function createScene(canvas, opts = {}) {
   function glowGlade(i) { const G2 = glades[i]; if (G2) G2.pulse = 1; }
 
   // ---------- fog of war ----------
+  // The mist lies on everything that stands in it (Kuba 2026-11-29: trees, lamps and towers stuck out of the fog in full
+  // colour). Every static thing on the isle samples the same fog picture at its own spot on the ground and fades to the
+  // mist colour there, so a wood in the fog is a pale shape and comes back as the light reaches it.
+  const fogU = { map: { value: null }, col: { value: new THREE.Color() }, n: { value: 1 }, k: { value: .87 } }, fogMats = new Map();
+  function fogMat(mt) {
+    if (!mt || mt.userData?.bcFog || mt.isSpriteMaterial || mt.isShaderMaterial || mt.depthWrite === false) return mt;
+    let m = fogMats.get(mt); if (m) return m;
+    const prev = mt.onBeforeCompile, key = mt.customProgramCacheKey?.() || '';
+    m = mt.clone(); m.userData = { ...mt.userData, bcFog: true, shared: false };
+    m.onBeforeCompile = (sh, r) => { prev?.call(m, sh, r);
+      sh.uniforms.bcFogMap = fogU.map; sh.uniforms.bcFogCol = fogU.col; sh.uniforms.bcFogN = fogU.n; sh.uniforms.bcFogK = fogU.k;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vBcFog;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 bcw = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nbcw = instanceMatrix * bcw;\n#endif\nvBcFog = (modelMatrix * bcw).xz; }');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D bcFogMap; uniform vec3 bcFogCol; uniform float bcFogN; uniform float bcFogK; varying vec2 vBcFog;')
+        .replace('#include <tonemapping_fragment>', 'gl_FragColor.rgb = mix(gl_FragColor.rgb, bcFogCol, texture2D(bcFogMap, vec2(vBcFog.x / bcFogN + .5, .5 - vBcFog.y / bcFogN)).a * bcFogK);\n#include <tonemapping_fragment>'); };
+    m.customProgramCacheKey = () => key + '|bcfog';
+    fogMats.set(mt, m); return m;
+  }
+  function fogify(root) { root.traverse(o => { if (!o.isMesh || o.userData.noFog) return; o.material = Array.isArray(o.material) ? o.material.map(fogMat) : fogMat(o.material); }); }
   // The server never sends what your team cannot see; this paints the same sight on the ground so you know where it ends.
   function buildFog() {
     const N = M.NG; fogCv = document.createElement('canvas'); fogCv.width = fogCv.height = N; fogA = new Float32Array(N * N).fill(1);
     fogTex = new THREE.CanvasTexture(fogCv); fogTex.magFilter = fogTex.minFilter = THREE.LinearFilter;
     fogMesh = new THREE.Mesh(new THREE.PlaneGeometry(N, N), new THREE.MeshBasicMaterial({ map: fogTex, transparent: true, depthWrite: false }));
     fogMesh.rotation.x = -Math.PI / 2; fogMesh.position.set(0, .55, 0); fogMesh.renderOrder = 3; world.add(fogMesh);
+    fogU.map.value = fogTex; fogU.n.value = N;
   }
   const VK = { h: 'hero', m: 'minion', t: 'tower', B: 'beacon', d: 'ward' };
   function paintFog(dt) {
@@ -341,6 +406,7 @@ export function createScene(canvas, opts = {}) {
       img.data[p + 3] = inIsle(M, ix - o + .5, iz - o + .5) || inIsle(M, ix - o + .5 + (ix < N / 2 ? 1.5 : -1.5), iz - o + .5 + (iz < N / 2 ? 1.5 : -1.5)) ? fogA[i] * (night ? 215 : 222) : 0;
     }
     x.putImageData(img, 0, 0); fogTex.needsUpdate = true;
+    fogU.col.value.setRGB((night ? 10 : 196) / 255, (night ? 18 : 208) / 255, (night ? 46 : 222) / 255); fogU.k.value = night ? .84 : .87;
   }
 
   // ---------- models for things ----------
@@ -387,10 +453,11 @@ export function createScene(canvas, opts = {}) {
       if (buff) { e.ring = new THREE.Mesh(ringGeo, ringMat(buff === 1 ? '#ff9fd0' : '#ffd34d')); e.ring.scale.setScalar(1.5); e.ring.position.y = .14; e.g.add(e.ring); }
     } else if (k === 'w') {
       e.body = liteOf('nimbowhale', 2, 3.6); e.H = 3.6; e.R = 3; e.fly = 3.4;
-    } else if (k === 't') { e.body = lookoutModel(team); e.H = 6.8; e.R = 1.6; e.face = e.tf = 0; }
-    else if (k === 'B') { e.body = beaconModel(team); e.H = 9.8; e.R = 3.4; e.face = e.tf = 0; }
+    } else if (k === 't') { e.body = lookoutModel(team); e.H = 7.6; e.R = 1.6; e.face = e.tf = 0; }
+    else if (k === 'B') { e.body = beaconModel(team); e.H = 11.4; e.R = 3.4; e.face = e.tf = 0; }
     else if (k === 'd') { e.body = wardModel(team); e.H = 1.2; e.R = .4; }
     e.g.add(e.body);
+    if (k === 't' || k === 'B') fogify(e.body); // a Lookout or Beacon in the mist is a pale shape, like the woods round it
     if (k !== 't' && k !== 'B' && k !== 'w') { e.blob = new THREE.Mesh(blobGeo, blobMat); e.blob.scale.setScalar(e.R * .9); e.blob.position.y = .12; e.blob.renderOrder = 1; e.g.add(e.blob); }
     e.g.position.set(e.x, 0, e.z); scene.add(e.g);
     if (k === 'm' || k === 'h' || k === 'c') { e.g.scale.setScalar(.01); }
@@ -802,7 +869,7 @@ export function createScene(canvas, opts = {}) {
         const ud = b.userData;
         if (e.hp <= 0) { if (!e.fell) { e.fell = T - 5; } const u = Math.min(1, (T - e.fell) / 1.1); b.rotation.set(e.k === 't' ? ease(u) * 1.25 : 0, 0, e.k === 't' ? ease(u) * .3 : 0); b.position.y = -ease(u) * (e.k === 't' ? 1.6 : 3.5); if (ud.lamp) ud.lamp.visible = false; if (ud.beam) ud.beam.material.opacity = 0; }
         else { e.lampHot = Math.max(0, (e.lampHot || 0) - dt * 4); const shake2 = e.punch * .05; b.position.x = Math.sin(T * 60) * shake2; b.position.y = 0;
-          if (ud.lamp) { ud.lamp.material.color.set(e.lampHot > .1 ? '#ffffff' : night ? '#ffe08a' : '#ffe9a8'); ud.lamp.scale.setScalar(1 + e.lampHot * .6); }
+          if (ud.lamp) { ud.lamp.material.color.set(e.lampHot > .1 ? '#ffffff' : night ? '#ffe08a' : '#ffe9a8'); ud.lamp.scale.setScalar(1 + e.lampHot * .12); }
           if (ud.pivot) { const sn = e.k === 'B' ? (snuffOf[e.team === 'b' ? 'r' : 'b'] || 0) / 100 : 0, fl = sn > 0 ? .75 + .25 * Math.sin(T * 23) * Math.sin(T * 7) : 1;
             ud.pivot.rotation.y = T * .6 * (1 - sn * .8); ud.beam.material.opacity = (night ? .2 : .06) * (1 - sn) * fl;
             if (ud.glass) ud.glass.material.color.set('#fff2b0').lerp(tcol.set('#3a3550'), sn * (2 - fl)); } }
