@@ -206,6 +206,12 @@ export const JAR = { life: 45, shield: 30 };
 // groups = parade groups per team per wave (3v3, 5v5), life = seconds a parade pet walks before it goes home
 export const WEB = { tower: 1300, decay: 8, whaleAt: 240, whaleBack: 150, groups: { 3: 2, 5: 3 }, life: 80 };
 export const CAMP = { hp: 600, buffHp: 1000, dmg: 48, rate: 1.4, grow: .05 };
+// who lives in a plain camp is rolled every time it comes back (Kuba): one big pet, a swarm of little ones, or a herd (a
+// middle one with two little ones). A member is [share of the camp's hearts, share of its bite, size 0 little / 1 middle / 2 big].
+// The whole pack wakes together and the jar drops with the last one. Buff camps are never rolled: always the one big keeper (size 3).
+export const PACKS = { big: [[1, 1, 2]], swarm: [[.2, .24, 0], [.2, .24, 0], [.2, .24, 0], [.2, .24, 0], [.2, .24, 0]], herd: [[.5, .55, 1], [.25, .27, 0], [.25, .27, 0]] };
+export const PACK_KEYS = Object.keys(PACKS);
+export const CAMP_R = [.55, .85, 1.2, 1.2]; // body radius by size
 export const BUFF_S = { cozy: 60, buzz: 60, nimbus: 90 };
 
 // A stat from items (tricks never stack) and buffs. b: { rally, cozy, buzz } seconds left.

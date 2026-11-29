@@ -225,7 +225,7 @@ export function mount(app, ctx) {
       const tg = me.tgt ? byId.get(me.tgt) : null;
       if (me.tgt && !tg) { me.tgt = 0; scene?.target(0); }
       if (tg) {
-        const tx = tg[3] / Q, tz = tg[4] / Q, rr = (KINDS[tg[1]] === 't' ? 1.4 : KINDS[tg[1]] === 'B' ? 3.3 : KINDS[tg[1]] === 'c' ? 1.2 : KINDS[tg[1]] === 'w' ? 3 : .5);
+        const tx = tg[3] / Q, tz = tg[4] / Q, rr = (KINDS[tg[1]] === 't' ? 1.4 : KINDS[tg[1]] === 'B' ? 3.3 : KINDS[tg[1]] === 'c' ? [.55, .85, 1.2][tg[10] / 10 | 0] || 1.2 : KINDS[tg[1]] === 'w' ? 3 : .5);
         const d = Math.hypot(tx - me.x, tz - me.z) - rr, reach = (my?.reach || 2.5);
         if (d <= reach - .15 && los(M, me.x, me.z, me.x + (tx - me.x) * Math.max(0, d - .9) / (d + rr), me.z + (tz - me.z) * Math.max(0, d - .9) / (d + rr))) { me.path = null; me.f = Math.atan2(tx - me.x, tz - me.z); }
         else if (now - me.chaseAt > 220 || !me.path) { me.chaseAt = now; me.path = findPath(M, me.x, me.z, tx, tz); }
@@ -537,7 +537,7 @@ export function mount(app, ctx) {
       const kd = KINDS[r2[1]], x = X(r2[3] / Q), z = Z(r2[4] / Q), col = r2[2] === 'n' ? '#ffb547' : TEAM_COL[r2[2]], gone = r2[5] <= 0;
       if (kd === 't' || kd === 'B') { const s = kd === 'B' ? 7 : 5; mc.fillStyle = gone ? '#8a8794' : col; mc.strokeStyle = '#fff'; mc.lineWidth = 1.2; mc.fillRect(x - s / 2, z - s / 2, s, s); mc.strokeRect(x - s / 2, z - s / 2, s, s); }
       else if (kd === 'm') { mc.fillStyle = col; mc.fillRect(x - 1.3, z - 1.3, 2.6, 2.6); }
-      else if (kd === 'c' && !(r2[8] & 1)) { mc.fillStyle = '#ffb547'; mc.beginPath(); mc.arc(x, z, 2.6, 0, 7); mc.fill(); }
+      else if (kd === 'c' && !(r2[8] & 1)) { mc.fillStyle = '#ffb547'; mc.beginPath(); mc.arc(x, z, r2[10] % 10 ? 3.2 : [1.5, 2.1, 2.6][r2[10] / 10 | 0] || 2.6, 0, 7); mc.fill(); }
       else if (kd === 'w' && !(r2[8] & 1)) { mc.fillStyle = '#ffffff'; mc.beginPath(); mc.arc(x, z, 4, 0, 7); mc.fill(); }
       else if (kd === 'd') { mc.fillStyle = '#ffd77a'; mc.beginPath(); mc.arc(x, z, 2, 0, 7); mc.fill(); }
     }

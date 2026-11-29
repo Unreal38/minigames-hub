@@ -1,7 +1,7 @@
 // Beacon Brawl test: options, teams and seats, the teams and pick stages (hidden enemy picks, one pet per team),
 // moves the server refuses, fog in the view, and whole bot matches on a fake clock that must end with a winner.
 import * as bc from '../server/games/beacon.js';
-import { HEROES, HERO_KEYS, MATCH, PICK_MS, LOAD_MS, Q, STARTERS, freeOn, RECALL, ROLES, AB, PN, powerName, MOVES } from '../public/games/beacon/rules.js';
+import { HEROES, HERO_KEYS, MATCH, PICK_MS, LOAD_MS, Q, STARTERS, freeOn, RECALL, ROLES, AB, PN, powerName, MOVES, PACKS } from '../public/games/beacon/rules.js';
 import { icon } from '../public/games/beacon/icons.js';
 import { dayOf } from '../server/day.js';
 import { SPECIES } from '../public/games/farm/data.js';
@@ -181,9 +181,12 @@ const toPlay = G => { for (let t = 0; t < PICK_MS + 60000 && G.stage !== 'play';
   if (me.ac <= ac0) fail('light should pay acorns');
   if (bc.view(G, 0).lit[t] < 4) fail('lit count should grow');
   // wild camps don't block lamps: beating one gives a firefly jar, which lights a glade we can light the moment we step in
-  { const camp = G.E.find(e => e.k === 'c' && e.side === t); me.x = camp.x + 1.5; me.z = camp.z; camp.hp = 1;
-    for (let k = 0; k < 60 && !(camp.dead > 0); k++) { bc.act(G, 0, { t: 'tg', id: camp.id }); now += 50; bc.fast(G, now); me.x = camp.x + 1.5; me.z = camp.z; }
-    if (!(camp.dead > 0)) fail('could not beat a wild camp'); else if (!(me.buffs.jar > 0)) fail('a beaten camp should give a firefly jar');
+  { const first = G.E.find(e => e.k === 'c' && e.side === t && !e.buff), pack = G.E.filter(e => e.k === 'c' && e.cg === first.cg);
+    if (!PACKS[G.camps[first.cg].pack] || pack.length !== PACKS[G.camps[first.cg].pack].length) fail('a plain camp should hold one of the packs');
+    if (G.E.filter(e => e.k === 'c' && e.buff).length !== G.camps.filter(c => c.buff).length) fail('a buff camp is always one keeper');
+    for (const camp of pack) { const last = camp === pack[pack.length - 1]; me.x = camp.x + 1.5; me.z = camp.z; camp.hp = 1;
+      for (let k = 0; k < 60 && !(camp.dead > 0); k++) { bc.act(G, 0, { t: 'tg', id: camp.id }); now += 50; bc.fast(G, now); me.x = camp.x + 1.5; me.z = camp.z; }
+      if (!(camp.dead > 0)) fail('could not beat a wild camp'); else if (!last && me.buffs.jar > 0) fail('the jar should wait for the last of the pack'); else if (last && !(me.buffs.jar > 0)) fail('a beaten camp should give a firefly jar'); }
     const j2 = M.glades.findIndex((q, i) => q.k !== 'home' && G.gl[i].own === '' && M.adj[i].some(j => G.gl[j].own === t && G.gl[j].conn));
     if (j2 < 0) fail('no glade to try a jar on'); else { standAt(j2); step(G, 200); if (G.gl[j2].own !== t) fail('a jar should light a glade at once'); if (me.buffs.jar > 0) fail('a jar is used up'); } }
   // cut it off (take away its neighbours' light) and it dims

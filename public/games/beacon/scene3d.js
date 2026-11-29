@@ -581,8 +581,15 @@ export function createScene(canvas, opts = {}) {
       // a team-coloured patch under every little one, so a parade reads as blue or red at a glance (cream pets have no dark edge)
       e.ring = new THREE.Mesh(blobGeo, ringMat(TEAM_COL[team])); e.ring.scale.setScalar(.5); e.ring.position.y = GY.ring; e.ring.renderOrder = 2; e.g.add(e.ring);
     } else if (k === 'c') {
-      const sp = SPS[a] || 'acornip', buff = b; e.body = liteOf(sp, 2, buff ? 1.6 : 1.15); e.H = buff ? 1.6 : 1.15; e.R = 1.2;
-      if (buff) { e.ring = new THREE.Mesh(ringGeo, ringMat(buff === 1 ? '#ff9fd0' : '#ffd34d')); e.ring.scale.setScalar(1.5); e.ring.position.y = GY.ring; e.g.add(e.ring); }
+      // a camp pet: little, middle or big by the pack it came in; a buff keeper is one of a kind (taller, crowned, glowing in its buff's colour)
+      const sp = SPS[a] || 'acornip', buff = b % 10, sz = b / 10 | 0, H = buff ? 2 : [.7, 1.05, 1.7][sz] || 1.15; e.body = liteOf(sp, sz ? 2 : 0, H); e.H = H; e.R = buff ? 1.2 : [.55, .85, 1.2][sz] || 1.2;
+      if (buff) { const col = buff === 1 ? '#ff9fd0' : '#ffd34d';
+        e.ring = new THREE.Mesh(ringGeo, ringMat(col)); e.ring.scale.setScalar(1.7); e.ring.position.y = GY.ring; e.g.add(e.ring);
+        const aura = new THREE.Mesh(blobGeo, ringMat(col)); aura.material = aura.material.clone(); aura.material.opacity = .28; aura.scale.setScalar(2.1); aura.position.y = GY.hover; aura.renderOrder = 2; e.g.add(aura);
+        const cr = new THREE.Group(); cr.position.y = H + .62; e.g.add(cr); e.crown = cr;
+        const band = new THREE.Mesh(new THREE.CylinderGeometry(.34, .3, .16, 8, 1, true), flat('#ffd34d')); band.material.side = THREE.DoubleSide; cr.add(band);
+        for (let i = 0; i < 4; i++) { const an = i * Math.PI / 2, pt = new THREE.Mesh(new THREE.ConeGeometry(.1, .26, 4), flat('#ffe27a')); pt.position.set(Math.cos(an) * .31, .2, Math.sin(an) * .31); cr.add(pt); }
+        const gem = new THREE.Mesh(new THREE.OctahedronGeometry(.17, 0), new THREE.MeshBasicMaterial({ color: col })); gem.position.y = .52; cr.add(gem); e.gem = gem; }
     } else if (k === 'w') {
       e.body = liteOf('nimbowhale', 2, 3.6); e.H = 3.6; e.R = 3; e.fly = 3.4;
     } else if (k === 't') { e.body = lookoutModel(team); e.H = 7.6; e.R = 1.6; e.face = e.tf = 0; }
@@ -631,7 +638,7 @@ export function createScene(canvas, opts = {}) {
     bm4.compose(v3, bq, v4.set(w, h, 1)); barMesh.setMatrixAt(nb, bm4); barMesh.setColorAt(nb, bcol.set(c)); nb++;
   }
   function hpBar(e, y) {
-    const w = e.k === 'h' ? 1.6 : e.k === 'm' ? .62 : e.k === 'c' ? 1.4 : e.k === 'w' ? 3 : 2.4, h = e.k === 'h' ? .2 : e.k === 'm' ? .09 : .2, fr = Math.max(0, Math.min(1, e.hp / e.max)), lg = Math.max(fr, Math.min(1, e.lag / e.max));
+    const w = e.k === 'h' ? 1.6 : e.k === 'm' ? .62 : e.k === 'c' ? Math.max(.7, e.R * 1.17) : e.k === 'w' ? 3 : 2.4, h = e.k === 'h' ? .2 : e.k === 'm' ? .09 : .2, fr = Math.max(0, Math.min(1, e.hp / e.max)), lg = Math.max(fr, Math.min(1, e.lag / e.max));
     const col = e.id === meId ? ME_COL : e.team === 'n' ? '#ffb547' : e.team === myTeam ? '#4fa8ff' : '#ff5a4a';
     bar(e.x, y, e.z, w + .1, h + .08, '#2a2336');
     if (lg > fr) bar(e.x, y, e.z, w * lg, h, '#fff3c4', -w / 2 + w * lg / 2);
@@ -1035,6 +1042,7 @@ export function createScene(canvas, opts = {}) {
       // body animation: hops when walking, lunges at what it hits, squashes on a power, jolts when hit
       const b = e.body; e.lunge = Math.max(0, e.lunge - dt * 6); e.punch = Math.max(0, e.punch - dt * 7); e.cast = Math.max(0, e.cast - dt * 4); e.flash = Math.max(0, e.flash - dt * 8);
       let y = e.fly || 0, lx = 0, lz = 0;
+      if (e.gem) { e.gem.rotation.y = T * 2; e.crown.position.y = e.H + .62 + Math.sin(T * 2.2) * .06; }
       if (!struct && e.k !== 'd') {
         const hop = Math.abs(Math.sin(e.ph)) * (e.k === 'm' ? .16 : .2) * e.amt; y += hop;
         if (e.fly) y += Math.sin(T * .8 + e.id) * .35;
