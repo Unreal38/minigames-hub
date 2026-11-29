@@ -89,6 +89,62 @@ export const HEROES = {
   wattbat: { el: 'Spark', role: 'Prowler', range: 7.5, dmg: 27, cd: .75, hp: 610, col: '#fff07a', q: 'leap', e: 'triple', diff: 3,
     qn: ['Wall swoop', 'Przelot'], en: ['Echo zap', 'Echo'] },
 };
+// ---------- the power library: every Pet Farm pet is a hero ----------
+// Kuba (2026-11-29): all pets play, and every new Pet Farm pet gets a row here (test/beacon.js fails when one has none).
+// A row is species: [role, Q, E, ranged?]. The first ten above keep their own stats and power names; the rest take their
+// role's stats (a ranged Prowler takes the scout's) and the library names of their powers (PN). The element comes from
+// Pet Farm (the first one for a hybrid) and gives R as before.
+const ROLE_ST = {
+  Guardian: { range: 2.8, dmg: 30, cd: .9, hp: 900 }, Bruiser: { range: 2.6, dmg: 40, cd: .9, hp: 960 }, Sharpshooter: { range: 7.5, dmg: 27, cd: .75, hp: 640 },
+  Caster: { range: 6.5, dmg: 24, cd: .85, hp: 660 }, Helper: { range: 6, dmg: 18, cd: .8, hp: 670 }, Prowler: { range: 2.4, dmg: 37, cd: .7, hp: 770 }, scout: { range: 7.5, dmg: 27, cd: .75, hp: 610 },
+};
+const PASTEL = { Leaf: '#9fe08a', Ember: '#ffb060', Tide: '#8fd8ff', Spark: '#fff07a', Stone: '#d9c9b0' };
+const HARD = new Set(['blink', 'leap', 'root', 'pull', 'bolt', 'snare', 'mend']);
+export const LIBRARY = {
+  // Leaf
+  petalpuff: ['Helper', 'cheer', 'snare'], acornip: ['Sharpshooter', 'hopback', 'bolt'], bambear: ['Bruiser', 'tuck', 'spin'], patchkit: ['Prowler', 'dash', 'drain'],
+  yuzubara: ['Guardian', 'tuck', 'snare'], snoozloth: ['Helper', 'mend', 'puddle'], strawbun: ['Prowler', 'leap', 'spin'], pinepine: ['Bruiser', 'dash', 'spin'],
+  cupcowl: ['Caster', 'blink', 'snare'], mallowlamb: ['Helper', 'cheer', 'puddle'], peapillar: ['Sharpshooter', 'chill', 'triple'], bloomicorn: ['Bruiser', 'zoom', 'stomp'],
+  truffowl: ['Caster', 'gust', 'puddle'], maplander: ['Caster', 'root', 'flare'],
+  // Ember
+  flickit: ['Caster', 'blink', 'flare'], lanternail: ['Helper', 'mend', 'scorch'], sizzlet: ['Sharpshooter', 'zoom', 'scorch'], gingersnap: ['Prowler', 'leap', 'drain'],
+  munchmew: ['Prowler', 'zoom', 'spin'], cinnapanda: ['Bruiser', 'leap', 'scorch'], chilipup: ['Bruiser', 'dash', 'scorch'], croissab: ['Guardian', 'gust', 'pull'],
+  carrofox: ['Sharpshooter', 'hopback', 'bolt'], pumpkit: ['Guardian', 'tuck', 'spin'], sunlion: ['Bruiser', 'leap', 'stomp'], griffling: ['Prowler', 'leap', 'spin'],
+  magmutt: ['Bruiser', 'tuck', 'scorch'], bangaroo: ['Caster', 'hopback', 'burst'],
+  // Tide
+  bubblefin: ['Caster', 'gust', 'burst'], ripplet: ['Helper', 'mend', 'burst'], waddlet: ['Bruiser', 'dash', 'spin'], shrimplet: ['Sharpshooter', 'blink', 'triple'],
+  coralcolt: ['Sharpshooter', 'chill', 'bolt'], skipfin: ['Prowler', 'leap', 'stomp'], fluffcoon: ['Guardian', 'root', 'spin'], driftle: ['Guardian', 'tuck', 'pull'],
+  ottershell: ['Bruiser', 'zoom', 'spin'], melonwhale: ['Guardian', 'gust', 'stomp'], donuseal: ['Helper', 'cheer', 'pull'], jellifrog: ['Caster', 'leap', 'puddle'],
+  snowfox: ['Prowler', 'blink', 'spin'], dripfrog: ['Helper', 'mend', 'snare'], starjelly: ['Caster', 'root', 'burst'], yetiny: ['Bruiser', 'leap', 'spin'],
+  nessling: ['Guardian', 'root', 'stomp'], tusklet: ['Guardian', 'dash', 'pull'], nimbowhale: ['Helper', 'cheer', 'burst'], kettlephant: ['Guardian', 'gust', 'scorch'],
+  // Spark
+  buzzlet: ['Sharpshooter', 'zoom', 'triple'], voltvole: ['Helper', 'heal', 'snare'], oinkwatt: ['Bruiser', 'dash', 'drain'], tuxpurr: ['Caster', 'blink', 'bolt'],
+  zapuff: ['Guardian', 'gust', 'spin'], glidenut: ['Prowler', 'leap', 'bolt', 1], glazemew: ['Helper', 'mend', 'pull'], lemonzest: ['Sharpshooter', 'hopback', 'scorch'],
+  candraffe: ['Sharpshooter', 'root', 'bolt'], twistret: ['Prowler', 'zoom', 'spin'], moonbun: ['Helper', 'heal', 'burst'], cometail: ['Prowler', 'blink', 'triple', 1],
+  dreampir: ['Caster', 'gust', 'snare'], glimmoth: ['Caster', 'blink', 'flare'], magnebug: ['Guardian', 'dash', 'pull'],
+  // Stone
+  pebblet: ['Bruiser', 'tuck', 'spin'], cragcrab: ['Guardian', 'tuck', 'pull'], dustmole: ['Prowler', 'blink', 'stomp'], rubblet: ['Guardian', 'root', 'stomp'],
+  siamew: ['Prowler', 'leap', 'drain'], coconutkin: ['Guardian', 'dash', 'spin'], pretzelisk: ['Caster', 'root', 'snare'], shroomouse: ['Helper', 'mend', 'puddle'],
+  ringbear: ['Bruiser', 'zoom', 'stomp'], gargoylet: ['Bruiser', 'leap', 'stomp'], geodeer: ['Caster', 'chill', 'bolt'], koalith: ['Guardian', 'tuck', 'snare'],
+};
+// The elements of the library's pets, as Pet Farm has them (test/beacon.js checks every one against data.js).
+const LIB_EL = { Leaf: 'petalpuff acornip bambear patchkit yuzubara snoozloth strawbun pinepine cupcowl mallowlamb peapillar bloomicorn truffowl maplander',
+  Ember: 'flickit lanternail sizzlet gingersnap munchmew cinnapanda chilipup croissab carrofox pumpkit sunlion griffling magmutt bangaroo',
+  Tide: 'bubblefin ripplet waddlet shrimplet coralcolt skipfin fluffcoon driftle ottershell melonwhale donuseal jellifrog snowfox dripfrog starjelly yetiny nessling tusklet nimbowhale kettlephant',
+  Spark: 'buzzlet voltvole oinkwatt tuxpurr zapuff glidenut glazemew lemonzest candraffe twistret moonbun cometail dreampir glimmoth magnebug',
+  Stone: 'pebblet cragcrab dustmole rubblet siamew coconutkin pretzelisk shroomouse ringbear gargoylet geodeer koalith' };
+for (const [el, list] of Object.entries(LIB_EL)) for (const k of list.split(' ')) {
+  const [role, q, e, far] = LIBRARY[k], st = ROLE_ST[far ? 'scout' : role];
+  HEROES[k] = { el, role, ...st, col: PASTEL[el], q, e, diff: role === 'Prowler' ? 3 : HARD.has(q) || HARD.has(e) ? 2 : 1 };
+}
+// Library names of the powers; a hero's own qn/en win.
+export const PN = {
+  dash: ['Charge', 'Szarża'], leap: ['Leap', 'Skok'], hopback: ['Hop back', 'Odskok'], blink: ['Blink', 'Mgnienie'], heal: ['Soothe', 'Ukojenie'], root: ['Snag', 'Zaczep'],
+  stomp: ['Stomp', 'Tupnięcie'], puddle: ['Puddle', 'Kałuża'], triple: ['Triple shot', 'Trzy strzały'], burst: ['Burst', 'Wybuch'], pull: ['Tug', 'Szarpnięcie'],
+  bolt: ['Long shot', 'Daleki strzał'], drain: ['Nibble', 'Podgryzanie'], scorch: ['Scorch', 'Przypiekanie'], chill: ['Chill', 'Chłód'], spin: ['Spin', 'Wirowanie'],
+  gust: ['Gust', 'Podmuch'], tuck: ['Tuck in', 'Zwinięcie'], cheer: ['Cheer', 'Doping'], zoom: ['Zoomies', 'Głupawka'], flare: ['Flare', 'Rozbłysk'], snare: ['Snare', 'Sidła'], mend: ['Mend', 'Opatrunek'],
+};
+export const powerName = (hero, k) => k === 'r' ? RN[HEROES[hero].el] : HEROES[hero][k + 'n'] || PN[HEROES[hero][k]];
 export const HERO_KEYS = Object.keys(HEROES);
 export const ROLES = ['Guardian', 'Bruiser', 'Sharpshooter', 'Caster', 'Helper', 'Prowler'];
 export const RN = { Tide: ['Wave', 'Fala'], Ember: ['Ember ring', 'Krąg żaru'], Leaf: ['Vines', 'Pnącza'], Stone: ['Shield wall', 'Mur'], Spark: ['Chain zap', 'Łańcuch'] };
@@ -101,7 +157,14 @@ export const AB = {
   root: { t: 'line', r: 8, w: 1.2, dmg: 27 }, blink: { t: 'point', r: 7, a: .9 }, stomp: { t: 'self', r: 3.4, dmg: 44 }, puddle: { t: 'point', r: 8, a: 3, dmg: 38 },
   triple: { t: 'line', r: 8.5, w: 1.1, dmg: 24 }, burst: { t: 'point', r: 8, a: 3.2, dmg: 38 }, pull: { t: 'line', r: 7.5, w: 1.2, dmg: 32 },
   ultP: { t: 'point', r: 9, a: 5, dmg: 88 }, ultS: { t: 'self', r: 7, dmg: 32 },
+  // the library's powers. Flags: root/slow seconds, burn seconds, knock metres, leech share of the hit healed, shield
+  // hearts for friends in the circle (own: only yourself), zoom seconds of quick feet, heal for friends in the circle.
+  bolt: { t: 'line', r: 10.5, w: 1, dmg: 66 }, drain: { t: 'line', r: 7, w: 1.3, dmg: 34, leech: .8 }, scorch: { t: 'line', r: 8, w: 1.2, dmg: 26, burn: 3 },
+  chill: { t: 'line', r: 8.5, w: 1.2, dmg: 22, slow: 2.5 }, spin: { t: 'self', r: 3.8, dmg: 34, slow: 1.5 }, gust: { t: 'self', r: 4.2, dmg: 18, knock: 3.5 },
+  tuck: { t: 'self', r: 2.2, shield: 170, own: 1 }, cheer: { t: 'self', r: 6, shield: 80 }, zoom: { t: 'self', r: 2.2, zoom: 3 },
+  flare: { t: 'point', r: 8, a: 2.6, dmg: 22, burn: 3 }, snare: { t: 'point', r: 8, a: 2.6, dmg: 16, root: 1.2 }, mend: { t: 'point', r: 8, a: 3, heal: 95 },
 };
+AB.stomp.root = 1; AB.puddle.slow = 2.5; AB.root.root = 1.5;
 export const CDS = { q: 6, e: 8, r: 18 };
 export const MOVES = new Set(['dash', 'leap', 'hopback', 'blink']); // powers that move you
 export const abOf = (hero, k) => k === 'q' ? HEROES[hero].q : k === 'e' ? HEROES[hero].e : (HEROES[hero].el === 'Stone' ? 'ultS' : 'ultP');
@@ -150,7 +213,7 @@ export function stat(items, buffs, k, low = false) {
   let v = 0; for (const i of items) v += ITEMS[i]?.st[k] || 0;
   if (TRICK_KEYS.includes(k)) v = Math.min(v, k === 'reach' ? 1.5 : 1);
   const b = buffs || {};
-  if (k === 'zip') { if (b.rally > 0) v += .25; if (b.buzz > 0) v += .15; }
+  if (k === 'zip') { if (b.rally > 0) v += .25; if (b.buzz > 0) v += .15; if (b.zoom > 0) v += .45; }
   if (k === 'pep' && b.buzz > 0) v += .25;
   if (k === 'haste' && b.cozy > 0) v += .2;
   if (k === 'sap' && v && items.includes('collar') && low) v *= 2;

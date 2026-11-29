@@ -14,7 +14,7 @@ import { petImg, petPics } from '../../petpic.js';
 import { morph } from '../../morph.js';
 import { icon, rIcon } from './icons.js';
 import {
-  Q, MATCH, HEROES, HERO_KEYS, ROLES, RN, STARTER, AB, CDS, MOVES, abOf, ITEMS, ITEM_KEYS, BAG, SEEDS_MAX, BELL, ELS, BEATS, EL_COL, TEAM_COL, HOME_R,
+  Q, MATCH, HEROES, HERO_KEYS, ROLES, RN, powerName, STARTER, AB, CDS, MOVES, abOf, ITEMS, ITEM_KEYS, BAG, SEEDS_MAX, BELL, ELS, BEATS, EL_COL, TEAM_COL, HOME_R,
   stat, costFor, bagAfter, mapOf, findPath, stepTo, blocked, los, moveEnd, DASH_SPD, inIsle,
   MAX_LV, XP_NEED, LIGHT_ROLE, AB_LV, RECALL, BUILDS, buildOn,
 } from './rules.js';
@@ -54,13 +54,25 @@ function powerText(hero, k) {
     puddle: [`Throw a puddle up to ${A.r} m: hits (${A.dmg}) and slows foes in it.`, `Rzucasz kałużę do ${A.r} m: trafia (${A.dmg}) i spowalnia wrogów.`],
     triple: [`Three quick shots at the first foe in a line (3 × ${A.dmg}).`, `Trzy szybkie strzały w pierwszego wroga na linii (3 × ${A.dmg}).`],
     burst: [`Burst a circle of foes up to ${A.r} m away (${A.dmg}).`, `Wybuch w kręgu wrogów do ${A.r} m (${A.dmg}).`],
+    bolt: [`One long shot at the first foe in a line, up to ${A.r} m (${A.dmg}).`, `Jeden daleki strzał w pierwszego wroga na linii, do ${A.r} m (${A.dmg}).`],
+    drain: [`Bite the first foe in a line (${A.dmg}) and heal for most of what it took.`, `Gryziesz pierwszego wroga na linii (${A.dmg}) i leczysz się większością zadanych obrażeń.`],
+    scorch: [`Hit the first foe in a line (${A.dmg}) and set it on fire for ${A.burn} s.`, `Trafiasz pierwszego wroga na linii (${A.dmg}) i podpalasz go na ${A.burn} s.`],
+    chill: [`Hit the first foe in a line (${A.dmg}) and slow it for ${A.slow} s.`, `Trafiasz pierwszego wroga na linii (${A.dmg}) i spowalniasz go na ${A.slow} s.`],
+    spin: [`Spin and hit everything round you (${A.dmg}); foes walk slower for a moment.`, `Wirujesz i trafiasz wszystko wokół (${A.dmg}); wrogowie przez chwilę chodzą wolniej.`],
+    gust: [`Blow every foe round you ${A.knock} m away (${A.dmg}).`, `Zdmuchujesz wrogów wokół siebie na ${A.knock} m (${A.dmg}).`],
+    tuck: [`Curl up behind a shield that soaks ${A.shield} damage for 4 s.`, `Zwijasz się za tarczą, która przyjmuje ${A.shield} obrażeń przez 4 s.`],
+    cheer: [`Shield yourself and friends within ${A.r} m (${A.shield}) for 4 s.`, `Tarcza dla ciebie i przyjaciół w promieniu ${A.r} m (${A.shield}) na 4 s.`],
+    zoom: [`Run much faster for ${A.zoom} s.`, `Biegasz dużo szybciej przez ${A.zoom} s.`],
+    flare: [`A small circle up to ${A.r} m away (${A.dmg}) that sets foes on fire.`, `Mały krąg do ${A.r} m (${A.dmg}), który podpala wrogów.`],
+    snare: [`A small circle up to ${A.r} m away (${A.dmg}) that holds foes for ${A.root} s.`, `Mały krąg do ${A.r} m (${A.dmg}), który trzyma wrogów ${A.root} s.`],
+    mend: [`Heal friends in a circle up to ${A.r} m away (${A.heal}).`, `Leczysz przyjaciół w kręgu do ${A.r} m (${A.heal}).`],
     ultP: [`A big circle up to ${A.r} m away (${A.dmg}). ${{ Tide: 'Pushes foes away.', Ember: 'Sets foes on fire.', Leaf: 'Holds foes for 2 s.', Spark: 'Slows foes.' }[el] || ''}`,
       `Duży krąg do ${A.r} m (${A.dmg}). ${{ Tide: 'Odpycha wrogów.', Ember: 'Podpala wrogów.', Leaf: 'Trzyma wrogów 2 s.', Spark: 'Spowalnia wrogów.' }[el] || ''}`],
     ultS: [`Shield friends within ${A.r} m (120) and hit foes round you (${A.dmg}).`, `Tarcza dla przyjaciół w promieniu ${A.r} m (120) i cios we wrogów wokół (${A.dmg}).`],
   }[kind];
   return T ? ln(T) : '';
 }
-const pName = (hero, k) => k === 'q' ? ln(HEROES[hero].qn) : k === 'e' ? ln(HEROES[hero].en) : ln(RN[HEROES[hero].el]);
+const pName = (hero, k) => ln(powerName(hero, k));
 const TIPS = [['Hit a baby pet just as it faints for acorns.', 'Dobij małego zwierzaka, gdy mdleje: dostaniesz żołędzie.'], ['Tall grass hides you until you attack.', 'Wysoka trawa ukrywa cię, dopóki nie zaatakujesz.'],
   ['Walk home to heal and shop (B).', 'Wróć do domu, żeby się wyleczyć i coś kupić (B).'], ['Lookouts hit hard. Let your parade walk in first.', 'Wieże biją mocno. Niech parada wejdzie pierwsza.'],
   ['Every element beats one other: Tide > Ember > Leaf > Stone > Spark > Tide.', 'Każdy żywioł bije jeden inny: Fala > Żar > Liść > Kamień > Iskra > Fala.'], ['Stand by a lantern post to light its glade. It must touch your light.', 'Stań przy latarni, żeby rozświetlić polanę. Musi stykać się z waszym światłem.'],
@@ -366,6 +378,7 @@ export function mount(app, ctx) {
     buzz: { ic: '⚡', good: 1, n: ['Buzz', 'Bzyk'], d: ['From the yellow wild camp: walk 15% faster and attack 25% faster.', 'Z żółtego dzikiego obozu: chodzisz o 15% i atakujesz o 25% szybciej.'] },
     jar: { ic: '🫙', good: 1, n: ['Firefly jar', 'Słoik ze świetlikami'], d: ['Step into a lamp you can light and it lights at once, or into your own lamp under attack to shield it for 30 s.', 'Wejdź do latarni, którą możesz zapalić, a od razu się zapali, albo do waszej atakowanej latarni, żeby chronić ją przez 30 s.'] },
     nimbus: { ic: '☁️', good: 1, n: ['Nimbus', 'Obłoczek'], d: ['Your team calmed the Nimbowhale: +15% damage.', 'Twoja drużyna uspokoiła Chmurowala: +15% obrażeń.'] },
+    zoom: { ic: '⚡', good: 1, n: ['Zoomies', 'Głupawka'], d: ['Your own power: you run much faster for a moment.', 'Twoja moc: przez chwilę biegasz dużo szybciej.'] },
     rally: { ic: '📣', good: 1, n: ['Rally', 'Zryw'], d: ['A teammate rallied you: walk faster for a moment.', 'Ktoś z drużyny cię poderwał: przez chwilę chodzisz szybciej.'] },
     shield: { ic: '🛡️', good: 1, n: ['Shield', 'Tarcza'], d: ['A shield soaks up the next hits before your hearts.', 'Tarcza przyjmuje kolejne trafienia, zanim stracisz serca.'] },
     root: { ic: '🌿', good: 0, n: ['Rooted', 'Unieruchomiony'], d: ["Vines hold you: you can't walk, but you can still attack and use powers.", 'Pnącza cię trzymają: nie możesz chodzić, ale możesz atakować i używać mocy.'] },
@@ -401,7 +414,7 @@ export function mount(app, ctx) {
     setHtml($('bc-abs'), ab + bellB + seedB + homeB);
   }
   function abIcon(kind) {
-    return { dash: '💨', leap: '🦇', hopback: '↩️', heal: '💚', root: '👅', pull: '🪝', blink: '🫧', stomp: '💥', puddle: '💧', triple: '✨', burst: '🎯', ultP: '🌟', ultS: '🛡️' }[kind] || '✨';
+    return { dash: '💨', leap: '🦇', hopback: '↩️', heal: '💚', root: '👅', pull: '🪝', blink: '🫧', stomp: '💥', puddle: '💧', triple: '✨', burst: '🎯', ultP: '🌟', ultS: '🛡️', bolt: '🏹', drain: '🦷', scorch: '🔥', chill: '❄️', spin: '🌀', gust: '💨', tuck: '🛡️', cheer: '📣', zoom: '⚡', flare: '☄️', snare: '🪤', mend: '🩹' }[kind] || '✨';
   }
   function renderCds() {
     if (!my || $('bc-dock').hidden) return;
@@ -685,11 +698,12 @@ export function mount(app, ctx) {
     const hint = !roles.some(r => r === 'Guardian' || r === 'Bruiser') ? L('No one up front yet: a Guardian or Bruiser would help.', 'Nikt jeszcze nie stoi z przodu: przyda się Strażnik albo Zawadiaka.')
       : !roles.some(r => r === 'Sharpshooter' || r === 'Caster') ? L('No one hits from far yet: try a Sharpshooter or Caster.', 'Nikt jeszcze nie bije z daleka: spróbuj Strzelca albo Czarodzieja.')
       : !roles.some(r => r === 'Helper' || r === 'Prowler') ? L('A Helper or a Prowler would round the team off.', 'Pomocnik albo Tropiciel dopełni drużynę.') : L('Nice mix!', 'Świetny skład!');
-    const list = HERO_KEYS.filter(k => !roleFilter || HEROES[k].role === roleFilter);
+    const all = HERO_KEYS.filter(k => !roleFilter || HEROES[k].role === roleFilter), list = [...all.filter(canUse), ...all.filter(k => !canUse(k))]; // the pets you can play come first
+
     // Pet Farm unlocks: a tag on each pet that isn't a plain starter (free today, your own, or locked)
     const tag = k => !canUse(k) ? `<em class="bc-tag lockd">🔒 ${L('Farm', 'Farma')}</em>` : S.mine?.[k] ? `<em class="bc-tag mine">🐾 ${L('Yours', 'Twój')}</em>` : S.free?.includes(k) ? `<em class="bc-tag free">☀️ ${L('Free', 'Dziś')}</em>` : '';
     const grid = list.map(k => { const H2 = HEROES[k], t = takenBy(k) != null;
-      return `<button type="button" class="bc-pc${k === cur ? ' sel' : ''}${t ? ' taken' : ''}${canUse(k) ? '' : ' lockd'}" data-a="hov" data-k="${k}"${t || locked ? ' disabled' : ''} style="--el:${EL_COL[H2.el]}">${petImg({ sp: k, lv: 20 }, 64, 'bc-ppi')}<b>${esc(petN(k))}</b><small><span class="bc-nw"><i class="bc-eld"></i>${esc(ln(ELN[H2.el]))} ·</span> <span class="bc-nw">${esc(ln(ROLE_N[H2.role]))}</span></small>${H2.diff === 1 ? `<em class="bc-badge easy">${L('Easy', 'Łatwy')}</em>` : ''}${t ? `<em class="bc-badge bot">${L('Taken', 'Zajęty')}</em>` : ''}${tag(k)}${!t && counters(k) ? `<em class="bc-badge ctr" title="${L('Beats a pet they locked', 'Bije zwierzaka, którego wybrali')}">⚔️</em>` : ''}</button>`; }).join('');
+      return `<button type="button" class="bc-pc${k === cur ? ' sel' : ''}${t ? ' taken' : ''}${canUse(k) ? '' : ' lockd'}" data-a="hov" data-k="${k}"${t || locked ? ' disabled' : ''} style="--el:${EL_COL[H2.el]}">${petImg({ sp: k, lv: 20 }, 64, 'bc-ppi')}<b>${esc(petN(k))}</b><small><span class="bc-nw"><i class="bc-eld"></i>${esc(ln(ELN[H2.el]))} ·</span> <span class="bc-nw">${esc(ln(ROLE_N[H2.role]))}</span></small>${H2.diff === 1 && !t && !tag(k) ? `<em class="bc-badge easy">${L('Easy', 'Łatwy')}</em>` : ''}${t ? `<em class="bc-badge bot">${L('Taken', 'Zajęty')}</em>` : ''}${tag(k)}${!t && counters(k) ? `<em class="bc-badge ctr" title="${L('Beats a pet they locked', 'Bije zwierzaka, którego wybrali')}">⚔️</em>` : ''}</button>`; }).join('');
     const card = cur ? (() => { const H2 = HEROES[cur];
       return `<div class="bc-pcard" style="--el:${EL_COL[H2.el]}">${petImg({ sp: cur, lv: 20 }, 88, 'bc-pbig')}<h3>${esc(petN(cur))} <small>${esc(ln(ROLE_N[H2.role]))} · ${esc(ln(ELN[H2.el]))}</small></h3>${unlockLine(cur)}<p>${esc(ln(ROLE_TIP[H2.role]))}</p>
         <ul class="bc-pw">${['q', 'e', 'r'].map(k => `<li><kbd>${k.toUpperCase()}</kbd><b>${esc(pName(cur, k))}</b><span>${esc(powerText(cur, k))}</span></li>`).join('')}</ul>
@@ -727,7 +741,7 @@ export function mount(app, ctx) {
       return; }
     if (t === 'sh') { const a = R(e.a); if (!a) return; const k = KINDS[a[1]]; if (mineA) snd.shoot(HEROES[heroKeyOf(a)]?.el, 1); else if (near({ x: e.x, z: e.z }, 13)) { if (k === 't' || k === 'B') snd.tower(); else if (k === 'h') snd.shoot(HEROES[heroKeyOf(a)]?.el, .5); } return; }
     if (t === 'atk') { if (mineA && !e.r) snd.swing(); return; }
-    if (t === 'cast') { const a = R(e.a); if (!a || mineA) return; if (near({ x: e.x, z: e.z }, 16)) snd.cast(e.el); if (e.kind === 'stomp' || e.kind === 'ultP' || e.kind === 'ultS') { if (near({ x: e.x2, z: e.z2 }, 16)) snd.boom(.5); } return; }
+    if (t === 'cast') { const a = R(e.a); if (!a || mineA) return; if (near({ x: e.x, z: e.z }, 16)) snd.cast(e.el); if (e.kind === 'stomp' || e.kind === 'spin' || e.kind === 'gust' || e.kind === 'ultP' || e.kind === 'ultS') { if (near({ x: e.x2, z: e.z2 }, 16)) snd.boom(.5); } return; }
     if (t === 'heal') { const p = at(e.b); const r = R(e.b); if (p && r && r[2] === myTeam) { pop(p.x, p.z, top(e.b), '+' + e.v, 'heal'); if (mineB) snd.heal(); } return; }
     if (t === 'ac') { if (e.to !== S.me) return; pop(e.x, e.z, 1.4, `${I.acorn}+${e.v}`, 'acorn', 1100, 1.8, -48); snd.acorn(); if (e.lh) guideMark('last'); return; }
     if (t === 'lv') { if (mineB) { big(L(`Level ${e.lv}!`, `Poziom ${e.lv}!`), L('+60 hearts, +2 bite', '+60 serc, +2 gryzu'), 1400, '#ffd34d'); sfx.set(); } return; }

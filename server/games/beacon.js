@@ -430,6 +430,13 @@ function startHome(G, e, now) {
   pushEv(G, { t: 'home', b: e.id }); G.dirty = true; return true;
 }
 function stopHome(G, e) { if (!e.homeAt) return; e.homeAt = 0; pushEv(G, { t: 'homeX', b: e.id }); G.dirty = true; }
+// what a library power leaves on the foe it hit: held, slowed or set on fire (structures shrug all of it off)
+function afflict(e, spec, a) {
+  if (e.k === 't' || e.k === 'B' || e.k === 'w') return;
+  if (spec.root) e.rooted = Math.max(e.rooted || 0, spec.root);
+  if (spec.slow) e.slow = Math.max(e.slow || 0, spec.slow);
+  if (spec.burn) { e.burn = Math.max(e.burn || 0, spec.burn); e.burnBy = a.id; }
+}
 export function cast(G, a, k, tx, tz, now = Date.now()) {
   if (!alive(a) || a['cd' + k] > 0 || (a.lv || 1) < (AB_LV[k] || 1)) return false; // powers open with match levels
   if (a.homeAt) stopHome(G, a);
@@ -454,38 +461,52 @@ export function cast(G, a, k, tx, tz, now = Date.now()) {
     if (kind === 'blink') { a.x = end.x; a.z = end.z; a.dash = null; }
     pushEv(G, ev); a.pw = false; G.dirty = true; return true;
   }
-  if (kind === 'root' || kind === 'pull' || kind === 'triple') {
+  if (spec.t === 'line') { // the first foe on the line takes it
     const tg = firstOnLine(G, a, dx, dz, spec.r, spec.w);
     ev.x2 = tg ? tg.x : a.x + dx * spec.r; ev.z2 = tg ? tg.z : a.z + dz * spec.r; ev.b = tg?.id || 0;
     pushEv(G, ev);
     if (tg) {
-      if (kind === 'root') { hit(G, a, tg, spec.dmg, 1, now); tg.rooted = 1.5; }
-      if (kind === 'pull') { hit(G, a, tg, spec.dmg, 1, now); const d = Math.max(0, dist(a, tg) - 1.6); push(G, tg, -dx, -dz, d); tg.rooted = .6; }
       if (kind === 'triple') for (let i = 0; i < 3; i++) { G.shots.push({ a: a.id, b: tg.id, dmg: spec.dmg, c: 1, at: now + 120 + i * 110 + dist(a, tg) / 24 * 1000, pw: true }); }
+      else {
+        const before = tg.hp; hit(G, a, tg, spec.dmg, 1, now);
+        if (spec.leech) { const n = heal(a, Math.max(0, before - Math.max(0, tg.hp)) * spec.leech); if (n > 0) pushEv(G, { t: 'heal', b: a.id, v: Math.round(n) }); }
+        if (alive(tg)) {
+          if (kind === 'pull') { const d = Math.max(0, dist(a, tg) - 1.6); push(G, tg, -dx, -dz, d); tg.rooted = .6; }
+          afflict(tg, spec, a);
+        }
+      }
     }
     a.pw = false; G.dirty = true; return true;
   }
   const self = spec.t === 'self', cx = self ? a.x : px, cz = self ? a.z : pz, rad = self ? spec.r : spec.a;
   ev.x2 = cx; ev.z2 = cz; pushEv(G, ev);
-  if (kind === 'heal') {
-    for (const e of G.E) if (e.k === 'h' && e.team === a.team && alive(e) && dist(e, a) < spec.r) {
-      const n = heal(e, spec.heal * (1 + heroSt(a, 'heal') + heroSt(a, 'glow')));
-      if (heroSt(a, 'sticky')) { e.absorb = Math.max(e.absorb || 0, 50); e.absorbT = 3; }
-      if (n > 0) pushEv(G, { t: 'heal', b: e.id, v: Math.round(n) });
+  if (spec.heal || spec.shield) { // friends in the circle (own: only the caster)
+    for (const e of G.E) if (e.k === 'h' && e.team === a.team && alive(e) && (spec.own ? e === a : Math.hypot(e.x - cx, e.z - cz) < rad + e.r)) {
+      if (spec.heal) {
+        const n = heal(e, spec.heal * (1 + heroSt(a, 'heal') + heroSt(a, 'glow')));
+        if (heroSt(a, 'sticky')) { e.absorb = Math.max(e.absorb || 0, 50); e.absorbT = 3; }
+        if (n > 0) pushEv(G, { t: 'heal', b: e.id, v: Math.round(n) });
+      }
+      if (spec.shield) { e.absorb = Math.max(e.absorb || 0, spec.shield); e.absorbT = 4; pushEv(G, { t: 'fx', k: 'wall', b: e.id }); }
     }
   } else if (kind === 'ultS') {
     for (const e of G.E) if (e.k === 'h' && e.team === a.team && alive(e) && dist(e, a) < rad) { e.absorb = Math.max(e.absorb || 0, 120); e.absorbT = 4; heal(e, 70); pushEv(G, { t: 'fx', k: 'wall', b: e.id }); }
   }
+  if (spec.zoom) a.buffs.zoom = spec.zoom;
+  if (!spec.dmg) { a.pw = false; G.dirty = true; return true; }
   for (const e of G.E.slice()) {
     if (!alive(e) || !foe(a, e) || !targetable(G, e) || !seen(G, e, a.team) || Math.hypot(e.x - cx, e.z - cz) > rad + e.r) continue;
-    if (kind === 'heal') continue;
     if (k === 'r') {
       hit(G, a, e, spec.dmg, 1, now); if (!alive(e)) continue;
       if (T.el === 'Tide') { const ex = e.x - cx, ez = e.z - cz, el = Math.hypot(ex, ez) || 1; push(G, e, ex / el, ez / el, 3); }
       if (T.el === 'Leaf') e.rooted = 2;
       if (T.el === 'Ember') e.burn = 3, e.burnBy = a.id;
       if (T.el === 'Spark') e.slow = Math.max(e.slow || 0, 1.5);
-    } else { hit(G, a, e, spec.dmg, 1, now); if (kind === 'stomp') e.rooted = Math.max(e.rooted || 0, 1); if (kind === 'puddle') e.slow = Math.max(e.slow || 0, 2.5); }
+    } else {
+      hit(G, a, e, spec.dmg, 1, now); if (!alive(e)) continue;
+      if (spec.knock) { const ex = e.x - cx, ez = e.z - cz, el = Math.hypot(ex, ez) || 1; push(G, e, ex / el, ez / el, spec.knock); }
+      afflict(e, spec, a);
+    }
   }
   a.pw = false; G.dirty = true; return true;
 }
@@ -700,7 +721,10 @@ function botCast(G, e, now) {
   const hurt = near(6, o => o.k === 'h' && o.team === e.team && o.hp < o.max * .6);
   for (const k of ['r', 'e', 'q']) {
     if (e['cd' + k] > 0) continue; const kind = abOf(e.hero, k), spec = AB[kind];
-    if (kind === 'heal') { if (hurt.length || e.hp < e.max * .5) { cast(G, e, k, e.x, e.z, now); return; } continue; }
+    if (spec.heal || spec.shield) { // help a hurt friend (or yourself); a shield also wants a foe in sight
+      const who = spec.own ? null : hurt.sort((p, q) => p.hp / p.max - q.hp / q.max)[0];
+      if ((who || e.hp < e.max * .5) && (spec.heal || heroes.length)) { const at = spec.t === 'point' && who ? who : e; cast(G, e, k, at.x, at.z, now); return; } continue; }
+    if (spec.zoom) { if (heroes.length && (e.hp < e.max * .35 || heroes.some(h => dist(h, e) > T.range + 1))) { cast(G, e, k, e.x, e.z, now); return; } continue; }
     if (kind === 'hopback') { if (heroes.some(h => dist(h, e) < 3.5)) { const h = heroes[0]; cast(G, e, k, h.x, h.z, now); return; } continue; }
     if (kind === 'blink' || kind === 'leap') { if (e.hp < e.max * .3 && heroes.length) { const b = G.map.base[e.team]; cast(G, e, k, b.x, b.z, now); return; } continue; }
     const r = spec.t === 'self' ? spec.r : spec.r + (spec.a || 0);

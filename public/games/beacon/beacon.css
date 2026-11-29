@@ -231,6 +231,8 @@ body.night .bc .bc-tb h3 { color: #8cc4ff; } body.night .bc .bc-tr h3 { color: #
 .bc .bc-roles .pill { color: var(--on-paper); border-color: var(--card-edge); background: var(--card); }
 .bc .bc-roles .pill.on { background: var(--lantern); color: var(--ink); border-color: var(--ink); }
 .bc .bc-pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 7px; }
+/* every Pet Farm pet is here, so the grid scrolls by itself and the chosen pet's card and the Lock button stay in view */
+.bc .bc-pgrid { max-height: max(250px, calc(100vh / var(--vz, 1) - 480px)); overflow-y: auto; overscroll-behavior: contain; padding: 5px 5px 6px; margin: -5px; align-content: start; scrollbar-width: thin; }
 .bc .bc-pc { position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px; background: var(--card); color: var(--on-paper); border: 3px solid var(--card-edge); border-radius: 16px; padding: 4px 4px 6px; cursor: pointer; font: inherit; transition: transform .1s; }
 .bc .bc-pc:hover:not([disabled]) { transform: translateY(-3px); border-color: var(--ink); }
 .bc .bc-pc.sel { border-color: var(--ink); box-shadow: 0 0 0 4px var(--lantern); background: color-mix(in srgb, var(--el) 22%, var(--card)); }
@@ -332,6 +334,7 @@ body:has(.bc) #toasts { top: 118px; }
   .bc .bc-pbody { grid-template-columns: 1fr; }
   .bc .bc-pcard { order: -1; }
   .bc .bc-pgrid { grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 5px; }
+  .bc .bc-pgrid { max-height: max(230px, calc(100vh / var(--vz, 1) - 560px)); }
   .bc .bc-ppi { width: 48px; height: 48px; }
   .bc .bc-pc b { font-size: 12.5px; } .bc .bc-pc small { font-size: 10px; text-align: center; }
   .bc .bc-strip li { min-width: 0; flex: 1 1 140px; }
