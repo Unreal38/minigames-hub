@@ -469,20 +469,25 @@ body.night .bc .bc-ab.bc-sm { color: var(--on-paper); }
 .bc .bc-fly i::after { content: ''; position: absolute; inset: 0; width: calc(var(--f) * 100%); background: #7fd1ff; }
 .bc .bc-fly em { font-style: normal; font-family: var(--fd); font-weight: 700; min-width: 1ch; }
 
-/* the lamp you stand in: a small status card under the top bar */
-.bc .bc-lamp { position: absolute; left: 0; right: 0; top: 74px; margin: 0 auto; width: max-content; max-width: min(300px, calc(92vw / var(--vz, 1))); display: flex; flex-direction: column; gap: 4px; background: var(--paper); color: var(--on-paper); border: 3px solid var(--ink); border-radius: 16px; padding: 8px 12px 9px; box-shadow: 0 3px 0 #23401c55; pointer-events: none !important; }
+/* the lamp you stand in: one slim strip in the top bar's row on a PC, and right above the dock on a phone, so it stays off the fight */
+.bc .bc-lamp { position: absolute; left: 0; right: 0; top: 12px; margin: 0 auto; width: max-content; max-width: calc(100vw / var(--vz, 1) - 720px); min-height: 44px; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 10px; background: var(--paper); color: var(--on-paper); border: 3px solid var(--ink); border-radius: 22px; padding: 4px 14px; box-shadow: 0 3px 0 #23401c55; pointer-events: none !important; white-space: nowrap; }
 .bc .bc-lamp[hidden] { display: none; }
-.bc .bc-lhead { display: flex; align-items: center; gap: 8px; } .bc .bc-lhead b { font-family: var(--fd); font-size: 16px; white-space: nowrap; }
-.bc .bc-lhead .bc-abi { width: 24px; height: 24px; display: grid; place-items: center; } .bc .bc-lhead .bc-abi svg { width: 24px; height: 24px; }
-.bc .bc-lhead em { margin-left: auto; font-style: normal; font-weight: 800; font-size: 12px; padding: 1px 8px; border-radius: 999px; border: 2px solid var(--ink); background: #f4efe2; color: #3b2219; }
-.bc .bc-lbar { display: block; height: 10px; border-radius: 6px; border: 2px solid var(--ink); }
-.bc .bc-lamp small { color: var(--soft-tx); font-weight: 700; font-size: 12px; }
-.bc .bc-lamp span:not(.bc-abi) { font-size: 13px; line-height: 1.3; }
-@media (max-width: 760px), (max-height: 560px) {
-  .bc .bc-lamp { top: auto; bottom: 200px; max-width: calc(100vw / var(--vz, 1) - 16px); padding: 6px 10px 7px; }
+.bc .bc-lhead { display: inline-flex; align-items: center; gap: 6px; } .bc .bc-lhead b { font-family: var(--fd); font-size: 15px; }
+.bc .bc-lhead .bc-abi { width: 22px; height: 22px; display: grid; place-items: center; } .bc .bc-lhead .bc-abi svg { width: 22px; height: 22px; }
+.bc .bc-lhead em { font-style: normal; font-weight: 800; font-size: 11.5px; padding: 0 7px; border-radius: 999px; border: 2px solid var(--ink); background: #f4efe2; color: #3b2219; }
+.bc .bc-lmeter { display: inline-flex; align-items: center; gap: 5px; } .bc .bc-lmeter small { color: var(--soft-tx); font-weight: 800; font-size: 11.5px; min-width: 3.2ch; }
+.bc .bc-lbar { display: block; width: 62px; height: 9px; border-radius: 6px; border: 2px solid var(--ink); box-sizing: border-box; }
+.bc .bc-lst { font-size: 13px; font-weight: 700; } .bc .bc-lst.warn { color: var(--bad-tx); }
+.bc .bc-lbld { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; color: var(--soft-tx); border: 2px solid var(--card-edge); border-radius: 999px; padding: 0 8px; }
+.bc .bc-lbld i { width: 8px; height: 8px; border-radius: 50%; background: #b9ada0; } .bc .bc-lbld.on { color: var(--on-paper); } .bc .bc-lbld.on i { background: #4fbf5a; } .bc .bc-lbld.foe i { background: #e0533f; }
+@media (max-width: 1150px), (max-height: 560px) {
+  .bc .bc-lamp { top: auto; bottom: 118px; max-width: calc(100vw / var(--vz, 1) - 16px); border-radius: 16px; padding: 3px 10px; min-height: 0; }
+}
+@media (max-width: 760px) {
+  .bc .bc-lamp { bottom: 200px; }
 }
 @media (max-height: 560px) and (orientation: landscape) {
-  .bc .bc-lamp { bottom: auto; top: 62px; }
+  .bc .bc-lamp { bottom: 96px; }
 }
 
 /* hero level: a round badge at the left end of each pet's health bar */
