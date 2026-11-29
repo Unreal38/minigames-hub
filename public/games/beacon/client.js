@@ -455,6 +455,7 @@ export function mount(app, ctx) {
     mc.strokeStyle = '#f3e2b0'; mc.lineWidth = 11 * k; mc.beginPath(); mc.moveTo(X(-M.S * .8), Z(-M.S * .8)); mc.lineTo(X(M.S * .8), Z(M.S * .8)); mc.stroke();
     mc.strokeStyle = '#5cc6f0'; mc.lineWidth = 8 * k; mc.stroke();
     mc.strokeStyle = '#ead39b'; mc.lineWidth = 3 * k; for (const g of M.roads) { mc.beginPath(); mc.moveTo(X(g.a.x), Z(g.a.z)); mc.lineTo(X(g.b.x), Z(g.b.z)); mc.stroke(); }
+    if (M.wood) { mc.fillStyle = '#3f7f3a'; for (const [x, z] of M.wood) mc.fillRect(X(x - .5), Z(z - .5), k + .4, k + .4); }
     mc.fillStyle = '#3f7f3a'; for (const [x, z] of M.wallPts) mc.fillRect(X(x) - 1.2, Z(z) - 1.2, 2.4, 2.4);
     for (const tm of ['b', 'r']) { mc.fillStyle = TEAM_COL[tm] + '55'; mc.beginPath(); mc.arc(X(M.base[tm].x), Z(M.base[tm].z), HOME_R * k, 0, 7); mc.fill(); }
     // the same fog as the match: dark where your team can't see (its canvas is the map grid, one pixel a metre)
