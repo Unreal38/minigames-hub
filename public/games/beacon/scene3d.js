@@ -146,7 +146,7 @@ export function createScene(canvas, opts = {}) {
     clearWorld(); for (const e of ents.values()) dropEnt(e); ents.clear();
     M = mapOf(size); const S = M.S, f = M.f;
     world = new THREE.Group(); scene.add(world);
-    const isle = island(S * 2 - 3.2, S * 2 - 3.2, { rim: 1.6, depth: 3.2, props: Math.round(S * 1.5), flowers: 120, seed: 7, size: 2.2 });
+    const isle = island(S * 2 - 3.2, S * 2 - 3.2, { rim: 1.6, depth: 3.2, props: Math.round(S * 1.5), flowers: 120, seed: 7, size: 2.2, season: null }); // season: null = the map's own plain look all year (Kuba); a snow look comes later as a layer on top
     world.add(isle);
     const deco = new THREE.Group();
     // the bay across the middle, from the bottom-left corner to the top-right one, with sandy banks
