@@ -26,8 +26,9 @@ function scoreName(n, par) {
 }
 const HOLE_PL = { 'First Putt': 'Pierwsze uderzenie', Dogleg: 'Zakręt', Windmill: 'Wiatrak', 'Up the Steps': 'Po schodach', 'The Bridge': 'Most', Zigzag: 'Zygzak', Pinball: 'Flipper', 'The Hill': 'Górka', 'Grand Finale': 'Wielki finał' };
 // made-up holes are named "Adjective Noun" by the server; Polish adjectives follow the noun's gender (m, f, n, plural)
-const HOLE_NOUN = { Mill: ['Młyn', 0], Crossing: ['Przeprawa', 1], Pond: ['Staw', 0], Arcade: ['Arkady', 3], Dunes: ['Wydmy', 3], Maze: ['Labirynt', 0], Roundabout: ['Rondo', 2], Lane: ['Alejka', 1], Steps: ['Schody', 3], Summit: ['Szczyt', 0] };
-const HOLE_ADJ = { Windy: 'Wietrzn', Soggy: 'Mokr', Misty: 'Mglist', Bumpy: 'Wyboist', Sandy: 'Piaszczyst', Twisty: 'Kręt', Loopy: 'Zakręcon', Breezy: 'Przewiewn', Steep: 'Strom', Lofty: 'Wysok', Little: 'Mał', Old: 'Star', Lucky: 'Szczęśliw', Sunny: 'Słoneczn' };
+const HOLE_NOUN = { Mill: ['Młyn', 0], Crossing: ['Przeprawa', 1], Pond: ['Staw', 0], Arcade: ['Arkady', 3], Dunes: ['Wydmy', 3], Maze: ['Labirynt', 0], Roundabout: ['Rondo', 2], Lane: ['Alejka', 1], Steps: ['Schody', 3], Summit: ['Szczyt', 0],
+  Rink: ['Lodowisko', 2], Express: ['Ekspres', 0], Gates: ['Bramki', 3], Meadow: ['Łąka', 1], Tunnel: ['Tunel', 0], Hump: ['Garb', 0], Corner: ['Zakątek', 0] };
+const HOLE_ADJ = { Windy: 'Wietrzn', Soggy: 'Mokr', Misty: 'Mglist', Bumpy: 'Wyboist', Sandy: 'Piaszczyst', Twisty: 'Kręt', Loopy: 'Zakręcon', Breezy: 'Przewiewn', Steep: 'Strom', Lofty: 'Wysok', Frosty: 'Mroźn', Zippy: 'Szybk', Shifty: 'Ruchom', Furry: 'Puszyst', Sneaky: 'Podstępn', Lumpy: 'Garbat', Tricky: 'Podchwytliw', Little: 'Mał', Old: 'Star', Lucky: 'Szczęśliw', Sunny: 'Słoneczn' };
 const holePl = n => { if (HOLE_PL[n]) return HOLE_PL[n]; if (n === 'Easy Street') return 'Łatwa uliczka'; const [a, b] = String(n).split(' '), st = HOLE_ADJ[a], no = HOLE_NOUN[b]; if (!st || !no) return n;
   const k = st.endsWith('k'); return `${st}${[k ? 'i' : 'y', 'a', k ? 'ie' : 'e', k ? 'ie' : 'e'][no[1]]} ${no[0].toLowerCase()}`; };
 const holeName = n => L(n, holePl(n));
@@ -114,7 +115,7 @@ export function mount(app, ctx) {
     if (!S) return;
     const mine = c.s === S.me;
     if (c.k === 'putt') { if (mine) sfx.place(); else sfx.tick(); }
-    else if (c.k === 'hit') { if (c.kind === 'c') { sfx.pop(); if (mine) big(L('Too fast!', 'Za szybko!'), L('It skipped right over the hole', 'Piłka przeskoczyła nad dołkiem'), 1500); } else if (mine) (c.kind === 'p' ? sfx.pop : sfx.tick)(); }
+    else if (c.k === 'hit') { if (c.kind === 'c') { sfx.pop(); if (mine) big(L('Too fast!', 'Za szybko!'), L('It skipped right over the hole', 'Piłka przeskoczyła nad dołkiem'), 1500); } else if (c.kind === 't') { if (mine) sfx.plop(); } else if (c.kind === 'u') { if (mine) sfx.pop(); } else if (mine) (c.kind === 'p' || c.kind === 'k' || c.kind === 'g' ? sfx.pop : sfx.tick)(); }
     else if (c.k === 'water') {
       const sh = S.seats[c.s]?.shot; if (sh) wet.add(sh.n);
       sfx.plop();

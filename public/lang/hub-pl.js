@@ -176,7 +176,8 @@ export const GAMES_PL = {
       <li>Uważaj na <b>wiatraki</b>, <b>słupki-odbijacze</b>, <b>rampy</b> i <b>piasek</b> (mocno spowalnia piłkę). Piłka w <b>wodzie</b> wraca tam, skąd była uderzona, i kosztuje <b>uderzenie karne</b> oprócz samego uderzenia. Kary widać jako małe +1 przy wyniku.</li>
       <li>Masz <b>7 uderzeń</b> na dołek. Jeśli to nie wystarczy, zapisujesz 8.</li>
       <li>Uderz <b>za mocno</b>, a piłka przeskoczy nad dołkiem, więc przy dołku zwolnij.</li>
-      <li><b>Losowe</b> pola powstają od nowa w każdej rundzie, więc nie ma dwóch takich samych. <b>Klasyczne</b> to dziewięć ręcznie zrobionych dołków.</li>
+      <li>Na losowych dołkach bywa też <b>lód</b> (piłka prawie nie zwalnia), pomarańczowe <b>strzałki przyspieszenia</b>, które pchają piłkę, <b>ruchome bramki</b>, <b>zwierzaki</b> z Farmy, które chodzą w poprzek toru (odbijają piłkę), garby i <b>tunele</b>: wtocz piłkę do fioletowej dziury, a wyskoczy z rury dalej na torze.</li>
+      <li><b>Losowe</b> pola powstają od nowa w każdej rundzie, więc nie ma dwóch takich samych, i <b>z każdym dołkiem są trudniejsze</b>. <b>Klasyczne</b> to dziewięć ręcznie zrobionych dołków.</li>
       <li>Dołek wygrywa <b>najmniej uderzeń</b>. Przy remisie ten, kto trafił pierwszy.</li>
       <li>Po ostatnim dołku rundę wygrywa <b>najmniejsza łączna liczba uderzeń</b>. Wolne miejsca zajmują boty.</li>
     </ol>`,

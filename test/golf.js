@@ -1,6 +1,7 @@
 // Mini Golf Party test: checks every hole and the physics, plays whole rounds on a fake clock, then a table over the real WebSocket server.
 import { spawn } from 'node:child_process';
 import * as golf from '../server/games/golf.js';
+import { genSpec } from '../server/games/golfgen.js';
 import { HOLES, buildHole, simulate, tileAt, MAX_STROKES, CAP_SCORE } from '../public/games/golf/course.js';
 
 const fail = m => { console.error('FAIL', m); process.exit(1); };
@@ -28,6 +29,53 @@ for (let i = 0; i < HOLES.length; i++) for (const mirror of [false, true]) {
     names.add(spec.name);
   }
   if (names.size < 25) fail('random holes repeat a name in one round');
+}
+// harder holes later in the round, and every new piece shows up somewhere; random shots on them always end on the course
+{
+  const seen = new Set(), pars = [[], []];
+  for (let k = 0; k < 40; k++) {
+    const d = k % 2, spec = golf.makeHole([], d), H = buildHole(spec, k % 4 > 1);
+    pars[d].push(spec.par); for (const t of spec.tags || []) seen.add(t);
+    if (spec.par < 2 || spec.par > 5) fail('random hole par out of range');
+    for (const row of H.t) for (const T of row) if (T && H.dist[T.r * H.cols + T.c] > 1e8) fail('random hole: a tile cannot reach the cup');
+    for (let j = 0; j < 30; j++) {
+      const r = simulate(H, H.tee.x, H.tee.z, j * .41, .2 + (j % 8) / 10, j * .9, j + 1);
+      if (!Number.isFinite(r.x) || !tileAt(H, r.x, r.z) || r.ms > 15000) fail('random hole: ball left the course or never stopped: ' + spec.name);
+      if (!r.water && !r.sunk && tileAt(H, r.x, r.z).push) fail('ball came to rest on a speed arrow: ' + spec.name);
+    }
+  }
+  const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
+  if (avg(pars[1]) <= avg(pars[0])) fail(`last holes are not harder: par ${avg(pars[0])} vs ${avg(pars[1])}`);
+  for (let k = 0; k < 400; k++) for (const t of genSpec(k / 400).tags) seen.add(t);
+  for (const t of ['ice', 'boost', 'slide', 'pets', 'tunnel', 'hump', 'guard']) if (!seen.has(t)) fail('never made a hole with ' + t);
+}
+// the new pieces: ice slides further, arrows push, a tunnel moves the ball, gates and pets bounce it
+{
+  const flat = ch => buildHole({ name: 't', par: 3, map: ['.....', '..H..', ...Array(10).fill('.....'), ch.repeat(5), '.....', '..T..', '.....'].slice(0, 16) });
+  const grass = flat('.'), ice = buildHole({ name: 'i', par: 3, map: ['.....', '..H..', ...Array(13).fill('iiiii'), '..T..', '.....'] });
+  const g = simulate(grass, 0, grass.tee.z, .02, .25, 0, 1), i = simulate(ice, 0, ice.tee.z, .02, .25, 0, 1);
+  if (Math.abs(i.z - ice.tee.z) < Math.abs(g.z - grass.tee.z) * 1.4) fail('ice does not slide further than grass');
+  const up = buildHole({ name: 'b', par: 3, map: ['.....', '..H..', '.....', '.....', '.....', '.....', '.....', '..^..', '..^..', '..^..', '.....', '..T..', '.....'] });
+  const plain = buildHole({ name: 'b', par: 3, map: ['.....', '..H..', '.....', '.....', '.....', '.....', '.....', '.....', '.....', '.....', '.....', '..T..', '.....'] });
+  if (simulate(up, up.tee.x, up.tee.z, 0, .15, 0, 1).z >= simulate(plain, plain.tee.x, plain.tee.z, 0, .15, 0, 1).z - .5) fail('speed arrows do not push the ball');
+  const mir = buildHole({ name: 'm', par: 3, map: ['..H..', '.....', '>>>>.', '.....', '..T..'] }, true);
+  if (mir.t[2][1].push[0] !== -1 || mir.t[2][0].k !== '.') fail('arrows are not turned round on a mirrored hole');
+  const tun = buildHole({ name: 'u', par: 3, map: ['.....', '..H..', '.....', '..Q..', '#####', '.....', '..P..', '.....', '..T..', '.....'] });
+  if (!tun.tunnel || tun.dist[tun.tunnel.a.r * tun.cols + tun.tunnel.a.c] > 1e8) fail('a tile beyond a tunnel cannot be reached');
+  const tr = simulate(tun, tun.tee.x, tun.tee.z, 0, .3, 0, 1);
+  if (tr.z > tun.tunnel.b.z || !tr.fx.some(f => f[1] === 't') || !tr.fx.some(f => f[1] === 'u')) fail('the ball did not go through the tunnel');
+  const gate = buildHole({ name: 'g', par: 3, map: ['.....', '..H..', '.....', '.....', '.....', '.....', '..T..', '.....'], slide: [{ c: 2, r: 4, hl: 2.4, amp: 0, w: 1 }] });
+  if (simulate(gate, gate.tee.x, gate.tee.z, 0, .4, 0, 1).z < gate.slides[0].z || !simulate(gate, gate.tee.x, gate.tee.z, 0, .4, 0, 1).fx.some(f => f[1] === 'g')) fail('a gate did not stop the ball');
+  const pet = buildHole({ name: 'k', par: 3, map: ['.....', '..H..', '.....', '.....', '.....', '.....', '..T..', '.....'], pets: [{ sp: 'mossbun', c: 2, r: 4, amp: 0, w: 1 }] });
+  if (!simulate(pet, pet.tee.x, pet.tee.z, 0, .4, 0, 1).fx.some(f => f[1] === 'k')) fail('a pet did not bounce the ball');
+}
+// the next random hole is made on a helper thread while the current one is played
+{
+  const G = golf.create(players, { holes: 3, seats: 2 });
+  await new Promise(r => setTimeout(r, 4000));
+  let now = Date.now();
+  for (let i = 0; i < 4000 && G.hi === 0; i++) { now += 150; golf.tick(G, now); }
+  if (G.hi !== 1 || !G.order[1]?.map || G.order[1].diff !== .5) fail('second hole missing or not made for its place in the round');
 }
 // a ball going far too fast skips over the cup instead of dropping in
 {

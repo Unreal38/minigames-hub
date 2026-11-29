@@ -6,6 +6,7 @@ import { HOLES, buildHole, simulate, spotScore, MAX_STROKES, CAP_SCORE } from '.
 import { randomAv } from '../../public/avatar.js';
 import { genSpec } from './golfgen.js';
 import { cleanSeats } from '../seats.js';
+import { Worker } from 'node:worker_threads';
 
 export const meta = { id: 'golf', name: 'Mini Golf Party', minPlayers: 1, maxPlayers: 6, seats: { lo: 2, def: 4 }, joinAt: 'hole' };
 
@@ -54,7 +55,8 @@ function pushEv(G, e) { e.n = ++G.evN; G.ev.push(e); if (G.ev.length > 20) G.ev.
 function nextHole(G, now) {
   G.hi++;
   seatQueued(G);
-  if (G.order[G.hi] == null) { G.order[G.hi] = makeHole(G.names ||= []); G.mirror[G.hi] = false; }
+  if (G.order[G.hi] == null) { G.order[G.hi] = takeHole(G, G.hi); G.mirror[G.hi] = false; }
+  if (G.order[G.hi + 1] === null) askHole(G, G.hi + 1); // the next random hole is made on a helper thread while this one is played
   G.H = buildHole(G.order[G.hi], G.mirror[G.hi]);
   G.H.key = G.gid + ':' + G.hi;
   G.balls = G.seats.map(() => ({ x: G.H.tee.x, z: G.H.tee.z, strokes: 0, pen: 0, sunk: 0, out: false, busy: 0, shot: null, think: 0 }));
@@ -139,12 +141,13 @@ function botShot(G, s, now, late = false) {
 
 // A fresh random hole that can really be played: every tile reaches the cup, and a steady hand gets round in a few
 // putts. Par is two more than that steady round. `used` keeps the names in a round different.
-export function makeHole(used = []) {
+export function makeHole(used = [], diff = .5) {
+  const most = diff > .55 ? 4 : 3; // late in the round a steady hand may need four putts
   for (let n = 0; n < 60; n++) {
-    const spec = genSpec();
+    const spec = genSpec(diff);
     if (used.includes(spec.name)) continue;
     let H; try { H = buildHole(spec); } catch { continue; }
-    if (!H.tee || !H.cup || H.rows > 15 || H.cols < 3) continue;
+    if (!H.tee || !H.cup || H.rows > 18 || H.cols < 3) continue;
     let ok = true;
     for (const row of H.t) for (const T of row) if (T && H.dist[T.r * H.cols + T.c] > 1e8) ok = false;
     if (!ok) continue;
@@ -154,7 +157,7 @@ export function makeHole(used = []) {
       k++; t += r.ms / 1000 + 4;
       if (r.sunk) sunk = true; else if (r.water) k++; else { x = r.x; z = r.z; }
     }
-    if (!sunk || k > 3) continue;
+    if (!sunk || k > most) continue;
     // and a wobbly hand must get round too, or the hole is just mean
     const g = () => (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
     let n2 = 0; x = H.tee.x; z = H.tee.z; t = 2; sunk = false;
@@ -164,12 +167,44 @@ export function makeHole(used = []) {
       if (r.sunk) sunk = true; else if (r.water) n2++; else { x = r.x; z = r.z; }
     }
     if (!sunk || n2 > k + 4) continue;
-    spec.par = k === 1 && H.rows <= 10 ? 2 : k + 2; // a steady hand needs k putts; ordinary hands need a couple more
+    spec.par = k === 1 && H.rows <= 10 ? 2 : Math.min(5, k + 2); // a steady hand needs k putts; ordinary hands need a couple more
     used.push(spec.name);
     return spec;
   }
   const i = Math.floor(Math.random() * HOLES.length); // never happens in practice: fall back to a hand-made hole
   return { ...HOLES[i] };
+}
+
+// How hard hole i is: 0 for the first of the round up to 1 for the last (a one-hole round sits in the middle).
+const diffOf = (G, i) => (G.order.length > 1 ? i / (G.order.length - 1) : .5);
+
+// Making a hard random hole can take a few hundred ms of test putts, so the next one is made on a helper thread while
+// the current hole is played. If it is not back in time (or there is no thread), it is made here and now as before.
+let worker = null, jobN = 0;
+const ready = new Map(); // gid:i -> spec, or 0 while it is being made
+function getWorker() {
+  if (worker) return worker;
+  try {
+    worker = new Worker(new URL('./golfgen-worker.js', import.meta.url));
+    worker.on('message', ({ key, spec }) => { if (ready.has(key)) ready.set(key, spec || 0); });
+    const drop = () => { worker = null; };
+    worker.on('error', e => { console.error('golf hole thread failed', e); drop(); });
+    worker.on('exit', drop);
+    worker.unref(); // never keeps the server (or a test) alive on its own
+  } catch { worker = null; }
+  return worker;
+}
+function askHole(G, i) {
+  const key = G.gid + ':' + i; if (ready.has(key)) return;
+  const w = getWorker(); if (!w) return;
+  if (ready.size > 500) ready.clear(); // tables that ended without taking theirs
+  ready.set(key, 0); w.postMessage({ key, used: G.names || [], diff: diffOf(G, i), n: ++jobN });
+}
+function takeHole(G, i) {
+  const key = G.gid + ':' + i, got = ready.get(key); ready.delete(key);
+  const used = G.names ||= [];
+  if (got && !used.includes(got.name)) { used.push(got.name); return got; }
+  return makeHole(used, diffOf(G, i));
 }
 
 function endHole(G, now) {
