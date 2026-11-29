@@ -38,18 +38,25 @@ const toPlay = G => { for (let t = 0; t < PICK_MS + 60000 && G.stage !== 'play';
   if (H.tm.filter(t => t === 'b').length !== 3) fail('team switch broke the team sizes');
 }
 
-// ----- the pick: enemy picks hidden, one pet per team, bots pick, then load and play -----
+// ----- the pick: snake turns, enemy hovers hidden but locks open, one pet per team, bots pick, then load and play -----
 {
   const G = bc.create(ppl(2), { seats: 6 });
   bc.act(G, 0, { t: 'ready' }); bc.act(G, 1, { t: 'ready' });
   for (let t = 0; t < 2000 && G.stage === 'teams'; t += 50) { now += 50; bc.fast(G, now); }
   if (G.stage !== 'pick') fail('everyone ready should start the pick, got ' + G.stage);
   const a = 0, b = 1; if (G.tm[a] === G.tm[b]) fail('the two people should be on different teams');
+  if (G.order.join('') === '' || G.tm[G.order[0]] !== 'b' || G.order.map(i => G.tm[i]).join('') !== 'brrbbr') fail('snake order should be B R R B B R, got ' + G.order.map(i => G.tm[i]).join(''));
+  if (bc.view(G, a).turn !== a) fail('the first blue seat (me) should pick first');
+  bc.act(G, b, { t: 'hov', v: 'rocktopus' });
+  if (bc.view(G, a).pk[b][0] !== '') fail('the other team must not see my hover');
+  if (bc.act(G, b, { t: 'lock', v: 'rocktopus' })) fail('locked out of turn');
   bc.act(G, a, { t: 'hov', v: 'zapkit' });
   if (!bc.act(G, a, { t: 'lock', v: 'zapkit' })) fail('lock refused');
   if (bc.act(G, a, { t: 'lock', v: 'mossbun' })) fail('locked twice');
   const vb = bc.view(G, b);
-  if (vb.pk[a][0] !== '' || vb.pk[a][1] !== 1) fail('the other team should see that I locked, not what: ' + JSON.stringify(vb.pk[a]));
+  if (vb.pk[a][0] !== 'zapkit' || vb.pk[a][1] !== 1) fail('the other team should see my locked pet: ' + JSON.stringify(vb.pk[a]));
+  if (vb.turn !== b) fail('the first red seat should pick next');
+  if (!bc.act(G, b, { t: 'lock', v: 'rocktopus' })) fail('red lock on its turn refused');
   if (bc.view(G, a).pk[a][0] !== 'zapkit') fail('I should see my own pick');
   const mate = G.seats.findIndex((x, i) => i !== a && G.tm[i] === G.tm[a]);
   bc.fast(G, now);

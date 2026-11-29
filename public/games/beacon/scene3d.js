@@ -246,11 +246,12 @@ export function createScene(canvas, opts = {}) {
       const glow = new THREE.Sprite(gladeGlowMat('#ffffff')); glow.scale.setScalar(0); const wp = new THREE.Vector3(); post.lamp.getWorldPosition(wp); grp.updateMatrixWorld(true); post.lamp.getWorldPosition(wp); glow.position.copy(wp).sub(grp.position); glow.position.y -= .15; glow.renderOrder = 6; grp.add(glow);
       // a lamp structure (mill, watchtower, drum): the Pet Farm's own windmill, climbing tower and bandstand, set off the
       // roads inside the glade, with a pennant in the colour of the team that holds the lamp
-      let bld = null; const bk = buildOn(q.k);
-      if (bk) { let best = 0, bd = -1; for (let a = 0; a < 16; a++) { const an = a / 16 * Math.PI * 2, d = M.nearLane(q.x + Math.cos(an) * 3.3, q.z + Math.sin(an) * 3.3); if (d > bd) { bd = d; best = an; } }
-        const m = itemModel({ mill: 'windmill', tower: 'tower', drum: 'bandstand' }[bk], true), sc = { mill: 2, tower: 1.9, drum: 1.05 }[bk], dx = Math.cos(best) * 3.6, dz = Math.sin(best) * 3.6;
-        m.scale.setScalar(sc); m.position.set(dx, 0, dz); m.rotation.y = Math.atan2(-dx, -dz); grp.add(m);
-        const flag = new THREE.Group(); flag.position.set(dx * .55 + Math.sin(best) * 1.2, 0, dz * .55 - Math.cos(best) * 1.2); grp.add(flag);
+      let bld = null; const B = M.builds?.find(x => x.g === i);
+      if (B) { const bk = B.k, dx = B.x - q.x, dz = B.z - q.z;
+        const m = itemModel({ mill: 'windmill', tower: 'tower', drum: 'bandstand' }[bk], true), sc = { mill: 2, tower: 1.9, drum: 1.05 }[bk];
+        m.scale.setScalar(sc); m.position.set(dx, 0, dz); m.rotation.y = B.face; grp.add(m);
+        disc(grp, 2.3, '#cdb98a', dx, .05, dz, 24); // a trodden patch under it
+        const ux = -dz / Math.hypot(dx, dz), uz = dx / Math.hypot(dx, dz), flag = new THREE.Group(); flag.position.set(dx + ux * 2.1, 0, dz + uz * 2.1); grp.add(flag);
         put(flag, new THREE.CylinderGeometry(.06, .07, 2.6, 6), flat('#7a5236'), 0, 1.3, 0);
         const cloth = put(flag, new THREE.BoxGeometry(.9, .55, .05), flat('#ffffff'), .48, 2.25, 0); cloth.material = cloth.material.clone();
         bld = { m, cloth, tick: m.userData.tick, k: bk }; }
