@@ -675,6 +675,26 @@ export function createScene(canvas, opts = {}) {
     }
     if (k === 'blink') { fx.burst(P(x, .8, z), { n: 16, colors: [col, '#ffffff', '#ff9fd0'], shape: RING, speed: 3, up: 2, size: .3, life: .45 }); fx.burst(P(x2, .8, z2), { n: 16, colors: [col, '#ffffff'], shape: RING, speed: 3, up: 2, size: .3, life: .45 }); wave(x2, z2, 1.6, col, .35);
       if (a) { a.x = a.tx = x2; a.z = a.tz = z2; a.punch = 1.2; } return; }
+    // the library's powers, drawn from the same few pieces so every pet's kit reads the same way: a line is a beam to
+    // where it landed, a circle is a disc with a ring, a boon is a rising glow round the pets it reached
+    if (k === 'bolt' || k === 'drain' || k === 'scorch' || k === 'chill') {
+      const c2 = k === 'scorch' ? '#ff8a3c' : k === 'chill' ? '#bfeaff' : k === 'drain' ? '#ff8aa6' : col;
+      beam(x, z, x2, z2, c2, k === 'bolt' ? .22 : .3, k === 'bolt' ? .28 : .36);
+      if (ev.b && posOf(ev.b)) { fx.burst(P(x2, .8, z2), { n: k === 'bolt' ? 16 : 10, colors: [c2, '#ffffff'], shape: k === 'chill' ? RING : STAR, speed: k === 'bolt' ? 4.5 : 3, up: 2, size: .3, life: .45 });
+        if (k === 'drain') for (let i = 0; i < 6; i++) fx.rise(P(x + (Math.random() - .5), .3, z + (Math.random() - .5)), { color: ['#7be36a', '#c8ffb0'], size: .24, life: .8, speed: 1.6, shape: HEART });
+        if (k === 'bolt' && a && near(a, 14)) shake.kick(.15); }
+      return; }
+    if (k === 'spin' || k === 'gust') { const r = AB[k].r; wave(x, z, r, k === 'gust' ? '#ffffff' : col, .4, .2, true); wave(x, z, r * .6, col, .3); flashDisc(x, z, r, col, .3);
+      fx.burst(P(x, .5, z), { n: few ? 8 : 18, colors: [col, '#ffffff', '#fff4e2'], shape: k === 'gust' ? RING : DOT, speed: k === 'gust' ? 7 : 5, up: 1.5, size: .3, life: .5 });
+      if (a) a.punch = 1; return; }
+    if (k === 'tuck' || k === 'cheer' || k === 'zoom' || k === 'mend') { const mendK = k === 'mend', cx = mendK ? x2 : x, cz = mendK ? z2 : z, r = mendK ? AB.mend.a : AB[k].r, c2 = mendK ? '#7be36a' : k === 'zoom' ? '#fff07a' : '#ffe9a8';
+      wave(cx, cz, r, c2, .55, .2, true); flashDisc(cx, cz, r, c2, .4);
+      for (let i = 0; i < (few ? 6 : 14); i++) { const an = Math.random() * 6.28, d = Math.random() * r; fx.rise(P(cx + Math.cos(an) * d, .2, cz + Math.sin(an) * d), { color: [c2, '#ffffff'], size: .26, life: .8, speed: k === 'zoom' ? 2.6 : 1.6, shape: mendK ? (i % 3 ? DOT : HEART) : i % 2 ? DOT : STAR }); }
+      return; }
+    if (k === 'flare' || k === 'snare') { const r = AB[k].a; flashDisc(x2, z2, r, k === 'flare' ? '#ff8a3c' : col, .6); wave(x2, z2, r, col, .4, .2, true);
+      if (k === 'snare') spikes(x2, z2, r * .7, 7, spikeGeo, '#4f9e48', 1.2, .7);
+      else fx.burst(P(x2, .5, z2), { n: few ? 10 : 22, colors: ['#ff8a3c', '#ffd34d', '#ffffff'], shape: STAR, speed: 4, up: 5, size: .32, life: .6, grav: 8 });
+      return; }
     if (k === 'root' || k === 'pull') {
       const tongue = HEROES[a?.hero]?.q === 'root' && k === 'root' ? '#ff8aa6' : col;
       beam(x, z, x2, z2, k === 'pull' ? '#ff8aa6' : tongue, .32, k === 'pull' ? .45 : .32);

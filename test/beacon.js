@@ -1,7 +1,8 @@
 // Beacon Brawl test: options, teams and seats, the teams and pick stages (hidden enemy picks, one pet per team),
 // moves the server refuses, fog in the view, and whole bot matches on a fake clock that must end with a winner.
 import * as bc from '../server/games/beacon.js';
-import { HEROES, HERO_KEYS, MATCH, PICK_MS, LOAD_MS, Q, STARTERS, freeOn, RECALL } from '../public/games/beacon/rules.js';
+import { HEROES, HERO_KEYS, MATCH, PICK_MS, LOAD_MS, Q, STARTERS, freeOn, RECALL, ROLES, AB, PN, powerName, MOVES } from '../public/games/beacon/rules.js';
+import { icon } from '../public/games/beacon/icons.js';
 import { dayOf } from '../server/day.js';
 import { SPECIES } from '../public/games/farm/data.js';
 
@@ -18,6 +19,20 @@ const toPlay = G => { for (let t = 0; t < PICK_MS + 60000 && G.stage !== 'play';
   const g = bc.cleanOpts({ seats: 10, bots: 'sharp' });
   if (g.seats !== 10 || g.bots !== 'sharp') fail('good options lost');
   for (const k of HERO_KEYS) if (!SPECIES[k]) fail('hero is not a Pet Farm pet: ' + k);
+  // Kuba's rule (2026-11-29): every Pet Farm pet is a Beacon hero. A new species needs a row in rules.js LIBRARY (and LIB_EL).
+  const kits = new Map();
+  for (const k of Object.keys(SPECIES)) {
+    const H = HEROES[k]; if (!H) fail(`Pet Farm pet "${k}" has no Beacon hero: add it to LIBRARY and LIB_EL in public/games/beacon/rules.js`);
+    if (H.el !== SPECIES[k].el) fail(`hero ${k} is ${H.el} but the pet is ${SPECIES[k].el}`);
+    if (!ROLES.includes(H.role) || !(H.hp > 0) || !(H.dmg > 0) || !(H.range > 0) || !(H.cd > 0)) fail('hero stats ' + k);
+    for (const slot of ['q', 'e']) { const kind = H[slot], A = AB[kind];
+      if (!A) fail(`hero ${k} has an unknown power ${kind}`);
+      if (!PN[kind] || powerName(k, slot).length !== 2 || powerName(k, slot).some(t => !t)) fail(`power ${kind} has no name in both languages`);
+      if (kind !== 'burst' && icon(kind) === icon('burst')) fail(`power ${kind} has no icon`);
+      if (!A.dmg && !A.heal && !A.shield && !A.zoom && !MOVES.has(kind)) fail(`power ${kind} does nothing`); }
+    const kit = [H.el, H.q, H.e].join(); if (kits.has(kit)) fail(`${k} and ${kits.get(kit)} have the same kit (${kit})`); kits.set(kit, k);
+  }
+  if (powerName('sproutle', 'r').length !== 2) fail('R names');
 }
 
 // ----- seats and teams -----
