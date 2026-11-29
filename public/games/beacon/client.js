@@ -1,0 +1,774 @@
+// Beacon Brawl game view: the teams, pet pick and loading screens, then the match HUD over the 3D isle: the score and
+// the clock, your pet's hearts and level, the power buttons with their cooldowns, your bag and the shop, the minimap,
+// your team strip, the shouts and the kill feed, the first-match guide, damage numbers and acorn pops, the phone
+// controls, and the results. Your own pet walks here (click or tap the ground; the same map and pathing as the server,
+// rules.js) and its spot goes to the server about ten times a second; everything else comes from the server.
+import { sfx, audioCtx } from '../../sfx.js';
+import { L, cnt } from '../../i18n.js';
+import { avatarHtml } from '../../avatar.js';
+import { againHtml, paidHtml, paintPaid } from '../../again.js';
+import { reactHtml } from '../../react.js';
+import { nameHtml, frameCls, pbRowCls, pbRows, rowBg } from '../../cosmetics.js';
+import { tagPlacer, tagFace, tagCls, tagBg } from '../../nametag.js';
+import { petImg, petPics } from '../../petpic.js';
+import {
+  Q, MATCH, HEROES, HERO_KEYS, ROLES, RN, STARTER, AB, CDS, MOVES, abOf, ITEMS, ITEM_KEYS, BAG, SEEDS_MAX, BELL, ELS, BEATS, EL_COL, TEAM_COL, HOME_R,
+  stat, costFor, bagAfter, mapOf, findPath, stepTo, blocked, los, moveEnd, DASH_SPD, laneAt, inIsle,
+} from './rules.js';
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const SV = (d, w = 22) => `<svg viewBox="0 0 24 24" width="${w}" height="${w}" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const I = {
+  sound: SV('<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>'),
+  mute: SV('<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/>'),
+  door: SV('<path d="M14 4h5v16h-5"/><path d="M10 8l-4 4 4 4M6 12h10"/>'),
+  bag: SV('<path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>', 20),
+  star: '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.2 6.5L12 17.2l-5.8 3.2 1.2-6.5L2.5 9.3l6.6-.8z" fill="#ffd34d" stroke="#3b2219" stroke-width="1.8" stroke-linejoin="round"/></svg>',
+  acorn: '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 10c0-3 3-5 7-5s7 2 7 5z" fill="#8a5a3a" stroke="#3b2219" stroke-width="1.6"/><path d="M6.5 10h11c0 5-2.5 9-5.5 9s-5.5-4-5.5-9z" fill="#e8a65a" stroke="#3b2219" stroke-width="1.6"/><path d="M12 5V3" stroke="#3b2219" stroke-width="1.8" stroke-linecap="round"/></svg>',
+};
+const clock = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return `${s / 60 | 0}:${String(s % 60).padStart(2, '0')}`; };
+const KINDS = ['h', 'm', 't', 'B', 'c', 'w', 'd'];
+const ELN = { Tide: ['Tide', 'Fala'], Ember: ['Ember', 'Żar'], Leaf: ['Leaf', 'Liść'], Stone: ['Stone', 'Kamień'], Spark: ['Spark', 'Iskra'] };
+const ROLE_N = { Any: ['Any', 'Każdy'], Guardian: ['Guardian', 'Strażnik'], Bruiser: ['Bruiser', 'Zawadiaka'], Sharpshooter: ['Sharpshooter', 'Strzelec'], Caster: ['Caster', 'Czarodziej'], Helper: ['Helper', 'Pomocnik'], Prowler: ['Prowler', 'Tropiciel'] };
+const ROLE_TIP = { Guardian: ['Stands in front of friends and stops foes.', 'Stoi przed przyjaciółmi i zatrzymuje wrogów.'], Bruiser: ['Fights up close and can take hits.', 'Walczy z bliska i wytrzyma ciosy.'],
+  Sharpshooter: ['Stays behind and hits from far away.', 'Stoi z tyłu i bije z daleka.'], Caster: ['Keeps its distance and hits with powers.', 'Trzyma dystans i bije mocami.'],
+  Helper: ['Stays near a friend and keeps them up.', 'Jest blisko przyjaciela i go leczy.'], Prowler: ['Lives in the woods: wild camps, then surprise visits to the lanes.', 'Żyje w lesie: dzikie obozy, potem niespodziewane wizyty na ścieżkach.'] };
+const STN = { hp: ['Hearts', 'Serca'], bite: ['Bite', 'Gryz'], glow: ['Glow', 'Blask'], shell: ['Shell', 'Pancerz'], zip: ['Zip', 'Zwinność'], pep: ['Pep', 'Werwa'], haste: ['Haste', 'Pośpiech'], sap: ['Sap', 'Sok'], heal: ['Heals', 'Leczenie'], ambush: ['Ambush hit', 'Atak z zasadzki'] };
+const PCT = new Set(['glow', 'shell', 'zip', 'pep', 'haste', 'sap', 'heal', 'ambush']);
+const ln = a => L(a[0], a[1]);
+// what each power does, in plain words
+function powerText(hero, k) {
+  const kind = abOf(hero, k), el = HEROES[hero].el, A = AB[kind];
+  const T = {
+    dash: [`Roll forward ${A.r} m and hit everything on the way (${A.dmg}).`, `Toczysz się ${A.r} m naprzód i trafiasz wszystko po drodze (${A.dmg}).`],
+    leap: [`Jump to a spot up to ${A.r} m away, even over walls.`, `Skaczesz w miejsce do ${A.r} m, nawet przez mury.`],
+    hopback: [`Hop ${A.r} m back, away from where you aim.`, `Odskakujesz ${A.r} m do tyłu, od miejsca celowania.`],
+    heal: [`Heal yourself and friends within ${A.r} m (${A.heal}).`, `Leczysz siebie i przyjaciół w promieniu ${A.r} m (${A.heal}).`],
+    root: [`Hit the first foe in a line (${A.dmg}) and hold it in place for 1.5 s.`, `Trafiasz pierwszego wroga na linii (${A.dmg}) i trzymasz go 1,5 s.`],
+    pull: [`Hit the first foe in a line (${A.dmg}) and pull it to you.`, `Trafiasz pierwszego wroga na linii (${A.dmg}) i przyciągasz go.`],
+    blink: [`Pop to a spot up to ${A.r} m away, even over walls.`, `Przenosisz się w miejsce do ${A.r} m, nawet przez mury.`],
+    stomp: [`Hit everything round you (${A.dmg}) and hold it for 1 s.`, `Trafiasz wszystko wokół (${A.dmg}) i trzymasz to 1 s.`],
+    puddle: [`Throw a puddle up to ${A.r} m: hits (${A.dmg}) and slows foes in it.`, `Rzucasz kałużę do ${A.r} m: trafia (${A.dmg}) i spowalnia wrogów.`],
+    triple: [`Three quick shots at the first foe in a line (3 × ${A.dmg}).`, `Trzy szybkie strzały w pierwszego wroga na linii (3 × ${A.dmg}).`],
+    burst: [`Burst a circle of foes up to ${A.r} m away (${A.dmg}).`, `Wybuch w kręgu wrogów do ${A.r} m (${A.dmg}).`],
+    ultP: [`A big circle up to ${A.r} m away (${A.dmg}). ${{ Tide: 'Pushes foes away.', Ember: 'Sets foes on fire.', Leaf: 'Holds foes for 2 s.', Spark: 'Slows foes.' }[el] || ''}`,
+      `Duży krąg do ${A.r} m (${A.dmg}). ${{ Tide: 'Odpycha wrogów.', Ember: 'Podpala wrogów.', Leaf: 'Trzyma wrogów 2 s.', Spark: 'Spowalnia wrogów.' }[el] || ''}`],
+    ultS: [`Shield friends within ${A.r} m (120) and hit foes round you (${A.dmg}).`, `Tarcza dla przyjaciół w promieniu ${A.r} m (120) i cios we wrogów wokół (${A.dmg}).`],
+  }[kind];
+  return T ? ln(T) : '';
+}
+const pName = (hero, k) => k === 'q' ? ln(HEROES[hero].qn) : k === 'e' ? ln(HEROES[hero].en) : ln(RN[HEROES[hero].el]);
+const TIPS = [['Hit a baby pet just as it faints for acorns.', 'Dobij małego zwierzaka, gdy mdleje: dostaniesz żołędzie.'], ['Tall grass hides you until you attack.', 'Wysoka trawa ukrywa cię, dopóki nie zaatakujesz.'],
+  ['Walk home to heal and shop (B).', 'Wróć do domu, żeby się wyleczyć i coś kupić (B).'], ['Lookouts hit hard. Let your parade walk in first.', 'Wieże biją mocno. Niech parada wejdzie pierwsza.'],
+  ['Every element beats one other: Tide > Ember > Leaf > Stone > Spark > Tide.', 'Każdy żywioł bije jeden inny: Fala > Żar > Liść > Kamień > Iskra > Fala.'], ['A Beacon opens once one of its lanes has no Lookouts left.', 'Latarnia otwiera się, gdy na jednej z jej ścieżek nie zostanie żadna wieża.']];
+
+let cssLoaded = false;
+function loadCss() {
+  if (cssLoaded) return; cssLoaded = true;
+  const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('./beacon.css', import.meta.url).href;
+  document.head.append(l);
+}
+const LS = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+
+// ---------- snappy sounds, made on the spot ----------
+function makeSounds() {
+  const last = {};
+  const ok = (k, gap = 45) => { const n = performance.now(); if (sfx.muted || n - (last[k] || 0) < gap) return false; last[k] = n; return true; };
+  const tone = (f, dur, type, vol, slide = 1, delay = 0) => {
+    const c = audioCtx(); if (!c) return; const t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t); if (slide !== 1) o.frequency.exponentialRampToValueAtTime(Math.max(40, f * slide), t + dur);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .006); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + .02);
+  };
+  const noise = (dur, vol, from, to, q = 1, delay = 0) => {
+    const c = audioCtx(); if (!c) return; const t = c.currentTime + delay, n = Math.ceil(c.sampleRate * dur), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = b; f.type = 'bandpass'; f.Q.value = q;
+    f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + dur); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    s.connect(f).connect(g).connect(c.destination); s.start(t);
+  };
+  const EL_F = { Tide: 520, Ember: 330, Leaf: 440, Spark: 880, Stone: 220 };
+  return {
+    shoot(el, k = 1) { if (!ok('sh', 60)) return; tone((EL_F[el] || 700) * 1.6, .08, 'triangle', .07 * k, .5); noise(.06, .05 * k, 3000, 1200, 1.5); },
+    tower() { if (!ok('tw', 90)) return; tone(300, .12, 'sine', .08, .6); noise(.09, .06, 1600, 500); },
+    swing() { if (!ok('sw', 60)) return; noise(.09, .1, 900, 3200, .9); },
+    hit(k = 1) { if (!ok('hit', 40)) return; noise(.05, .2 * k, 1100, 300, 2); tone(170, .07, 'sine', .18 * k, .55); },
+    crit() { if (!ok('crit', 60)) return; noise(.07, .25, 2500, 600, 1.2); tone(660, .09, 'square', .07, 1.6); tone(990, .12, 'triangle', .1, 1, .04); },
+    hurt() { if (!ok('hurt', 90)) return; tone(150, .14, 'sawtooth', .07, .6); noise(.08, .14, 700, 200, 2); },
+    cast(el) { if (!ok('cast', 60)) return; const f = EL_F[el] || 440; noise(.18, .12, 700, 3400, .8); tone(f, .14, 'triangle', .16, 1.5); tone(f * 1.5, .16, 'sine', .1, 1.2, .05); },
+    boom(k = 1) { if (!ok('boom', 70)) return; noise(.32, .32 * k, 600, 90, 1.1); tone(95, .3, 'sine', .3 * k, .45); },
+    acorn() { if (!ok('ac', 50)) return; tone(1500, .05, 'sine', .12); tone(2250, .09, 'triangle', .1, 1, .045); },
+    bop() { tone(523, .1, 'triangle', .2); tone(784, .12, 'triangle', .2, 1, .07); tone(1047, .2, 'triangle', .18, 1, .14); noise(.25, .1, 5000, 1800, .6, .1); },
+    pop() { if (!ok('pop', 50)) return; tone(420 + Math.random() * 160, .09, 'sine', .14, 2.4); },
+    heal() { if (!ok('heal', 120)) return; tone(660, .14, 'sine', .1, 1.3); tone(990, .18, 'sine', .08, 1.2, .07); },
+    dash() { if (!ok('dash', 80)) return; noise(.22, .16, 600, 3800, .7); },
+    click() { sfx.click(); },
+  };
+}
+
+export function mount(app, ctx) {
+  loadCss();
+  document.body.classList.add('in-game');
+  const touch = matchMedia('(pointer: coarse)').matches;
+  app.innerHTML = `<div class="bc${touch ? ' touch' : ''}">
+    <canvas class="g3d" aria-label="${L('Beacon Brawl. Click the ground to walk, click a foe to attack, Q E R for powers, B for the shop.', 'Bitwa o Latarnię. Kliknij ziemię, by iść, kliknij wroga, by atakować, Q E R to moce, B to sklep.')}"></canvas>
+    <div class="tags" aria-hidden="true"></div>
+    <div class="bc-pops" aria-hidden="true"></div>
+    <div class="bc-hurt" aria-hidden="true"></div>
+    <div class="hud">
+      <div class="tl"><span class="chip bc-score" id="bc-score"></span><span class="chip" id="bc-clock"></span></div>
+      <div class="tr"><span class="tcode" id="bc-code"></span>
+        <button type="button" class="round" data-a="mute" aria-label="${L('Toggle sound', 'Włącz lub wyłącz dźwięk')}">${sfx.muted ? I.mute : I.sound}</button>
+        <button type="button" class="round" data-a="rules" aria-label="${L('How to play', 'Jak grać')}">?</button>
+        <button type="button" class="round" data-a="leave" aria-label="${L('Leave table', 'Odejdź od stołu')}">${I.door}</button></div>
+      <div class="shout" id="bc-big" aria-live="assertive"></div>
+      <div class="banner" id="bc-banner" aria-live="polite"></div>
+      <ol class="bc-mates" id="bc-mates" aria-label="${L('Your team', 'Twoja drużyna')}"></ol>
+      <ol class="bc-feed" id="bc-feed" aria-live="polite"></ol>
+      <div class="bc-coach" id="bc-coach" hidden></div>
+      <div class="bc-down" id="bc-down" hidden></div>
+      <canvas class="bc-mini" id="bc-mini" width="180" height="180" aria-label="${L('Map. Click to walk there.', 'Mapa. Kliknij, by tam iść.')}"></canvas>
+      <div class="bc-dock" id="bc-dock" hidden>
+        <div class="bc-me"><div class="bc-face" id="bc-face"></div><div class="bc-bars"><div class="bc-hp"><i id="bc-hpf"></i><span id="bc-hpt"></span></div><div class="bc-xp"><i id="bc-xpf"></i></div></div><b class="bc-lv" id="bc-lv"></b></div>
+        <div class="bc-abs" id="bc-abs"></div>
+        <div class="bc-bag"><div class="bc-items" id="bc-items"></div>
+          <button type="button" class="bc-shopb" data-a="shop" id="bc-shopb">${I.acorn}<b id="bc-ac">0</b><span>${L('Shop', 'Sklep')}</span>${touch ? '' : '<kbd>B</kbd>'}</button></div>
+      </div>
+      <div class="bc-shop" id="bc-shop" hidden></div>
+    </div>
+    <div class="bc-pre" id="bc-pre" hidden></div>
+    <div class="results" hidden></div>
+  </div>`;
+  const root = app.querySelector('.bc'), $ = id => root.querySelector('#' + id);
+  const canvas = root.querySelector('.g3d'), tagsEl = root.querySelector('.tags'), popsEl = root.querySelector('.bc-pops'), placer = tagPlacer(tagsEl);
+  const snd = makeSounds();
+  let S = null, info = null, Rm = ctx.room(), scene = null, destroyed = false, gid = null, lastEv = 0, recvAt = 0, built = 0, M = null;
+  let rows = [], byId = new Map(), my = null, myId = 0, myTeam = '', resultsTimer = 0, bigTimer = 0, snapN = -1, sentAt = 0, sent = '', tagEls = new Map(), tagKey = '';
+  let castStyle = LS.get('bc_cast') === 'quick' ? 'quick' : 'click', armed = null, pointer = { x: 0, y: 0, in: false }, hoverId = 0;
+  const me = { x: 0, z: 0, f: 0, moving: false, on: false, path: null, tgt: 0, dash: null, chaseAt: 0, goal: null };
+  let firstMatch = (+LS.get('bc_games') || 0) < 2, guideOn = firstMatch && LS.get('bc_guide') !== 'off', gDone = {}, gLast = 0, gStart = null;
+  let spNames = null; import('../farm/data.js').then(m => { spNames = m.SPECIES; render(); }).catch(() => {});
+  const petN = k => spNames?.[k]?.name || (k ? k[0].toUpperCase() + k.slice(1) : '');
+
+  import('./scene3d.js').then(m => {
+    if (destroyed) return;
+    scene = m.createScene(canvas, { frame: onFrame });
+    sync();
+  }).catch(err => { console.warn('3D unavailable', err); root.classList.add('flat'); });
+
+  const setHtml = (el, html) => { if (el._h !== html) { el._h = html; el.innerHTML = html; } };
+  const nameOf = i => esc(info?.[i]?.name);
+  const sinceRecv = () => performance.now() - recvAt;
+  const playing = () => S && S.me >= 0 && S.ph === 'play' && info?.[S.me] && !info[S.me].bot;
+  const inPlay = () => S && S.stage === 'play' && S.ph === 'play';
+  const myRow = () => byId.get(myId);
+  const alive = () => my && my.down <= 0 && myRow() && !(myRow()[8] & 1);
+  const canAct = () => playing() && inPlay() && alive();
+  const myHero = () => S?.me >= 0 ? HERO_KEYS[myRow()?.[9]] || (S.pk?.[S.me]?.[0]) : null;
+  const teamOf = r => r[2];
+  const isFoe = r => !!r && r[2] !== myTeam && KINDS[r[1]] !== 'd';
+  const seatOf = r => KINDS[r[1]] === 'h' ? (r[10] / 100) | 0 : -1;
+  const heroKeyOf = r => HERO_KEYS[r[9]];
+
+  function sync() {
+    if (!scene || !S || !info) return;
+    if (built !== S.size) { built = S.size; M = mapOf(S.size); scene.build(S.size); }
+    scene.setSeats(info, S.tm);
+    scene.setMeId(myId, myTeam || 'b');
+    if (S.e) scene.setEnts(S.e);
+  }
+
+  // ---------- your own walking, every frame ----------
+  let lastStep = 0;
+  function step() {
+    const now = performance.now(), dt = Math.min(.1, lastStep ? (now - lastStep) / 1000 : 1 / 60); lastStep = now;
+    if (!S || !M || !me.on || !inPlay()) { scene?.setMine(null); return; }
+    if (!alive()) { me.path = null; me.moving = false; scene?.setMine(null); return; }
+    // a power that moves you: play it out exactly as the server does
+    if (me.dash) {
+      const u = me.dash.dur ? Math.min(1, (now - me.dash.t0) / me.dash.dur) : 1;
+      me.x = me.dash.fx + (me.dash.tx - me.dash.fx) * u; me.z = me.dash.fz + (me.dash.tz - me.dash.fz) * u;
+      if (u >= 1) { me.dash = null; sent = ''; }
+      scene?.setMine({ x: me.x, z: me.z, f: me.f, moving: true }); return;
+    }
+    me.moving = false;
+    if (playing()) {
+      // chasing a foe you clicked: walk until it is in reach, then stand and let the server swing
+      const tg = me.tgt ? byId.get(me.tgt) : null;
+      if (me.tgt && !tg) { me.tgt = 0; scene?.target(0); }
+      if (tg) {
+        const tx = tg[3] / Q, tz = tg[4] / Q, rr = (KINDS[tg[1]] === 't' ? 1.4 : KINDS[tg[1]] === 'B' ? 3.3 : KINDS[tg[1]] === 'c' ? 1.2 : KINDS[tg[1]] === 'w' ? 3 : .5);
+        const d = Math.hypot(tx - me.x, tz - me.z) - rr, reach = (my?.reach || 2.5);
+        if (d <= reach - .15 && los(M, me.x, me.z, me.x + (tx - me.x) * Math.max(0, d - .9) / (d + rr), me.z + (tz - me.z) * Math.max(0, d - .9) / (d + rr))) { me.path = null; me.f = Math.atan2(tx - me.x, tz - me.z); }
+        else if (now - me.chaseAt > 220 || !me.path) { me.chaseAt = now; me.path = findPath(M, me.x, me.z, tx, tz); }
+      }
+      if (me.path && !(my?.rooted)) {
+        let left = (my?.spd || 5.2) * dt;
+        while (left > 0 && me.path && me.path.length) {
+          const [px, pz] = me.path[0], dx = px - me.x, dz = pz - me.z, d = Math.hypot(dx, dz);
+          if (d < .05) { me.path.shift(); if (!me.path.length) me.path = null; continue; }
+          const st = Math.min(d, left); if (!stepTo(M, me, dx / d, dz / d, st)) { me.path = null; break; }
+          me.f = Math.atan2(dx, dz); left -= st; me.moving = true;
+          if (st >= d - 1e-6) { me.path.shift(); if (!me.path.length) me.path = null; }
+        }
+      }
+      const msg = Math.round(me.x * Q) + ',' + Math.round(me.z * Q) + ',' + Math.round(me.f * 100) + (me.moving ? 1 : 0);
+      if (msg !== sent && now - sentAt > 95) { sentAt = now; sent = msg; ctx.act({ t: 'p', x: Math.round(me.x * Q), z: Math.round(me.z * Q), f: Math.round(me.f * 100), m: me.moving ? 1 : 0 }); }
+      guideTick();
+    } else adopt(); // away: a bot walks your pet, follow it
+    scene?.setMine({ x: me.x, z: me.z, f: me.f, moving: me.moving });
+  }
+  function adopt() { const r = myRow(); if (!r) { me.on = false; return; } me.x = r[3] / Q; me.z = r[4] / Q; me.f = r[7] / 100; me.on = true; me.path = null; me.dash = null; sent = ''; }
+
+  // ---------- orders: walk, attack, powers ----------
+  function walkTo(x, z, quiet) {
+    if (!canAct() || !M) return;
+    if (me.tgt) { me.tgt = 0; ctx.act({ t: 'tg', id: 0 }); scene?.target(0); }
+    if (!inIsle(M, x, z)) { x = Math.max(-M.S + 2, Math.min(M.S - 2, x)); z = Math.max(-M.S + 2, Math.min(M.S - 2, z)); }
+    me.path = findPath(M, me.x, me.z, x, z); me.goal = { x, z };
+    if (!quiet) { scene?.mark(x, z); guideMark('walk'); }
+  }
+  function attack(id) {
+    if (!canAct()) return; const r = byId.get(id); if (!r) return;
+    me.tgt = id; me.path = null; me.chaseAt = 0; ctx.act({ t: 'tg', id }); scene?.target(id); scene?.mark(r[3] / Q, r[4] / Q, true);
+  }
+  function stop() { me.path = null; if (me.tgt) { me.tgt = 0; ctx.act({ t: 'tg', id: 0 }); scene?.target(0); } }
+  const cdLeft = i => Math.max(0, (my?.cd?.[i] || 0) - sinceRecv() / 1000 - (localCd[i] || 0));
+  const localCd = [0, 0, 0, 0]; // a power you just used counts as spent until the server says so
+  const KI = { q: 0, e: 1, r: 2 };
+  function arm(k) {
+    if (!canAct()) return; const hero = myHero(); if (!hero) return;
+    if (cdLeft(KI[k]) > 0) { notReady(k); return; }
+    const kind = abOf(hero, k), sp = AB[kind];
+    if (sp.t === 'self' || castStyle === 'quick') { const p = aimPoint(); cast(k, p.x, p.z); return; }
+    if (armed === k) { const p = aimPoint(); cast(k, p.x, p.z); return; }
+    armed = k; root.classList.add('aiming'); scene?.aim({ k, hero, ...aimPoint() }); renderAbs();
+  }
+  function disarm() { armed = null; root.classList.remove('aiming'); scene?.aim(null); renderAbs(); }
+  function aimPoint() {
+    if (touch && joyAim) return joyAim;
+    const g = pointer.in && scene ? scene.ground(pointer.x, pointer.y) : null;
+    return g || { x: me.x + Math.sin(me.f) * 4, z: me.z + Math.cos(me.f) * 4 };
+  }
+  function notReady(k) { const b = root.querySelector(`.bc-ab[data-k="${k}"]`); if (b) { b.classList.remove('nope'); void b.offsetWidth; b.classList.add('nope'); } sfx.bad(); }
+  function cast(k, x, z) {
+    disarm(); if (!canAct()) return; const hero = myHero(); if (!hero) return;
+    if (cdLeft(KI[k]) > 0) { notReady(k); return; }
+    const kind = abOf(hero, k);
+    if (MOVES.has(kind) && my?.rooted) { ctx.toast(L('You are held in place', 'Coś cię trzyma')); sfx.bad(); return; }
+    ctx.act({ t: 'c', k, x: Math.round(x * Q), z: Math.round(z * Q) });
+    localCd[KI[k]] = -1; localSpent[KI[k]] = performance.now();
+    me.f = Math.atan2(x - me.x, z - me.z);
+    if (MOVES.has(kind)) { // walk it out locally the same way the server will
+      const end = moveEnd(M, kind, me.x, me.z, x, z), len = Math.hypot(end.x - me.x, end.z - me.z), dur = kind === 'blink' ? 0 : len / DASH_SPD[kind] * 1000;
+      me.dash = { fx: me.x, fz: me.z, tx: end.x, tz: end.z, t0: performance.now(), dur }; me.path = null; if (kind !== 'hopback') { me.tgt = 0; scene?.target(0); }
+      if (kind === 'blink') { me.x = end.x; me.z = end.z; me.dash = null; }
+      snd.dash();
+    }
+    snd.cast(HEROES[hero].el);
+    guideMark('power'); if (k === 'q') { guideMark('bQ'); guideMark('hQ'); } if (k === 'e') { guideMark('gE'); guideMark('cE'); }
+  }
+  const localSpent = [0, 0, 0, 0];
+  function bell() { if (!canAct()) return; if (!my?.items?.includes('basket')) { ctx.toast(L("Buy Forager's Basket for the Snack Bell", 'Kup Koszyk zbieracza, żeby mieć Dzwonek')); sfx.bad(); return; } if (cdLeft(3) > 0) { notReady('d'); return; } ctx.act({ t: 'bell' }); guideMark('bell'); }
+  function seed() { if (!canAct()) return; if (!(my?.seeds > 0)) { ctx.toast(L('No Lantern Seeds. Buy them in the shop.', 'Brak nasion latarenek. Kup je w sklepie.')); sfx.bad(); return; } const p = aimPoint(); ctx.act({ t: 'ward', x: Math.round(p.x * Q), z: Math.round(p.z * Q) }); sfx.place(); }
+  function ping(k) { if (!playing() || !inPlay()) return; const p = aimPoint(); ctx.act({ t: 'ping', k, x: Math.round(p.x), z: Math.round(p.z) }); }
+
+  // ---------- each frame: tags, damage numbers, clock, cooldowns ----------
+  function onFrame(cw, ch) {
+    step();
+    if (!S || !info || !scene) return;
+    // name tags over every hero pet you can see (yours too, so you find yourself)
+    const hs = scene.heroes();
+    for (const [s, el] of tagEls) el._on = false;
+    for (const h of hs) { const el = tagEls.get(h.seat); if (!el) continue; const p = scene.toScreen(h.x, h.top + .35, h.z); if (!p.on) continue; el._on = true; if (el.hidden) el.hidden = false; placer.add(el, p.x, p.y, .86); }
+    for (const [, el] of tagEls) if (!el._on && !el.hidden) el.hidden = true;
+    // floating numbers
+    for (let i = pops.length - 1; i >= 0; i--) { const p = pops[i], u = (performance.now() - p.t0) / p.life; if (u >= 1) { p.el.remove(); pops.splice(i, 1); continue; }
+      const s = scene.toScreen(p.x, p.y + u * p.rise, p.z); p.el.style.transform = `translate3d(${(s.x + p.dx * u).toFixed(1)}px,${s.y.toFixed(1)}px,0) translate(-50%,-50%) scale(${(u < .12 ? .6 + u / .12 * .7 : 1.3 - Math.min(.3, (u - .12) * 1.5)).toFixed(2)})`; p.el.style.opacity = u > .7 ? (1 - u) / .3 : 1; }
+    // hover: what is under the pointer
+    if (!touch && pointer.in) { const id = scene.pick(pointer.x, pointer.y, 6, e => e.team !== myTeam || e.k === 'h'); if (id !== hoverId) { hoverId = id; scene.hover(id, my?.reach); const r = byId.get(id); root.classList.toggle('foe', !!(r && r[2] !== myTeam)); } }
+    if (armed && scene) scene.aim({ k: armed, hero: myHero(), ...aimPoint() });
+    renderClock(); renderCds(); drawMini(); renderDown();
+  }
+  const pops = [];
+  function pop(x, z, y, html, cls, life = 900, rise = 1.4, dx = null) {
+    if (pops.length > 50) { const o = pops.shift(); o.el.remove(); }
+    const el = document.createElement('div'); el.className = 'bc-pop ' + cls; el.innerHTML = html; popsEl.append(el);
+    pops.push({ el, x, z, y, t0: performance.now(), life, rise, dx: dx ?? 6 + Math.random() * 22 }); // damage drifts right, acorns left: a last hit shows both apart
+  }
+  function buildTags() {
+    const key = info.map(p => p.name + p.color).join('|') + S.tm.join('') + S.me;
+    if (key === tagKey) return; tagKey = key;
+    tagsEl.innerHTML = ''; tagEls = new Map(); placer.reset();
+    info.forEach((p, i) => { const el = document.createElement('div'); el.className = `bc-tag bc-t${S.tm[i]}${i === S.me ? ' bc-mine' : ''}${tagCls(p)}`; el.hidden = true; el.innerHTML = tagFace(p) + tagBg(p); tagsEl.append(el); tagEls.set(i, el); });
+  }
+
+  // ---------- HUD ----------
+  function renderTop() {
+    const ko = S.ko || { b: 0, r: 0 }, mine = myTeam || 'b', other = mine === 'b' ? 'r' : 'b';
+    setHtml($('bc-score'), inPlay() || S.stage === 'end' ? `<b class="bc-sb">${ko[mine]}</b><i>${L('bops', 'bęcki')}</i><b class="bc-sr">${ko[other]}</b>` : '');
+    $('bc-score').style.setProperty('--us', TEAM_COL[mine]); $('bc-score').style.setProperty('--them', TEAM_COL[other]);
+    $('bc-code').textContent = Rm?.code || '';
+  }
+  function renderClock() {
+    const el = $('bc-clock'); if (!S) return;
+    if (inPlay()) { const t = S.t + sinceRecv(), storm = t >= MATCH.storm * 1000; setHtml(el, `${storm ? `<i>${L('Storm tide', 'Sztorm')} </i>` : ''}<b>${clock(t)}</b>`); el.classList.toggle('hurry', storm); }
+    else if (S.stage === 'teams' || S.stage === 'pick') setHtml(el, `<i>${S.stage === 'teams' ? L('Teams', 'Drużyny') : L('Pick a pet', 'Wybierz zwierzaka')} </i><b>${Math.ceil(Math.max(0, S.left - sinceRecv()) / 1000)}</b>`);
+    else setHtml(el, '');
+    if (S.stage === 'pick') { const t = $('bc-pickt'); if (t) { const s = Math.ceil(Math.max(0, S.left - sinceRecv()) / 1000); t.textContent = `0:${String(s).padStart(2, '0')}`; t.classList.toggle('low', s <= 10); } }
+    if (S.stage === 'teams') { const t = $('bc-teamt'); if (t) t.textContent = clock(Math.max(0, S.left - sinceRecv())); }
+  }
+  function renderMates() {
+    if (!inPlay() && S.stage !== 'end' || !myTeam) { setHtml($('bc-mates'), ''); return; }
+    const list = info.map((p, i) => i).filter(i => S.tm[i] === myTeam);
+    const heroRow = s => rows.find(r => KINDS[r[1]] === 'h' && seatOf(r) === s);
+    setHtml($('bc-mates'), list.map(i => { const p = info[i], r = heroRow(i), hp = r ? Math.round(r[5] / Math.max(1, r[6]) * 100) : 0, down = r && (r[8] & 1), hk = r ? heroKeyOf(r) : S.pk?.[i]?.[0];
+      return `<li class="${pbRowCls(p.fl)}${i === S.me ? ' bc-meh' : ''}${down ? ' bc-out' : ''}">${avatarHtml(p.color, p.av, 26, frameCls(p.fl))}<b>${nameHtml(p.name, p.fl)}${p.bot && p.human ? L(' (away)', ' (poza grą)') : ''}</b>${hk ? `<span class="bc-pet">${petImg({ sp: hk, lv: 20 }, 26, 'bc-pi')}<em>${r ? r[10] % 100 : 1}</em></span>` : ''}<span class="bc-mhp"><i style="width:${hp}%"></i></span>${rowBg(p.fl)}</li>`; }).join(''));
+    pbRows($('bc-mates')); petPics($('bc-mates'));
+  }
+  function renderDock() {
+    const dock = $('bc-dock'), show = inPlay() && playing() && !!my;
+    if (dock.hidden === show) dock.hidden = !show; if (!show) return;
+    const hero = myHero(), r = myRow(); if (!hero) return;
+    setHtml($('bc-face'), petImg({ sp: hero, lv: 20 }, 54, 'bc-fpi')); petPics($('bc-face'));
+    $('bc-face').style.setProperty('--el', EL_COL[HEROES[hero].el]);
+    if (r) { const fr = r[5] / Math.max(1, r[6]); $('bc-hpf').style.width = (fr * 100).toFixed(1) + '%'; $('bc-hpt').textContent = `${r[5]} / ${r[6]}`; $('bc-hpf').classList.toggle('low', fr < .3); }
+    $('bc-xpf').style.width = Math.min(100, my.xp) + '%'; $('bc-lv').textContent = my.lv;
+    $('bc-ac').textContent = my.ac;
+    renderAbs(); renderItems();
+    $('bc-shopb').classList.toggle('home', !!(my.home || my.down > 0));
+  }
+  function renderAbs() {
+    const hero = myHero(); if (!hero || !my) return;
+    const ab = ['q', 'e', 'r'].map(k => `<button type="button" class="bc-ab${armed === k ? ' armed' : ''}" data-k="${k}" style="--el:${EL_COL[HEROES[hero].el]}" aria-label="${esc(pName(hero, k))}: ${esc(powerText(hero, k))}">
+        <span class="bc-abi">${abIcon(abOf(hero, k))}</span><b>${esc(pName(hero, k))}</b>${touch ? '' : `<kbd>${k.toUpperCase()}</kbd>`}<i class="bc-cd"></i><em class="bc-cdn"></em>
+        <span class="bc-tip"><b>${esc(pName(hero, k))}</b>${esc(powerText(hero, k))}<small>${L(`Ready again after ${CDS[k]} s`, `Gotowe znów po ${CDS[k]} s`)}</small></span></button>`).join('');
+    const bellB = my.items.includes('basket') ? `<button type="button" class="bc-ab bc-sm" data-k="d" aria-label="${L('Snack Bell', 'Dzwonek')}"><span class="bc-abi">🔔</span>${touch ? '' : '<kbd>D</kbd>'}<i class="bc-cd"></i><em class="bc-cdn"></em><span class="bc-tip"><b>${L('Snack Bell', 'Dzwonek')}</b>${L(`${BELL.dmg} damage to a wild or parade pet within ${BELL.r} m.`, `${BELL.dmg} obrażeń dzikiemu lub paradnemu zwierzakowi w promieniu ${BELL.r} m.`)}</span></button>` : '';
+    const seedB = my.seeds > 0 ? `<button type="button" class="bc-ab bc-sm" data-k="f" aria-label="${L('Plant a Lantern Seed', 'Posadź nasiono latarenki')}"><span class="bc-abi">🏮</span><em class="bc-n">${my.seeds}</em>${touch ? '' : '<kbd>F</kbd>'}<span class="bc-tip"><b>${L('Lantern Seed', 'Nasiono latarenki')}</b>${L('Plants where you point: lights 9 m of fog for 90 s.', 'Sadzi tam, gdzie wskazujesz: rozjaśnia 9 m mgły na 90 s.')}</span></button>` : '';
+    setHtml($('bc-abs'), ab + bellB + seedB);
+  }
+  function abIcon(kind) {
+    return { dash: '💨', leap: '🦇', hopback: '↩️', heal: '💚', root: '👅', pull: '🪝', blink: '🫧', stomp: '💥', puddle: '💧', triple: '✨', burst: '🎯', ultP: '🌟', ultS: '🛡️' }[kind] || '✨';
+  }
+  function renderCds() {
+    if (!my || $('bc-dock').hidden) return;
+    root.querySelectorAll('.bc-ab').forEach(b => {
+      const k = b.dataset.k, i = k === 'd' ? 3 : KI[k]; if (i == null) return;
+      const left = cdLeft(i), max = k === 'd' ? BELL.cd : my.cdm?.[i] || CDS[k], cdEl = b.querySelector('.bc-cd'), n = b.querySelector('.bc-cdn');
+      // a power you just pressed shows as used straight away; the server's next word takes over
+      const spentNow = localSpent[i] && performance.now() - localSpent[i] < 400 && left <= 0;
+      const frac = spentNow ? 1 : Math.min(1, left / max);
+      if (cdEl) cdEl.style.setProperty('--f', frac.toFixed(3));
+      if (n) n.textContent = left > 0 ? (left < 1 ? left.toFixed(1) : Math.ceil(left)) : '';
+      const ready = left <= 0 && !spentNow; if (b._r !== ready) { if (ready && b._r === false) { b.classList.remove('ping'); void b.offsetWidth; b.classList.add('ping'); } b._r = ready; b.classList.toggle('cool', !ready); }
+    });
+  }
+  function renderItems() {
+    const it = my.items; let h = '';
+    for (let i = 0; i < BAG; i++) { const k = it[i], I2 = ITEMS[k];
+      h += k ? `<button type="button" class="bc-it" data-a="item" data-i="${i}" aria-label="${esc(ln(I2.n))}"><span>${I2.ic}</span>${k === 'charm' && my.charm ? `<i style="background:${EL_COL[my.charm]}"></i>` : ''}<span class="bc-tip"><b>${esc(ln(I2.n))}</b>${statLine(I2)}${I2.tr ? `<small>${esc(ln(I2.tr))}</small>` : I2.d ? `<small>${esc(ln(I2.d))}</small>` : ''}<small class="bc-sell">${L(`At home: click to sell for ${Math.round(I2.cost * .7)}`, `W domu: kliknij, by sprzedać za ${Math.round(I2.cost * .7)}`)}</small></span></button>` : '<span class="bc-it bc-empty"></span>'; }
+    setHtml($('bc-items'), h);
+  }
+  const statLine = I2 => Object.entries(I2.st).filter(([s]) => STN[s]).map(([s, v]) => `<span class="bc-st">+${PCT.has(s) ? Math.round(v * 100) + '%' : v} ${esc(ln(STN[s]))}</span>`).join(' ');
+  function renderDown() {
+    const el = $('bc-down'), r = myRow(), down = inPlay() && playing() && r && (r[8] & 1) && my;
+    if (!down) { if (!el.hidden) el.hidden = true; return; }
+    const left = Math.max(0, my.down - sinceRecv() / 1000);
+    setHtml(el, `<b>${L('Dizzy!', 'Zakręciło ci się w głowie!')}</b><span>${L(`Back home in ${Math.ceil(left)}`, `Powrót do domu za ${Math.ceil(left)}`)}</span><small>${L('You can shop while you wait (B).', 'Możesz w tym czasie zrobić zakupy (B).')}</small>`);
+    if (el.hidden) el.hidden = false;
+  }
+  function render() {
+    if (!S || !info) return;
+    renderTop(); buildTags(); renderMates(); renderDock(); renderPre(); renderBanner();
+    if (!$('bc-shop').hidden) renderShop();
+    const mini = $('bc-mini'); mini.hidden = !inPlay();
+    root.classList.toggle('watching', S.me < 0);
+    drawCoach();
+  }
+  function renderBanner() {
+    const el = $('bc-banner'); let msg = '';
+    if (S.ph === 'play' && S.stage === 'play' && S.me < 0) msg = L('You’re watching', 'Oglądasz');
+    if (el.textContent !== msg) el.textContent = msg;
+  }
+  function big(text, sub = '', ms = 1600, color = '') {
+    const el = $('bc-big');
+    el.innerHTML = `<b${color ? ` style="color:${color}"` : ''}>${text}</b>${sub ? `<span>${sub}</span>` : ''}`;
+    el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+    clearTimeout(bigTimer); bigTimer = setTimeout(() => el.classList.remove('show'), ms);
+  }
+  function feed(html, cls = '') {
+    const el = $('bc-feed'), li = document.createElement('li'); li.className = cls; li.innerHTML = html; el.prepend(li);
+    while (el.children.length > 5) el.lastChild.remove();
+    setTimeout(() => li.classList.add('old'), 6000); setTimeout(() => li.remove(), 7000);
+  }
+  const heroLabel = r => { if (!r) return ''; const s = seatOf(r); return `<span class="bc-fn bc-t${r[2]}">${petImg({ sp: heroKeyOf(r), lv: 20 }, 22, 'bc-fpi2')}${nameOf(s)}</span>`; };
+
+  // ---------- the minimap ----------
+  const mini = $('bc-mini'), mc = mini.getContext('2d'); let pings = [];
+  function drawMini() {
+    if (!M || mini.hidden) return;
+    const W = mini.width, k = W / (M.S * 2), X = x => (x + M.S) * k, Z = z => (z + M.S) * k;
+    mc.clearRect(0, 0, W, W);
+    // isle
+    mc.fillStyle = '#7cc35a'; mc.beginPath(); const r = M.S * .35 * k; mc.roundRect(0, 0, W, W, r); mc.fill();
+    mc.strokeStyle = '#f3e2b0'; mc.lineWidth = 11 * k; mc.beginPath(); mc.moveTo(X(-M.S * .8), Z(-M.S * .8)); mc.lineTo(X(M.S * .8), Z(M.S * .8)); mc.stroke();
+    mc.strokeStyle = '#5cc6f0'; mc.lineWidth = 8 * k; mc.stroke();
+    mc.strokeStyle = '#ead39b'; mc.lineWidth = 4 * k; for (const l of M.lanes) { mc.beginPath(); l.pts.forEach((p, i) => i ? mc.lineTo(X(p.x), Z(p.z)) : mc.moveTo(X(p.x), Z(p.z))); mc.stroke(); }
+    mc.fillStyle = '#3f7f3a'; for (const [x, z] of M.wallPts) mc.fillRect(X(x) - 1.2, Z(z) - 1.2, 2.4, 2.4);
+    for (const tm of ['b', 'r']) { mc.fillStyle = TEAM_COL[tm] + '55'; mc.beginPath(); mc.arc(X(M.base[tm].x), Z(M.base[tm].z), HOME_R * k, 0, 7); mc.fill(); }
+    // what your team can see
+    for (const r2 of rows) {
+      const kd = KINDS[r2[1]], x = X(r2[3] / Q), z = Z(r2[4] / Q), col = r2[2] === 'n' ? '#ffb547' : TEAM_COL[r2[2]], gone = r2[5] <= 0;
+      if (kd === 't' || kd === 'B') { const s = kd === 'B' ? 7 : 5; mc.fillStyle = gone ? '#8a8794' : col; mc.strokeStyle = '#fff'; mc.lineWidth = 1.2; mc.fillRect(x - s / 2, z - s / 2, s, s); mc.strokeRect(x - s / 2, z - s / 2, s, s); }
+      else if (kd === 'm') { mc.fillStyle = col; mc.fillRect(x - 1.3, z - 1.3, 2.6, 2.6); }
+      else if (kd === 'c' && !(r2[8] & 1)) { mc.fillStyle = '#ffb547'; mc.beginPath(); mc.arc(x, z, 2.6, 0, 7); mc.fill(); }
+      else if (kd === 'w' && !(r2[8] & 1)) { mc.fillStyle = '#ffffff'; mc.beginPath(); mc.arc(x, z, 4, 0, 7); mc.fill(); }
+      else if (kd === 'd') { mc.fillStyle = '#ffd77a'; mc.beginPath(); mc.arc(x, z, 2, 0, 7); mc.fill(); }
+    }
+    for (const r2 of rows) { if (KINDS[r2[1]] !== 'h' || (r2[8] & 1)) continue; const x = X(r2[3] / Q), z = Z(r2[4] / Q), mine = r2[0] === myId;
+      mc.fillStyle = TEAM_COL[r2[2]]; mc.strokeStyle = mine ? '#ffffff' : '#1d2433'; mc.lineWidth = mine ? 2.4 : 1.2; mc.beginPath(); mc.arc(x, z, mine ? 5 : 4, 0, 7); mc.fill(); mc.stroke(); }
+    if (me.on && inPlay()) { mc.strokeStyle = 'rgba(255,255,255,.75)'; mc.lineWidth = 1; mc.strokeRect(X(me.x) - 14, Z(me.z) - 10, 28, 20); }
+    const now = performance.now(); pings = pings.filter(p => now - p.t < 2200);
+    for (const p of pings) { const u = ((now - p.t) % 700) / 700; mc.strokeStyle = p.c; mc.lineWidth = 2; mc.globalAlpha = 1 - u; mc.beginPath(); mc.arc(X(p.x), Z(p.z), 4 + u * 10, 0, 7); mc.stroke(); mc.globalAlpha = 1; }
+  }
+  function miniPoint(e) { const r = mini.getBoundingClientRect(), k = M.S * 2; return { x: (e.clientX - r.left) / r.width * k - M.S, z: (e.clientY - r.top) / r.height * k - M.S }; }
+  mini.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (!M) return; const p = miniPoint(e); if (e.altKey || e.ctrlKey) { ctx.act({ t: 'ping', k: 'go', x: Math.round(p.x), z: Math.round(p.z) }); return; } walkTo(p.x, p.z); });
+
+  // ---------- the shop ----------
+  let shopEl = null;
+  function suggested() {
+    const hero = myHero(); if (!hero || !my) return null; const b = STARTER[HEROES[hero].role] || [];
+    const big = [...b].reverse().find(k => ITEMS[k].t === 'big'); if (big && my.items.includes(big)) return null;
+    for (const k of b) { if (my.items.includes(k)) continue; if (ITEMS[k].from && big === k) { const need = ITEMS[k].from.filter(f => !my.items.includes(f)); if (need.length && b.some(x => need.includes(x))) continue; } if (big && ITEMS[big].from?.includes(k) && my.items.includes(big)) continue; return k; }
+    return null;
+  }
+  function openShop(on = $('bc-shop').hidden) { const el = $('bc-shop'); el.hidden = !on; if (on) { renderShop(); guideMark('shop'); sfx.click(); } }
+  function renderShop() {
+    if (!my) return; const el = $('bc-shop'), home = !!(my.home || my.down > 0), sug = suggested(), hero = myHero(), role = hero ? HEROES[hero].role : '';
+    const card = k => { const I2 = ITEMS[k], c = costFor(my.items, k), bag = bagAfter(my.items, k), can = home && my.ac >= c && (I2.t === 'seed' ? my.seeds < SEEDS_MAX : !!bag), owned = my.items.includes(k) && I2.t !== 'basic';
+      const from = I2.from ? `<small class="bc-from">${L('Built from', 'Z')} ${I2.from.map(f => `<span class="${my.items.includes(f) ? 'have' : ''}">${ITEMS[f].ic} ${esc(ln(ITEMS[f].n))}</span>`).join(' + ')}</small>` : '';
+      return `<button type="button" class="bc-card${can ? '' : ' off'}${k === sug ? ' sug' : ''}${owned ? ' own' : ''}${I2.a === role ? ' mine' : ''}" data-a="buy" data-k="${k}"${can ? '' : ' aria-disabled="true"'}>
+        ${k === sug ? `<em class="bc-sugb">${I.star}${L('Next', 'Dalej')}</em>` : ''}<span class="bc-ci">${I2.ic}</span><b>${esc(ln(I2.n))}</b><span class="bc-cost">${I.acorn}${c}</span>
+        <span class="bc-stats">${statLine(I2)}</span>${I2.tr ? `<small class="bc-trick">${esc(ln(I2.tr))}</small>` : I2.d ? `<small class="bc-trick">${esc(ln(I2.d))}</small>` : ''}${from}</button>`; };
+    const basics = ITEM_KEYS.filter(k => ITEMS[k].t === 'basic'), bigs = ITEM_KEYS.filter(k => ITEMS[k].t === 'big').sort((a, b) => (ITEMS[b].a === role) - (ITEMS[a].a === role)), other = ITEM_KEYS.filter(k => ITEMS[k].t === 'jungle' || ITEMS[k].t === 'seed');
+    setHtml(el, `<div class="bc-shead"><b>${L('Acorn stall', 'Kram z żołędziami')}</b><span class="bc-sac">${I.acorn}${my.ac}</span><span class="bc-shome">${home ? L('You are home: buy away!', 'Jesteś w domu: kupuj!') : L('Walk home to buy (the round pad by your Beacon).', 'Wróć do domu, żeby kupić (okrągły plac przy twojej Latarni).')}</span>
+      <button type="button" class="round bc-x" data-a="shop" aria-label="${L('Close shop', 'Zamknij sklep')}">×</button></div>
+      <div class="bc-sbody"><h4>${L('Basics', 'Podstawy')}</h4><div class="bc-grid">${basics.map(card).join('')}</div>
+      <h4>${L('Big items', 'Duże przedmioty')} <small>${L('each has one trick; the same trick never stacks', 'każdy ma jedną sztuczkę; ta sama sztuczka się nie sumuje')}</small></h4><div class="bc-grid">${bigs.map(card).join('')}</div>
+      <h4>${L('Woods and vision', 'Las i widoczność')}</h4><div class="bc-grid">${other.map(card).join('')}</div>
+      <p class="bc-glos">${L('<b>Bite</b> basic hits · <b>Glow</b> powers · <b>Shell</b> less damage taken · <b>Zip</b> walking · <b>Pep</b> attack speed · <b>Haste</b> shorter cooldowns · <b>Sap</b> heal from your hits. Bag: 5 items. Sell an item from your bag for 70%.',
+        '<b>Gryz</b> zwykłe ciosy · <b>Blask</b> moce · <b>Pancerz</b> mniej obrażeń · <b>Zwinność</b> chodzenie · <b>Werwa</b> szybkość ataku · <b>Pośpiech</b> krótsze odnowienie · <b>Sok</b> leczenie z ciosów. Torba: 5 przedmiotów. Przedmiot z torby sprzedasz za 70%.')}</p></div>
+      <div class="bc-pickel" id="bc-pickel" hidden><b>${L('Pick the element to resist', 'Wybierz żywioł, na który chcesz odporność')}</b>${ELS.map(e => `<button type="button" class="btn small" data-a="charm" data-el="${e}" style="--el:${EL_COL[e]}">${esc(ln(ELN[e]))}</button>`).join('')}</div>`);
+  }
+  function buy(k) {
+    if (!my) return; const I2 = ITEMS[k], home = my.home || my.down > 0, c = costFor(my.items, k);
+    if (!home) { ctx.toast(L('Walk home to shop', 'Wróć do domu, żeby kupić')); sfx.bad(); return; }
+    if (my.ac < c) { ctx.toast(L(`Not enough acorns (${c} needed)`, `Za mało żołędzi (potrzeba ${c})`)); sfx.bad(); return; }
+    if (I2.t !== 'seed' && !bagAfter(my.items, k)) { ctx.toast(L('Bag full (5 items). Sell something first.', 'Pełna torba (5 przedmiotów). Najpierw coś sprzedaj.')); sfx.bad(); return; }
+    if (I2.pick) { $('bc-pickel').hidden = false; return; }
+    ctx.act({ t: 'buy', k }); snd.acorn(); sfx.set(); if (k === 'basket') guideMark('basket');
+  }
+
+  // ---------- first-match guide: goals that depend on your pet's role ----------
+  function goalsFor(hero) {
+    const T = HEROES[hero], q = pName(hero, 'q'), e = pName(hero, 'e');
+    const G = {
+      walk: touch ? L('Tap the ground to walk', 'Dotknij ziemi, żeby iść') : L('Click the ground to walk', 'Kliknij ziemię, żeby iść'),
+      woods: L('Walk into the woods', 'Wejdź do lasu'), lane: L('Walk out with your baby-pet parade', 'Wyjdź na ścieżkę z paradą'), near: L('Walk next to a friend out on a lane', 'Idź obok przyjaciela na ścieżce'),
+      last: L('Hit a baby pet just as it faints: +4 acorns', 'Dobij małego zwierzaka: +4 żołędzie'),
+      last3: L(`Last-hit 3 baby pets: items cost acorns (${Math.min(3, gLast)}/3)`, `Dobij 3 maluchy: przedmioty kosztują żołędzie (${Math.min(3, gLast)}/3)`),
+      power: touch ? L('Drag a power button to aim and let go', 'Przeciągnij przycisk mocy, wyceluj i puść') : L('Use a power: Q, E or R', 'Użyj mocy: Q, E lub R'),
+      gE: L(`Stop a foe with ${touch ? '' : 'E: '}${e}`, `Zatrzymaj wroga: ${e}`), bQ: L(`Jump in with ${touch ? '' : 'Q: '}${q}`, `Wskocz: ${q}`), cE: L(`Hit foes from far with ${touch ? '' : 'E: '}${e}`, `Traf z daleka: ${e}`), hQ: L(`Heal a hurt friend with ${touch ? '' : 'Q: '}${q}`, `Ulecz przyjaciela: ${q}`),
+      basket: touch ? L("At home, tap Shop and buy Forager's Basket", 'W domu dotknij Sklep i kup Koszyk zbieracza') : L("At home, press B and buy Forager's Basket", 'W domu naciśnij B i kup Koszyk zbieracza'),
+      camp: L('Clear a wild camp for acorns and buffs', 'Wyczyść dziki obóz: żołędzie i wzmocnienia'), bell: L('Ring the Snack Bell on a camp', 'Użyj Dzwonka przy obozie'),
+      shop: touch ? L('Walk home and tap Shop', 'Wróć do domu i dotknij Sklep') : L('Walk home and press B to shop', 'Wróć do domu i naciśnij B, żeby kupić'),
+    };
+    const ROLE = { Guardian: ['walk', 'lane', 'gE', 'last', 'shop'], Bruiser: ['walk', 'lane', 'bQ', 'last', 'shop'], Sharpshooter: ['walk', 'lane', 'last3', 'power', 'shop'],
+      Caster: ['walk', 'lane', 'cE', 'last', 'shop'], Helper: ['walk', 'near', 'hQ', 'last', 'shop'], Prowler: ['basket', 'woods', 'camp', 'bell', 'power'] };
+    return ROLE[T.role].map(k => [k, G[k]]);
+  }
+  function guideMark(k) { if (!guideOn) return; if (k === 'last') { gLast++; if (gLast >= 3) guideMark('last3'); } if (gDone[k]) { drawCoach(); return; } gDone[k] = 1; drawCoach(); }
+  let gTickAt = 0;
+  function guideTick() {
+    if (!guideOn || !M) return; const now = performance.now(); if (now - gTickAt < 300) return; gTickAt = now;
+    const base = M.base[myTeam || 'b'], out = Math.hypot(me.x - base.x, me.z - base.z) > 20;
+    if (gStart && Math.hypot(me.x - gStart.x, me.z - gStart.z) > 2) guideMark('walk');
+    if (out && M.nearLane(me.x, me.z) < 3) guideMark('lane');
+    if (out && M.nearLane(me.x, me.z) > 5 && Math.hypot(me.x - M.base.r.x, me.z - M.base.r.z) > 16) guideMark('woods');
+    if (out && rows.some(r => KINDS[r[1]] === 'h' && r[2] === myTeam && r[0] !== myId && !(r[8] & 1) && Math.hypot(r[3] / Q - me.x, r[4] / Q - me.z) < 5)) guideMark('near');
+    if (my?.items?.includes('basket')) guideMark('basket');
+  }
+  function drawCoach() {
+    const el = $('bc-coach'), hero = myHero();
+    const on = guideOn && inPlay() && playing() && hero;
+    if (!on) { if (!el.hidden) el.hidden = true; return; }
+    const G = goalsFor(hero), done = G.filter(([k]) => gDone[k]).length, role = HEROES[hero].role;
+    setHtml(el, `<div class="bc-chead"><b>${L('First match', 'Pierwszy mecz')}</b><span>${done}/${G.length}</span><button type="button" class="bc-cx" data-a="guide" aria-label="${L('Hide the guide', 'Ukryj przewodnik')}">×</button></div>
+      <p class="bc-crole">${esc(ln(ROLE_N[role]))}: ${esc(ln(ROLE_TIP[role]))}</p>
+      <ol>${G.map(([k, txt]) => `<li class="${gDone[k] ? 'done' : ''}">${esc(txt)}</li>`).join('')}</ol>
+      ${done === G.length ? `<p class="bc-cdone">${L('All done! Now knock over their Lookouts and pop the Beacon.', 'Gotowe! Teraz przewróć ich wieże i zgaś Latarnię.')}</p>` : ''}`);
+    if (el.hidden) el.hidden = false;
+  }
+
+  // ---------- teams, pet pick and loading ----------
+  let pickHover = '', roleFilter = '', loadT0 = 0, preKey = '';
+  function renderPre() {
+    const el = $('bc-pre'), st = S.stage, on = S.ph === 'play' && (st === 'teams' || st === 'pick' || st === 'load');
+    root.classList.toggle('pre', on);
+    if (!on) { if (!el.hidden) { el.hidden = true; scene?.setPreview(null); } return; }
+    el.hidden = false;
+    if (st === 'teams') setHtml(el, teamsHtml());
+    else if (st === 'pick') { setHtml(el, pickHtml()); petPics(el); const k = (S.me >= 0 && S.pk?.[S.me]?.[0]) || pickHover; scene?.setPreview(k || null, myTeam || 'b'); }
+    else { if (!loadT0) loadT0 = performance.now(); setHtml(el, loadHtml()); petPics(el); scene?.setPreview(null); }
+    pbRows(el);
+  }
+  const seatChip = (i, extra = '') => { const p = info[i]; return `<li class="${pbRowCls(p.fl)}${i === S.me ? ' bc-meh' : ''}">${avatarHtml(p.color, p.av, 34, frameCls(p.fl))}<b>${nameHtml(p.name, p.fl)}</b>${i === S.me ? `<em class="bc-badge you">${L('You', 'Ty')}</em>` : ''}${!p.human ? `<em class="bc-badge bot">${L('Bot', 'Bot')}</em>` : ''}${extra}${rowBg(p.fl)}</li>`; };
+  function teamsHtml() {
+    const col = tm => { const list = info.map((p, i) => i).filter(i => S.tm[i] === tm); const mine = S.tm[S.me] === tm;
+      return `<section class="bc-tcol bc-t${tm}"><h3>${tm === 'b' ? L('Blue team', 'Niebiescy') : L('Red team', 'Czerwoni')}</h3><ol>${list.map(i => seatChip(i, S.ready?.[i] && info[i].human ? `<em class="bc-badge ok">${L('Ready', 'Gotowy')}</em>` : '')).join('')}</ol>
+        ${S.me >= 0 && !mine ? `<button type="button" class="btn small" data-a="team" data-v="${tm}"${list.some(i => !info[i].human) ? '' : ' disabled'}>${L('Switch here', 'Przejdź tutaj')}</button>` : ''}</section>`; };
+    const ready = S.me >= 0 && S.ready?.[S.me];
+    return `<div class="bc-pin bc-teams"><h2>${L('Pick your side', 'Wybierz drużynę')}</h2><p class="bc-sub">${L(`${S.size} against ${S.size}. Friends on the same team can talk tactics; bots fill the empty spots.`, `${S.size} na ${S.size}. Przyjaciele w jednej drużynie mogą się naradzać; boty zajmą wolne miejsca.`)}</p>
+      <div class="bc-tcols">${col('b')}<div class="bc-vs">VS</div>${col('r')}</div>
+      <ol class="bc-steps"><li>🐾 <b>${L('Pick a pet', 'Wybierz zwierzaka')}</b><span>${L('Each one plays differently', 'Każdy gra inaczej')}</span></li><li>🗼 <b>${L('Knock over Lookouts', 'Przewracaj wieże')}</b><span>${L('Walk in behind your parade', 'Idź za swoją paradą')}</span></li><li>💡 <b>${L('Pop their Beacon', 'Zgaś ich Latarnię')}</b><span>${L('That wins the match', 'To wygrywa mecz')}</span></li></ol>
+      ${S.me >= 0 ? `<button type="button" class="btn big bc-go${ready ? ' on' : ''}" data-a="ready">${ready ? L('Ready! Waiting for the others…', 'Gotowe! Czekamy na resztę…') : L('Ready', 'Gotowe')}</button>` : ''}
+      <p class="bc-fine">${L('Pet pick starts when everyone is ready, or in', 'Wybór zwierzaków zaczyna się, gdy wszyscy są gotowi, albo za')} <b id="bc-teamt"></b></p></div>`;
+  }
+  function pickHtml() {
+    const myPick = S.me >= 0 ? S.pk?.[S.me] : null, locked = !!myPick?.[1], cur = myPick?.[0] || pickHover || '';
+    const mates = info.map((p, i) => i).filter(i => S.tm[i] === myTeam);
+    const takenBy = k => mates.find(i => i !== S.me && S.pk?.[i]?.[1] && S.pk[i][0] === k);
+    const strip = mates.map(i => { const [k, lk] = S.pk?.[i] || ['', 0]; const p = info[i];
+      return `<li class="${pbRowCls(p.fl)}${i === S.me ? ' bc-meh' : ''}${lk ? ' lk' : ''}">${k ? petImg({ sp: k, lv: 20 }, 40, 'bc-spi') : `<span class="bc-q">?</span>`}${avatarHtml(p.color, p.av, 22, frameCls(p.fl))}<b>${nameHtml(p.name, p.fl)}</b><small>${k ? `${esc(petN(k))} · ${esc(ln(ROLE_N[HEROES[k].role]))}` : L('choosing…', 'wybiera…')}</small>${lk ? `<em class="bc-badge ok">✓</em>` : ''}${rowBg(p.fl)}</li>`; }).join('');
+    const roles = mates.map(i => S.pk?.[i]?.[0]).filter(Boolean).map(k => HEROES[k].role);
+    const hint = !roles.some(r => r === 'Guardian' || r === 'Bruiser') ? L('No one up front yet: a Guardian or Bruiser would help.', 'Nikt jeszcze nie stoi z przodu: przyda się Strażnik albo Zawadiaka.')
+      : !roles.some(r => r === 'Sharpshooter' || r === 'Caster') ? L('No one hits from far yet: try a Sharpshooter or Caster.', 'Nikt jeszcze nie bije z daleka: spróbuj Strzelca albo Czarodzieja.')
+      : !roles.some(r => r === 'Helper' || r === 'Prowler') ? L('A Helper or a Prowler would round the team off.', 'Pomocnik albo Tropiciel dopełni drużynę.') : L('Nice mix!', 'Świetny skład!');
+    const list = HERO_KEYS.filter(k => !roleFilter || HEROES[k].role === roleFilter);
+    const grid = list.map(k => { const H2 = HEROES[k], t = takenBy(k) != null;
+      return `<button type="button" class="bc-pc${k === cur ? ' sel' : ''}${t ? ' taken' : ''}" data-a="hov" data-k="${k}"${t || locked ? ' disabled' : ''} style="--el:${EL_COL[H2.el]}">${petImg({ sp: k, lv: 20 }, 64, 'bc-ppi')}<b>${esc(petN(k))}</b><small><span class="bc-nw"><i class="bc-eld"></i>${esc(ln(ELN[H2.el]))} ·</span> <span class="bc-nw">${esc(ln(ROLE_N[H2.role]))}</span></small>${H2.diff === 1 ? `<em class="bc-badge easy">${L('Easy', 'Łatwy')}</em>` : ''}${t ? `<em class="bc-badge bot">${L('Taken', 'Zajęty')}</em>` : ''}</button>`; }).join('');
+    const card = cur ? (() => { const H2 = HEROES[cur];
+      return `<div class="bc-pcard" style="--el:${EL_COL[H2.el]}"><h3>${esc(petN(cur))} <small>${esc(ln(ROLE_N[H2.role]))} · ${esc(ln(ELN[H2.el]))}</small></h3><p>${esc(ln(ROLE_TIP[H2.role]))}</p>
+        <ul class="bc-pw">${['q', 'e', 'r'].map(k => `<li><kbd>${k.toUpperCase()}</kbd><b>${esc(pName(cur, k))}</b><span>${esc(powerText(cur, k))}</span></li>`).join('')}</ul>
+        <p class="bc-stat">${L(`Hearts ${H2.hp} · Reach ${H2.range} m · Bite ${H2.dmg}`, `Serca ${H2.hp} · Zasięg ${H2.range} m · Gryz ${H2.dmg}`)} · ${L(`Strong against ${ln(ELN[BEATS[H2.el]])}`, `Silny na: ${ln(ELN[BEATS[H2.el]])}`)}</p>
+        <p class="bc-build">${L('Good first buys', 'Dobre pierwsze zakupy')}: ${(STARTER[H2.role] || []).map(k => `<span>${ITEMS[k].ic} ${esc(ln(ITEMS[k].n))}</span>`).join(' ')}</p></div>`; })() : `<div class="bc-pcard empty"><p>${L('Pick a pet to see what it does.', 'Wybierz zwierzaka, żeby zobaczyć, co potrafi.')}</p></div>`;
+    return `<div class="bc-pin bc-pick"><div class="bc-phead"><h2>${L('Pick your pet', 'Wybierz zwierzaka')}</h2><span class="bc-pt" id="bc-pickt"></span></div>
+      <ol class="bc-strip">${strip}</ol><p class="bc-hint">${esc(hint)}</p>
+      <div class="bc-pbody"><div class="bc-pleft"><div class="pills bc-roles">${['', ...ROLES].map(r => `<button type="button" class="pill${roleFilter === r ? ' on' : ''}" data-a="role" data-v="${r}">${r ? esc(ln(ROLE_N[r])) : L('All', 'Wszystkie')}</button>`).join('')}</div>
+        <div class="bc-pgrid">${grid}</div></div>${card}</div>
+      ${S.me >= 0 ? `<button type="button" class="btn big bc-go${locked ? ' on' : ''}" data-a="lock"${!cur || locked ? ' disabled' : ''}>${locked ? L('Locked in! Waiting for the others…', 'Wybrane! Czekamy na resztę…') : L('Lock in', 'Wybieram')}</button>` : ''}
+      <p class="bc-fine">${L('The other team picks at the same time. You see their pets when the match loads.', 'Druga drużyna wybiera w tym samym czasie. Ich zwierzaki zobaczysz przy ładowaniu.')}</p></div>`;
+  }
+  function loadHtml() {
+    const u = Math.min(1, (performance.now() - loadT0) / 2000);
+    const row = tm => info.map((p, i) => i).filter(i => S.tm[i] === tm).map((i, j) => { const k = S.pk?.[i]?.[0] || ''; const p = info[i], f = Math.min(100, Math.round((u * 1.15 - j * .04) * 100));
+      return `<li class="${pbRowCls(p.fl)} bc-t${tm}${i === S.me ? ' bc-meh' : ''}">${k ? petImg({ sp: k, lv: 20 }, 72, 'bc-lpi') : ''}${avatarHtml(p.color, p.av, 24, frameCls(p.fl))}<b>${nameHtml(p.name, p.fl)}</b><small>${k ? `<i class="bc-eld" style="background:${EL_COL[HEROES[k].el]}"></i>${esc(petN(k))}` : ''}</small><span class="bc-lb"><i style="width:${Math.max(4, f)}%"></i></span>${rowBg(p.fl)}</li>`; }).join('');
+    const tip = TIPS[Math.floor(Date.now() / 4000) % TIPS.length];
+    return `<div class="bc-pin bc-load"><ol class="bc-lrow">${row('b')}</ol><div class="bc-vs">VS</div><ol class="bc-lrow">${row('r')}</ol><p class="bc-tipl">💡 ${esc(ln(tip))}</p></div>`;
+  }
+
+  // ---------- events ----------
+  function playEv(e) {
+    scene?.onEv(e);
+    const t = e.t, mineA = e.a && e.a === myId, mineB = e.b && e.b === myId;
+    const R = id => byId.get(id), at = id => { const r = R(id); return r ? { x: r[3] / Q, z: r[4] / Q } : null; }, top = id => scene?.entInfo(id)?.top || 1.6;
+    if (t === 'hit') {
+      const p = at(e.b) || { x: e.x, z: e.z }, big2 = e.c === 2;
+      if (mineA) { pop(p.x, p.z, top(e.b), String(e.d), big2 ? 'crit' : e.c === 1 ? 'pw' : 'mine'); big2 ? snd.crit() : snd.hit(1); }
+      else if (mineB) { pop(p.x, p.z, top(e.b), '-' + e.d, 'ouch'); snd.hurt(); hurtFlash(); }
+      else if (R(e.a) && R(e.a)[2] === myTeam && R(e.b) && KINDS[R(e.b)[1]] === 'h') { pop(p.x, p.z, top(e.b), String(e.d), 'ally'); }
+      else if (R(e.b) && KINDS[R(e.b)[1]] === 't' || near(p, 12)) { if (near(p, 14)) snd.hit(.35); }
+      return; }
+    if (t === 'sh') { const a = R(e.a); if (!a) return; const k = KINDS[a[1]]; if (mineA) snd.shoot(HEROES[heroKeyOf(a)]?.el, 1); else if (near({ x: e.x, z: e.z }, 13)) { if (k === 't' || k === 'B') snd.tower(); else if (k === 'h') snd.shoot(HEROES[heroKeyOf(a)]?.el, .5); } return; }
+    if (t === 'atk') { if (mineA && !e.r) snd.swing(); return; }
+    if (t === 'cast') { const a = R(e.a); if (!a || mineA) return; if (near({ x: e.x, z: e.z }, 16)) snd.cast(e.el); if (e.kind === 'stomp' || e.kind === 'ultP' || e.kind === 'ultS') { if (near({ x: e.x2, z: e.z2 }, 16)) snd.boom(.5); } return; }
+    if (t === 'heal') { const p = at(e.b); const r = R(e.b); if (p && r && r[2] === myTeam) { pop(p.x, p.z, top(e.b), '+' + e.n, 'heal'); if (mineB) snd.heal(); } return; }
+    if (t === 'ac') { if (e.to !== S.me) return; pop(e.x, e.z, 1.4, `${I.acorn}+${e.n}`, 'acorn', 1100, 1.8, -48); snd.acorn(); if (e.n <= 5) guideMark('last'); return; }
+    if (t === 'lv') { if (mineB) { big(L(`Level ${e.lv}!`, `Poziom ${e.lv}!`), L('+40 hearts, +3 bite', '+40 serc, +3 gryzu'), 1400, '#ffd34d'); sfx.set(); } return; }
+    if (t === 'ko') {
+      const b = R(e.b), a = R(e.a);
+      feed(`${a ? heroLabel(a) : `<span class="bc-fn">${L('A Lookout', 'Wieża')}</span>`}<i>${I.star}</i>${heroLabel(b)}`, b && b[2] === myTeam ? 'bad' : 'good');
+      if (mineB) { big(L('You got bopped!', 'Bęc!'), L('Floating home in a balloon…', 'Lecisz do domu w balonie…'), 2000, '#ff7a6a'); sfx.lose(); hurtFlash(true); me.path = null; me.tgt = 0; scene?.target(0); }
+      else if (mineA) { big(L('Bop!', 'Bęc!'), b ? L(`${nameOf(seatOf(b))} floats home`, `${nameOf(seatOf(b))} leci do domu`) : '', 1400, '#ffd34d'); snd.bop(); }
+      else if (b) snd.pop();
+      return; }
+    if (t === 'tw') { const ours = e.tm === myTeam; big(ours ? L('We lost a Lookout', 'Straciliśmy wieżę') : L('Lookout down!', 'Wieża przewrócona!'), '', 1500, ours ? '#ff7a6a' : '#7fd1ff'); snd.boom(1); feed(`<span class="bc-fn bc-t${e.tm}">🗼</span>${ours ? L('Our Lookout fell', 'Nasza wieża padła') : L('Their Lookout fell', 'Ich wieża padła')}`, ours ? 'bad' : 'good'); return; }
+    if (t === 'camp') { if (R(e.by) && e.by === myId) guideMark('camp'); return; }
+    if (t === 'buff') { if (e.to === S.me) { ctx.toast(e.k === 'cozy' ? L('Cozy buff: +10 hearts a second, 20% shorter cooldowns', 'Przytulność: +10 serc na sekundę, o 20% krótsze odnowienie') : L('Buzz buff: walk 15% faster, attack 25% faster', 'Bzyk: chodzisz o 15% i atakujesz o 25% szybciej')); sfx.set(); } return; }
+    if (t === 'whale') { const ours = e.tm === myTeam; big(ours ? L('The Nimbowhale is with us!', 'Chmurowal jest z nami!') : L('They calmed the Nimbowhale', 'Uspokoili Chmurowala'), ours ? L('+15% damage for 90 s', '+15% obrażeń na 90 s') : '', 2000, ours ? '#7fd1ff' : '#ff7a6a'); sfx.win(); return; }
+    if (t === 'back') { if (mineB) { adopt(); sfx.join(); } return; }
+    if (t === 'bell') { if (mineA) snd.crit(); return; }
+    if (t === 'ping') { const col = e.k === 'go' ? '#7be36a' : e.k === 'care' ? '#ffd34d' : '#ff5a4a'; pings.push({ x: e.x, z: e.z, c: col, t: performance.now() }); sfx.tick(); if (e.s !== S.me) ctx.toast(`${nameOf(e.s)}: ${e.k === 'go' ? L('Go!', 'Naprzód!') : e.k === 'care' ? L('Careful!', 'Uwaga!') : L('Help!', 'Pomocy!')}`); return; }
+    if (t === 'wave') { if (e.n === 1) { big(L('The parades set off!', 'Parady ruszają!'), L('Walk out with yours', 'Wyjdź ze swoją'), 1800); sfx.turn(); } return; }
+    if (t === 'storm') { big(L('Storm tide!', 'Sztorm!'), L('Lookouts and Beacons take double damage', 'Wieże i Latarnie dostają podwójne obrażenia'), 2400, '#ffb547'); sfx.warn(); return; }
+    if (t === 'go') { big(L('Go!', 'Start!'), L('Pop the other team’s Beacon', 'Zgaś Latarnię drugiej drużyny'), 1600); sfx.turn(); return; }
+    if (t === 'pick') { sfx.turn(); return; }
+    if (t === 'lk') { if (e.tm === myTeam) sfx.place(); return; }
+    if (t === 'load') { loadT0 = performance.now(); sfx.draw(); return; }
+    if (t === 'end') { const won = e.w === myTeam; big(S.me < 0 ? (e.w === 'b' ? L('Blue wins!', 'Wygrywają Niebiescy!') : L('Red wins!', 'Wygrywają Czerwoni!')) : won ? L('Victory!', 'Zwycięstwo!') : L('Our Beacon went out', 'Nasza Latarnia zgasła'), '', 2600, won ? '#ffd34d' : '#ff7a6a'); won ? sfx.win() : sfx.lose(); snd.boom(1.2); clearTimeout(resultsTimer); resultsTimer = setTimeout(showResults, 2600); return; }
+  }
+  const near = (p, r) => p && me.on && Math.hypot(p.x - me.x, p.z - me.z) < r;
+  let hurtT = 0;
+  function hurtFlash(big2) { const el = root.querySelector('.bc-hurt'); el.classList.remove('on', 'big'); void el.offsetWidth; el.classList.add('on'); if (big2) el.classList.add('big'); clearTimeout(hurtT); hurtT = setTimeout(() => el.classList.remove('on', 'big'), 500); }
+
+  function update(s) {
+    if (destroyed) return;
+    const fresh = s.gid !== gid;
+    S = s; recvAt = performance.now();
+    if (s.seats) info = s.seats;
+    if (!info) return;
+    myTeam = s.me >= 0 ? s.tm[s.me] : '';
+    rows = s.e || []; byId = new Map(rows.map(r => [r[0], r]));
+    my = s.my || null; if (my) { myId = my.id; localCd.fill(0); }
+    if (fresh) { gid = s.gid; hideResults(); clearTimeout(resultsTimer); snapN = -1; me.on = false; loadT0 = 0; lastEv = s.ev?.length ? s.ev[s.ev.length - 1].n : 0; gDone = {}; gLast = 0; gStart = null; if (s.ph === 'end') showResults(); }
+    // the match starts, the server moved you (a pull, coming back home), or a bot walks you while you are away
+    if (inPlay() && s.me >= 0) {
+      if (!me.on) { adopt(); gStart = { x: me.x, z: me.z }; if (guideOn) drawCoach(); }
+      if (my && my.snap !== snapN) { if (snapN >= 0) adopt(); snapN = my.snap; }
+      const r = myRow(); if (r && !me.dash && Math.hypot(r[3] / Q - me.x, r[4] / Q - me.z) > 6) adopt();
+    }
+    render(); sync();
+    if (!fresh) { for (const e of s.ev || []) if (e.n > lastEv) { lastEv = e.n; playEv(e); } }
+  }
+
+  // ---------- results ----------
+  function showResults() {
+    if (!S || S.ph !== 'end' || !S.res || !info) return;
+    const el = root.querySelector('.results'), R = S.res, won = myTeam && R.win === myTeam;
+    if (S.me >= 0) { LS.set('bc_games', String((+LS.get('bc_games') || 0) + 1)); }
+    const team = tm => R.order.filter(i => S.tm[i] === tm).map((i, j) => { const p = info[i], st = R.stats[i], k = R.heroes[i];
+      return `<li class="${pbRowCls(p.fl)} ${i === S.me ? 'bc-meh' : ''}${R.place[i] === 1 ? ' won' : ''}" style="animation-delay:${j * 80}ms">${avatarHtml(p.color, p.av, 34, frameCls(p.fl))}<b>${nameHtml(p.name, p.fl)}${i === S.me ? L(' (you)', ' (ty)') : ''}</b>
+        <span class="bc-rpet">${k ? petImg({ sp: k, lv: 20 }, 34, 'bc-rpi') : ''}<small>${esc(petN(k))} · ${L('Lv', 'Poz.')} ${R.lv[i]}</small></span>
+        <span class="bc-rst"><em title="${L('Bops', 'Bęcki')}">⭐ ${st.bops}</em><em title="${L('Helps', 'Asysty')}">🤝 ${st.helps}</em><em title="${L('Times bopped', 'Razy oberwane')}">💫 ${st.outs}</em><em title="${L('Last hits', 'Dobicia')}">🌰 ${st.last}</em></span>${paidHtml(Rm, i)}${rowBg(p.fl)}</li>`; }).join('');
+    el.innerHTML = `<div class="sheet bc-res">
+      <h2>${I.star}${S.me < 0 ? (R.win === 'b' ? L('Blue team wins!', 'Wygrywają Niebiescy!') : L('Red team wins!', 'Wygrywają Czerwoni!')) : won ? L('Your team wins Beacon Brawl!', 'Twoja drużyna wygrywa Bitwę o Latarnię!') : L('The other team wins this time', 'Tym razem wygrywa druga drużyna')}</h2>
+      <p>${L(`Match time ${clock(R.t)}`, `Czas meczu ${clock(R.t)}`)} · ${L('bops', 'bęcki')} ${S.ko.b} : ${S.ko.r}</p>
+      <div class="bc-rcols"><section class="bc-t${R.win}"><h3>${R.win === 'b' ? L('Blue', 'Niebiescy') : L('Red', 'Czerwoni')} · ${L('1st', '1.')}</h3><ol>${team(R.win)}</ol></section>
+        <section class="bc-t${R.win === 'b' ? 'r' : 'b'}"><h3>${R.win === 'b' ? L('Red', 'Czerwoni') : L('Blue', 'Niebiescy')} · ${L('2nd', '2.')}</h3><ol>${team(R.win === 'b' ? 'r' : 'b')}</ol></section></div>
+      <div class="againbox">${againHtml(ctx, Rm, L('Play again', 'Zagraj jeszcze raz'))}</div></div>`;
+    pbRows(el); petPics(el); el.hidden = false; votes = (Rm?.again || []).length;
+    openShop(false); disarm();
+  }
+  let votes = 0;
+  function paintAgain() {
+    const box = root.querySelector('.results:not([hidden]) .againbox'); if (!box) return;
+    paintPaid(root.querySelector('.results'), Rm);
+    const n = (Rm?.again || []).length; if (n > votes) sfx.pop();
+    votes = n; box.innerHTML = againHtml(ctx, Rm, L('Play again', 'Zagraj jeszcze raz'));
+  }
+  function hideResults() { root.querySelector('.results').hidden = true; }
+
+  function react(m) {
+    if (!S || !info) return;
+    const i = info.findIndex(p => p.id === m.id), t = tagEls.get(i);
+    const f = document.createElement('div'); f.className = 'floaty'; f.innerHTML = reactHtml(m.k);
+    const r = t && !t.hidden ? t.getBoundingClientRect() : null;
+    const x = r ? r.left + r.width / 2 : innerWidth / 2 + (Math.random() * 120 - 60), y = r ? r.top - 10 : innerHeight * .6;
+    f.style.left = `${x - 32}px`; f.style.top = `${y - 64}px`; root.append(f); setTimeout(() => f.remove(), 1600);
+  }
+
+  // ---------- input ----------
+  const local = e => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  let held = 0, heldAt = 0;
+  function orderAt(x, y, fromHold = false) {
+    if (!scene || !canAct()) return;
+    const id = scene.pick(x, y, touch ? 18 : 6, e => e.team !== myTeam && e.k !== 'd');
+    const r = id ? byId.get(id) : null;
+    if (r && isFoe(r) && (KINDS[r[1]] !== 't' && KINDS[r[1]] !== 'B' || r[8] & 128)) { if (me.tgt !== id) attack(id); return; }
+    if (r && (KINDS[r[1]] === 't' || KINDS[r[1]] === 'B') && !(r[8] & 128) && !fromHold) { ctx.toast(KINDS[r[1]] === 'B' ? L('The Beacon opens once one of its lanes has no Lookouts left', 'Latarnia otwiera się, gdy na jednej z jej ścieżek nie ma już wież') : L('Knock over the outer Lookout of this lane first', 'Najpierw przewróć zewnętrzną wieżę tej ścieżki')); }
+    const g = scene.ground(x, y); if (g) walkTo(g.x, g.z, fromHold);
+  }
+  canvas.addEventListener('pointerdown', e => {
+    if (!scene || !S) return; const p = local(e); pointer = { ...p, in: true };
+    if (e.button === 2 && armed) { disarm(); return; }
+    if (armed && e.button === 0) { const g = scene.ground(p.x, p.y); if (g) cast(armed, g.x, g.z); return; }
+    if (e.button !== 0 && e.button !== 2) return;
+    orderAt(p.x, p.y); held = e.pointerId + 1; heldAt = performance.now(); canvas.setPointerCapture?.(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', e => { const p = local(e); pointer = { ...p, in: true };
+    if (held && !touch && performance.now() - heldAt > 160 && !me.tgt) { heldAt = performance.now(); const g = scene?.ground(p.x, p.y); if (g) walkTo(g.x, g.z, true); } });
+  const unhold = () => { held = 0; };
+  canvas.addEventListener('pointerup', unhold); canvas.addEventListener('pointercancel', unhold);
+  canvas.addEventListener('pointerleave', () => { pointer.in = false; hoverId = 0; scene?.hover(0); root.classList.remove('foe'); });
+  canvas.draggable = false; for (const ev of ['dragstart', 'selectstart', 'contextmenu']) canvas.addEventListener(ev, e => e.preventDefault());
+
+  const onKey = e => {
+    if (e.target.closest?.('input, textarea, select') || e.type !== 'keydown' || e.repeat || e.ctrlKey || e.metaKey) return;
+    const k = e.key.toLowerCase();
+    if (S?.stage === 'pick' && k === 'enter') { const b = root.querySelector('[data-a="lock"]:not([disabled])'); if (b) { b.click(); e.preventDefault(); } return; }
+    if (!inPlay() || S.me < 0) return;
+    if (k === 'b') { openShop(); e.preventDefault(); return; }
+    if (k === 'escape') { if (armed) disarm(); else if (!$('bc-shop').hidden) openShop(false); return; }
+    if (k === 'q' || k === 'e' || k === 'r') { arm(k); e.preventDefault(); return; }
+    if (k === 'd') { bell(); e.preventDefault(); return; }
+    if (k === 'f') { seed(); e.preventDefault(); return; }
+    if (k === 's' || k === 'h') { stop(); return; }
+    if (k === '1' || k === '2' || k === '3') { ping(['go', 'care', 'help'][+k - 1]); return; }
+  };
+  const onKeyUp = e => { if (castStyle !== 'release' || !armed || e.key.toLowerCase() !== armed) return; const p = aimPoint(); cast(armed, p.x, p.z); };
+  addEventListener('keydown', onKey); addEventListener('keyup', onKeyUp);
+  const onBlur = () => { held = 0; };
+  addEventListener('blur', onBlur);
+
+  // phones: drag from a power button to aim, let go to cast; a quick tap aims at the nearest foe
+  let joyAim = null, abDrag = null;
+  root.addEventListener('pointerdown', e => {
+    const b = e.target.closest('.bc-ab'); if (!b) return; e.preventDefault(); e.stopPropagation();
+    const k = b.dataset.k;
+    if (k === 'd') { bell(); return; } if (k === 'f') { seed(); return; }
+    if (!touch) { arm(k); return; }
+    if (!canAct()) return; if (cdLeft(KI[k]) > 0) { notReady(k); return; }
+    const hero = myHero(), sp = AB[abOf(hero, k)];
+    if (sp.t === 'self') { cast(k, me.x, me.z); return; }
+    const r = b.getBoundingClientRect(); abDrag = { k, id: e.pointerId, cx: r.left + r.width / 2, cy: r.top + r.height / 2, moved: false, sp };
+    b.setPointerCapture(e.pointerId); armed = k; root.classList.add('aiming'); joyAim = autoAim(sp); scene?.aim({ k, hero, ...joyAim });
+  }, true);
+  function autoAim(sp) {
+    let best = null, bd = 1e9; const rr = sp.r + (sp.a || 0);
+    for (const r of rows) { if (r[2] === myTeam || r[2] === 'n' && KINDS[r[1]] !== 'c' || (r[8] & 1) || !['h', 'm', 'c'].includes(KINDS[r[1]])) continue; const d = Math.hypot(r[3] / Q - me.x, r[4] / Q - me.z) + (KINDS[r[1]] === 'h' ? -4 : 0); if (d < bd && d < rr + 4) { bd = d; best = r; } }
+    return best ? { x: best[3] / Q, z: best[4] / Q } : { x: me.x + Math.sin(me.f) * Math.min(4, sp.r), z: me.z + Math.cos(me.f) * Math.min(4, sp.r) };
+  }
+  root.addEventListener('pointermove', e => {
+    if (!abDrag || e.pointerId !== abDrag.id) return; const dx = e.clientX - abDrag.cx, dy = e.clientY - abDrag.cy, d = Math.hypot(dx, dy);
+    if (d > 14) abDrag.moved = true; if (!abDrag.moved) return;
+    // screen drag to world direction: the camera looks north, so screen up is -z... the isle's z grows towards the camera
+    const k = Math.min(1, d / 90), len = abDrag.sp.r * Math.max(.2, k);
+    joyAim = { x: me.x + dx / (d || 1) * len, z: me.z + dy / (d || 1) * len };
+    scene?.aim({ k: abDrag.k, hero: myHero(), ...joyAim });
+  });
+  const abUp = e => { if (!abDrag || e.pointerId !== abDrag.id) return; const k = abDrag.k, p = joyAim; abDrag = null; joyAim = null; if (p) cast(k, p.x, p.z); else disarm(); };
+  root.addEventListener('pointerup', abUp); root.addEventListener('pointercancel', e => { if (abDrag && e.pointerId === abDrag.id) { abDrag = null; joyAim = null; disarm(); } });
+
+  root.addEventListener('click', e => {
+    const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
+    const a = b.dataset.a;
+    if (a === 'mute') { const m = sfx.toggle(); b.innerHTML = m ? I.mute : I.sound; }
+    else if (a === 'rules') { sfx.click(); ctx.rules(); }
+    else if (a === 'leave') { sfx.click(); ctx.leave(); }
+    else if (a === 'again') { sfx.click(); ctx.again(); }
+    else if (a === 'playagain') { sfx.click(); ctx.vote(b.getAttribute('aria-pressed') !== 'true'); }
+    else if (a === 'sit') { sfx.click(); ctx.sit(b.getAttribute('aria-pressed') !== 'true'); }
+    else if (a === 'lobby') { sfx.click(); ctx.toLobby(); }
+    else if (a === 'shop') openShop();
+    else if (a === 'buy') buy(b.dataset.k);
+    else if (a === 'charm') { ctx.act({ t: 'buy', k: 'charm', el: b.dataset.el }); $('bc-pickel').hidden = true; snd.acorn(); sfx.set(); }
+    else if (a === 'item') { if (!(my?.home || my?.down > 0)) { ctx.toast(L('Walk home to sell', 'Wróć do domu, żeby sprzedać')); return; } const i = +b.dataset.i, k = my.items[i]; if (!k) return; if (b.classList.contains('sure')) { ctx.act({ t: 'sell', i }); sfx.pop(); } else { root.querySelectorAll('.bc-it.sure').forEach(x => x.classList.remove('sure')); b.classList.add('sure'); ctx.toast(L(`Click again to sell ${ln(ITEMS[k].n)} for ${Math.round(ITEMS[k].cost * .7)}`, `Kliknij jeszcze raz, by sprzedać: ${ln(ITEMS[k].n)} za ${Math.round(ITEMS[k].cost * .7)}`)); } }
+    else if (a === 'guide') { guideOn = false; LS.set('bc_guide', 'off'); drawCoach(); }
+    else if (a === 'team') { sfx.click(); ctx.act({ t: 'team', v: b.dataset.v }); }
+    else if (a === 'ready') { sfx.click(); ctx.act({ t: 'ready', v: !S.ready?.[S.me] }); }
+    else if (a === 'role') { sfx.click(); roleFilter = b.dataset.v; renderPre(); }
+    else if (a === 'hov') { sfx.pop(); pickHover = b.dataset.k; ctx.act({ t: 'hov', v: pickHover }); renderPre(); }
+    else if (a === 'lock') { const k = (S.pk?.[S.me]?.[0]) || pickHover; if (k) { ctx.act({ t: 'lock', v: k }); sfx.set(); } }
+  });
+  root.addEventListener('pointerover', e => { const b = e.target.closest('.btn, .round, .bc-pc, .bc-card'); if (b && !b.disabled && !b.contains(e.relatedTarget)) sfx.hover(); });
+
+  return {
+    update,
+    room(r) { Rm = r; if (S) { render(); sync(); } paintAgain(); },
+    react,
+    destroy() {
+      destroyed = true; document.body.classList.remove('in-game');
+      removeEventListener('keydown', onKey); removeEventListener('keyup', onKeyUp); removeEventListener('blur', onBlur);
+      clearTimeout(resultsTimer); clearTimeout(bigTimer); scene?.dispose();
+    },
+  };
+}
