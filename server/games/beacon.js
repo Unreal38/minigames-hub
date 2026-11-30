@@ -13,7 +13,7 @@
 // Stages: teams (pick a side, ready) -> pick (30 s blind pet pick) -> load (both teams shown) -> play -> end.
 import {
   Q, SIZES, PICK_MS, PICK_TURN, pickTeams, TEAM_MS, LOAD_MS, MATCH, ECON, WAVE, PACKS, PACK_KEYS, CAMP_R, RESPAWN, MAX_LV, XP_NEED, VR, HOME_R, BEATS, HEROES, HERO_KEYS, AB, CDS, cdOf, MOVES, abOf, ITEMS,
-  STARTER, BAG, SEEDS_MAX, WARDS_MAX, SELL, BELL, BUFF_S, stat, costFor, bagAfter, mapOf, grassAt, blocked, los, sight,
+  STARTER, BUILD, BAG, SEEDS_MAX, WARDS_MAX, SELL, BELL, BUFF_S, stat, costFor, bagAfter, mapOf, grassAt, blocked, los, sight,
   findPath, stepTo, nearestFree, moveEnd, DASH_SPD, LIGHT, LIGHT_ROLE, CAMP, GUARD, ROLE_PW, PW_LV, UNDER, JAR, WEB, STARTERS, freeOn, AB_LV, RECALL, BUILDS, buildOn,
 } from '../../public/games/beacon/rules.js';
 import { randomAv } from '../../public/avatar.js';
@@ -249,7 +249,7 @@ function lightStep(G, dt, now) {
     if (g.hold > 0) g.hold -= dt;
     if (t && (g.own === t ? !guarded(G, i) : canLight(G, i, t)) && !(g.own && g.own !== t && g.hold > 0)) {
       const sg = t === 'b' ? 1 : -1, before = g.p, taking = g.p * sg < 0 ? (t === 'b' ? db : dr) : 1;
-      g.p = Math.max(-1, Math.min(1, g.p + sg * LIGHT.rate * taking * support(G, i, t) * (G.lit[t] + UNDER.gap <= G.lit[other(t)] ? UNDER.rate : 1) * Math.min(2.5, .6 + .4 * n + (n > 1 ? .5 * (n - 1) : 0)) * dt));
+      g.p = Math.max(-1, Math.min(1, g.p + sg * LIGHT.rate * taking * support(G, i, t) * (under(G, t) ? UNDER.rate : 1) * Math.min(2.5, .6 + .4 * n + (n > 1 ? .5 * (n - 1) : 0)) * dt));
       if (g.own && g.own !== t && Math.sign(g.p) !== Math.sign(before) && before !== 0) { pushEv(G, { t: 'gd', g: i, tm: g.own, x: q.x, z: q.z }); g.own = ''; G.dirty = true; }
       if (!g.own && Math.abs(g.p) >= 1) { g.own = t; g.hold = LIGHT.hold; G.dirty = true; pushEv(G, { t: 'gl', g: i, tm: t, x: q.x, z: q.z });
         for (const e of G.E) if (e.k === 'h' && e.team === t && alive(e) && Math.hypot(e.x - q.x, e.z - q.z) <= q.r) { G.stats[e.s].lit = (G.stats[e.s].lit || 0) + 1; give(G, e, ECON.glade, q.x, q.z); } }
@@ -326,6 +326,9 @@ function hit(G, src, dst, dmg, c = 0, now = Date.now()) {
   if ((dst.k === 't' || dst.k === 'B') && G.stormed) mult *= 2;
   dmg = Math.max(1, Math.round(dmg * mult));
   if (dst.absorb > 0) { const a = Math.min(dst.absorb, dmg); dst.absorb -= a; dmg -= a; }
+  if (dst.k === 'h') { // what knocked this pet out: damage by source since it was last left alone for 12 s
+    if (now - (dst.hitAt || 0) > 12000) dst.rec = {};
+    const key = src ? (src.k === 'h' ? 'h' + src.s : src.k) : 'x'; (dst.rec = dst.rec || {})[key] = (dst.rec[key] || 0) + dmg; }
   dst.hp -= dmg; dst.hitAt = now;
   if (dst.k === 'h' && heroSt(dst, 'tuck') && dst.hp > 0 && dst.hp < dst.max * .3 && !(dst.tuckCd > 0)) { dst.absorb = 150; dst.absorbT = 3; dst.tuckCd = 40; pushEv(G, { t: 'fx', k: 'tuck', b: dst.id, x: dst.x, z: dst.z }); }
   if (sh) {
@@ -343,10 +346,11 @@ function hit(G, src, dst, dmg, c = 0, now = Date.now()) {
 }
 // acorns for a hero; the amount travels as v (n is every event's running number), lh marks a last hit for the first-match goals
 function give(G, e, n, x, z, lh = 0) { if (!e || e.k !== 'h') return; e.ac += n; if (G.seats[e.s].human) pushEv(G, { t: 'ac', to: e.s, v: n, x, z, lh }); }
+const under = (G, t) => G.lit[t] + UNDER.gap <= G.lit[other(t)]; // this team is well behind on lamps
 function giveXp(G, dead, n) {
   for (const h of G.E) {
     if (h.k !== 'h' || !alive(h) || h.team === dead.team || dist(h, dead) > 11) continue;
-    h.xp += n;
+    h.xp += n * (under(G, h.team) ? UNDER.xp : 1);
     while (h.xp >= XP_NEED(h.lv) && h.lv < MAX_LV) { h.xp -= XP_NEED(h.lv); h.lv++; h.max += 60; h.hp += 60; h.dmg += 2; pushEv(G, { t: 'lv', b: h.id, lv: h.lv, x: h.x, z: h.z }); }
     if (h.lv >= MAX_LV) h.xp = 0;
   }
@@ -379,7 +383,7 @@ function kill(G, src, dst, now) {
       if (heroSt(src, 'jung')) heal(src, 50);
       src.buffs.jar = JAR.life; pushEv(G, { t: 'jar', to: src.s, b: src.id });
     }
-    giveXp(G, dst, Math.round(30 * dst.share));
+    giveXp(G, dst, Math.round(22 * dst.share));
     pushEv(G, { t: 'camp', b: dst.id, x: dst.x, z: dst.z, by: last ? src?.id || 0 : 0 });
   } else if (dst.k === 'w') {
     dst.dead = WEB.whaleBack;
@@ -389,12 +393,13 @@ function kill(G, src, dst, now) {
     }
     giveXp(G, dst, 120);
   } else if (dst.k === 'h') {
-    dst.down = RESPAWN(dst.lv) * (G.stormed ? 1.7 : 1); dst.hp = 0; dst.path = null; dst.tgt = 0; dst.dash = null; dst.retreat = false; dst.snap++;
+    dst.down = RESPAWN(dst.lv) * (G.stormed ? 1.7 : 1) * (under(G, dst.team) ? UNDER.back : 1); dst.hp = 0; dst.path = null; dst.tgt = 0; dst.dash = null; dst.retreat = false; dst.snap++;
     const killer = src && src.k === 'h' ? src : (dst.lastBy && now - dst.lastAt < 6000 ? byId(G, dst.lastBy) : null);
     G.ko[dst.team === 'b' ? 'r' : 'b']++; G.stats[dst.s].outs++;
     if (killer) { G.stats[killer.s].bops++; give(G, killer, ECON.bop, dst.x, dst.z); }
     for (const [id, at] of dst.helpers || []) { if (now - at > 10000 || id === killer?.id) continue; const h = byId(G, id); if (h) { G.stats[h.s].helps++; give(G, h, ECON.assist, dst.x, dst.z); } }
     dst.helpers = new Map();
+    pushEv(G, { t: 'recap', to: dst.s, r: Object.entries(dst.rec || {}).sort((a, b) => b[1] - a[1]).slice(0, 3) }); dst.rec = {};
     giveXp(G, dst, 80);
     pushEv(G, { t: 'ko', b: dst.id, a: killer?.id || 0, x: dst.x, z: dst.z });
   } else if (dst.k === 'B') {
@@ -520,7 +525,7 @@ export function cast(G, a, k, tx, tz, now = Date.now()) {
   if (spec.heal || spec.shield) { // friends in the circle (own: only the caster)
     for (const e of G.E) if (e.k === 'h' && e.team === a.team && alive(e) && (spec.own ? e === a : Math.hypot(e.x - cx, e.z - cz) < rad + e.r)) {
       if (spec.heal) {
-        const n = heal(e, spec.heal * (1 + heroSt(a, 'heal') + heroSt(a, 'glow') + PW_LV * ((a.lv || 1) - 1)));
+        const n = heal(e, spec.heal * (1 + heroSt(a, 'heal') + heroSt(a, 'glow') + (ROLE_PW[HEROES[a.hero].role] || 0) + PW_LV * ((a.lv || 1) - 1)));
         if (heroSt(a, 'sticky')) { e.absorb = Math.max(e.absorb || 0, 50); e.absorbT = 3; }
         if (n > 0) pushEv(G, { t: 'heal', b: e.id, v: Math.round(n) });
       }
@@ -562,6 +567,7 @@ function plant(G, a, x, z) {
 const atHome = (G, e) => Math.hypot(e.x - G.map.base[e.team].x, e.z - G.map.base[e.team].z) < HOME_R + 1;
 function buy(G, e, k, el) {
   const I = ITEMS[k]; if (!I || !(atHome(G, e) || e.down > 0)) return false;
+  if (I.base && !e.items.includes(I.base)) return false; // polish only what is in the bag
   const c = costFor(e.items, k); if (e.ac < c) return false;
   if (I.t === 'seed') { if (e.seeds >= SEEDS_MAX) return false; e.ac -= c; e.seeds = Math.min(SEEDS_MAX, e.seeds + 2); G.dirty = true; return true; }
   const bag = bagAfter(e.items, k); if (!bag) return false;
@@ -739,9 +745,25 @@ function walkTo(G, e, x, z, dt) {
   e.repath = (e.repath || 0) - dt; if (e.repath <= 0 || !e.path) { e.repath = .7; e.path = findPath(G.map, e.x, e.z, x, z); }
   return follow(G, e, dt);
 }
+// Bots build a whole bag: the starter path, then their role's big items one by one (parts first when the whole item is
+// too dear), then they polish what they have. They used to stop at one big item and a few basics.
 function botBuy(G, e) {
   const B = BOTS[G.opts.bots]; if (rnd() > B.buy) return;
-  const want = STARTER[HEROES[e.hero].role], extra = ['snack', 'cap', 'pebble', 'honey', 'clover', 'charm'];
+  const role = HEROES[e.hero].role, has = k => e.items.includes(k) || e.items.includes(k + '2');
+  const charmEl = () => { const foes = G.E.filter(o => o.k === 'h' && o.team !== e.team).map(o => HEROES[o.hero].el); return foes.sort((a, b) => foes.filter(x => x === b).length - foes.filter(x => x === a).length)[0]; };
+  if (e.items.some(k => ITEMS[k].t === 'big' || ITEMS[k].t === 'star')) {
+    if (e.seeds < 1 && e.ac >= ITEMS.seed.cost + 40) buy(G, e, 'seed');
+    const next = BUILD[role].find(k => !has(k));
+    if (next) { const el = next === 'charm' ? charmEl() : undefined;
+      if (e.ac >= costFor(e.items, next)) { // make room: a basic that is not one of its parts goes
+        if (!bagAfter(e.items, next)) { const i = e.items.findIndex(k => ITEMS[k].t === 'basic' && !ITEMS[next].from.includes(k)); if (i >= 0) sell(G, e, i); }
+        if (buy(G, e, next, el)) return; }
+      for (const p of ITEMS[next].from) if (!e.items.includes(p) && e.items.length < BAG && buy(G, e, p)) return;
+      if (e.items.length < BAG) return; } // saving up for it
+    const pol = e.items.find(k => ITEMS[k].t === 'big' && ITEMS[k + '2']); if (pol) buy(G, e, pol + '2');
+    return;
+  }
+  const want = STARTER[role], extra = ['snack', 'cap', 'pebble', 'honey', 'clover', 'charm'];
   for (const k of [...want, ...extra]) { if (e.items.includes(k) || (ITEMS[k].from && want.includes(k) === false && k !== 'charm')) continue;
     if (k === 'charm') { if (e.items.includes('charm')) continue; const foes = G.E.filter(o => o.k === 'h' && o.team !== e.team).map(o => HEROES[o.hero].el); const el = foes.sort((a, b) => foes.filter(x => x === b).length - foes.filter(x => x === a).length)[0]; if (buy(G, e, 'charm', el)) return; continue; }
     if (buy(G, e, k)) return; }
@@ -759,7 +781,11 @@ function botCast(G, e, now) {
       if ((who || e.hp < e.max * .5) && (spec.heal || heroes.length)) { const at = spec.t === 'point' && who ? who : e; cast(G, e, k, at.x, at.z, now); return; } continue; }
     if (spec.zoom) { if (heroes.length && (e.hp < e.max * .35 || heroes.some(h => dist(h, e) > T.range + 1))) { cast(G, e, k, e.x, e.z, now); return; } continue; }
     if (kind === 'hopback') { if (heroes.some(h => dist(h, e) < 3.5)) { const h = heroes[0]; cast(G, e, k, h.x, h.z, now); return; } continue; }
-    if (kind === 'blink' || kind === 'leap') { if (e.hp < e.max * .3 && heroes.length) { const b = G.map.base[e.team]; cast(G, e, k, b.x, b.z, now); return; } continue; }
+    if (kind === 'blink' || kind === 'leap') { // out of trouble when hurt; onto a foe out of reach when healthy (a leap any foe, a blink one to finish off)
+      if (e.hp < e.max * .3 && heroes.length) { const b = G.map.base[e.team]; cast(G, e, k, b.x, b.z, now); return; }
+      const far = heroes.filter(h => { const d = dist(h, e); return d > T.range + 1 && d < spec.r + T.range * .6 && (kind === 'leap' ? h.hp < h.max * .8 : h.hp < h.max * .35); }).sort((a, b) => a.hp - b.hp)[0];
+      if (far && e.hp > e.max * .55 && heroes.length <= 2) { const d = dist(far, e), stop = Math.max(0, d - Math.min(T.range * .6, 2)); cast(G, e, k, e.x + (far.x - e.x) / d * stop, e.z + (far.z - e.z) / d * stop, now); e.tgt = far.id; return; }
+      continue; }
     const r = spec.t === 'self' ? spec.r : spec.r + (spec.a || 0);
     let tg = heroes.filter(h => dist(h, e) < r).sort((a, b) => a.hp - b.hp)[0];
     if (!tg && k !== 'r') { const ms = near(r, o => (o.k === 'm' || o.k === 'c') && foe(e, o)); if (ms.length >= 3 && spec.t !== 'line') tg = ms[0]; }
@@ -772,6 +798,8 @@ function botStep(G, e, dt, now) {
   if (Math.hypot(e.x - base.x, e.z - base.z) < HOME_R && (e.shopT = (e.shopT || 0) - dt) <= 0) { e.shopT = 1.5; botBuy(G, e); }
   if (e.hp < e.max * .25) e.retreat = true; if (e.retreat && e.hp > e.max * .9) e.retreat = false;
   e.think -= dt; if (e.think <= 0) { e.think = B.think * (.8 + rnd() * .4); botCast(G, e, now); }
+  // a Lantern Seed now and then, out in the mist away from our own light
+  if (e.seeds > 0 && (e.seedT = (e.seedT || 20) - dt) <= 0 && gladeAt(G, e.x, e.z, e.team) < 0 && Math.hypot(e.x - base.x, e.z - base.z) > 18) { e.seedT = 50; plant(G, e, e.x, e.z); }
   if (e.retreat) { const hx = base.x + (e.team === 'b' ? 4 : -4);
     // far from home with nobody close: fly home instead of walking
     if (Math.hypot(e.x - base.x, e.z - base.z) > 25 && !G.E.some(o => o.k === 'h' && o.team !== e.team && alive(o) && dist(o, e) < 12) && startHome(G, e, now)) return false;
@@ -862,6 +890,13 @@ export function act(G, s, a) {
   if (a.t === 'sell') return sell(G, e, a.i | 0);
   if (a.t === 'bell') return ringBell(G, e, now);
   if (a.t === 'home') return startHome(G, e, now);
+  if (a.t === 'gg') { // give up: every person on the team who is here has to agree (bots and people who dropped out don't count)
+    if ((now - G.playAt) / 1000 < MATCH.ggFrom) return false;
+    const tm = e.team, V = (G.gg = G.gg || { b: [], r: [] })[tm], i = V.indexOf(s);
+    if (a.v === false) { if (i < 0) return false; V.splice(i, 1); } else if (i < 0) { V.push(s); pushEv(G, { t: 'gg', tm, s }); } else return false;
+    const need = teamSeats(G, tm).filter(j => G.seats[j].human && !G.seats[j].bot);
+    G.dirty = true; if (need.length && need.every(j => V.includes(j))) { pushEv(G, { t: 'ggEnd', tm }); finish(G, other(tm), now); }
+    return true; }
   if (a.t === 'ward') return plant(G, e, +a.x / Q, +a.z / Q);
   if (a.t === 'ping' && ['go', 'care', 'help'].includes(a.k)) { if (now - (e.pingAt || 0) < 700) return false; e.pingAt = now; pushEv(G, { t: 'ping', tm: e.team, s, k: a.k, x: Math.round(+a.x || 0), z: Math.round(+a.z || 0) }); return true; }
   return false;
@@ -921,6 +956,7 @@ export function view(G, s) {
     // fog of war: a team only knows the glades it can see now; the rest show what it saw there last
     const live = G.gl.map((_, i) => glRow(G, i));
     out.gl = !team || G.stage === 'end' ? live : live.map((r, i) => { const m = glMemo(G, team, i, r); if (m === r) return r; const k = team === 'b' ? 1 : 2; return [m[0], m[1], m[2], m[3], (m[4] & ~k) | (r[4] & k), m[5], m[6]]; });
+    if (team && G.gg?.[team]?.length) out.gg = [G.gg[team], teamSeats(G, team).filter(j => G.seats[j].human && !G.seats[j].bot).length];
     out.lit = G.lit; out.sn = { b: Math.round(G.sn.b * 100), r: Math.round(G.sn.r * 100) };
     // projectiles in the air that this team can see either end of
     out.sh = G.shots.filter(x => { const a = byId(G, x.a), b = byId(G, x.b); return a && b && (seen(G, a, team) || seen(G, b, team)); }).length;
@@ -936,9 +972,9 @@ export function view(G, s) {
 }
 function evSeen(G, e, s, team) {
   if (e.to != null) return e.to === s;
-  if (e.tm && (e.t === 'ping')) return !team || e.tm === team;
+  if (e.tm && (e.t === 'ping' || e.t === 'gg')) return !team || e.tm === team;
   if ((e.t === 'gl' || e.t === 'gd') && e.tm === team) return true; // your own lamps lit or lost, even in the mist
-  if (!team || e.x == null || ['ko', 'tw', 'whale', 'end', 'storm', 'open', 'wave', 'go', 'load', 'pick', 'lk', 'sw', 'gd', 'sn', 'out'].includes(e.t)) return true;
+  if (!team || e.x == null || ['ko', 'tw', 'whale', 'end', 'storm', 'open', 'ggEnd', 'wave', 'go', 'load', 'pick', 'lk', 'sw', 'gd', 'sn', 'out'].includes(e.t)) return true;
   return visAt(G, team, e.x, e.z) || (e.x2 != null && visAt(G, team, e.x2, e.z2));
 }
 
@@ -952,3 +988,4 @@ export function results(G) {
 export const _fast = fast;
 export const _cast = cast;
 export const _seen = seen;
+export const _hit = hit;

@@ -11,8 +11,8 @@ export const PICK_MS = 30000, TEAM_MS = 45000, LOAD_MS = 2200;
 // everyone at once (hovers stay hidden from the other team). PICK_TURN ms a pick.
 export const PICK_TURN = 60000;
 export const pickTeams = n => Array.from({ length: n }, (_, i) => ((i + 1) >> 1) % 2 ? 'r' : 'b'); // b r r b b r r b b r
-export const MATCH = { storm: 15 * 60, cap: 25 * 60, snuffFrom: 8 * 60 }; // snuffFrom: a Beacon burns too bright to snuff before 8:00 (matches ended at 7 min)   // storm tide at 15:00 (structures take double), hard end at 25:00
-export const ECON = { start: 60, glade: 4, last: 3, rainbow: 1, buffCamp: 7, camp: 4, tower: 30, bop: 20, whale: 30, assist: 6 };
+export const MATCH = { storm: 15 * 60, cap: 25 * 60, snuffFrom: 10 * 60, ggFrom: 6 * 60 }; // snuffFrom: a Beacon burns too bright to snuff before 10:00 (matches ended at 7 to 10 min); ggFrom: a team may give up from 6:00   // storm tide at 15:00 (structures take double), hard end at 25:00
+export const ECON = { start: 60, glade: 4, last: 3, rainbow: 1, buffCamp: 5, camp: 3, tower: 30, bop: 20, whale: 30, assist: 6 };
 export const WAVE = { first: 3, every: 22 };
 // Fly home (Kuba, 2026-11-29): stand still this many seconds and your pet floats home; walking, a hit, a power or an
 // attack stops it
@@ -48,7 +48,7 @@ export function freeOn(day) {
 }
 export const LIGHT_ROLE = {
   Helper: { rate: 1.6, t: ['Lantern friend: lights glades 60% faster.', 'Przyjaciel latarni: rozświetla polany o 60% szybciej.'] },
-  Prowler: { dim: 2, camp: 1.6, campHit: .5, t: ['Mist walker: takes the other team\'s glades twice as fast, deals 60% more to camps and takes half their damage.', 'Mglisty: przejmuje polany rywali dwa razy szybciej, zadaje obozom o 60% więcej i dostaje od nich połowę obrażeń.'] },
+  Prowler: { dim: 2, camp: 1.4, campHit: .5, t: ['Mist walker: takes the other team\'s glades twice as fast, deals 40% more to camps and takes half their damage.', 'Mglisty: przejmuje polany rywali dwa razy szybciej, zadaje obozom o 40% więcej i dostaje od nich połowę obrażeń.'] },
   Guardian: { anchor: 7, t: ['Anchor: your glades within 7 m of you never go dark.', 'Kotwica: wasze polany do 7 m od ciebie nigdy nie gasną.'] },
   Bruiser: { snuff: 1.6, rate: 1.2, t: ['Snuffer: puts out a Beacon 60% faster and lights a bit faster.', 'Gasiciel: gasi Latarnię o 60% szybciej i trochę szybciej rozświetla.'] },
   Sharpshooter: { reach: 2.5, t: ['Long glow: lights posts from 2.5 m further away.', 'Daleki blask: rozświetla latarnie z 2,5 m dalej.'] },
@@ -140,7 +140,7 @@ for (const [el, list] of Object.entries(LIB_EL)) for (const k of list.split(' ')
   const [role, q, e, far] = LIBRARY[k], st = ROLE_ST[far ? 'scout' : role];
   HEROES[k] = { el, role, ...st, col: PASTEL[el], q, e, diff: role === 'Prowler' ? 3 : HARD.has(q) || HARD.has(e) ? 2 : 1 };
 }
-const ROLE_TUNE = { Sharpshooter: { dmg: .92 }, Guardian: { hp: 1.08 } };
+const ROLE_TUNE = { Sharpshooter: { dmg: .87 }, Guardian: { hp: 1.08 }, Helper: { hp: 1.1 } };
 for (const k of Object.keys(HEROES)) { const T = ROLE_TUNE[HEROES[k].role]; if (T) for (const s of Object.keys(T)) HEROES[k][s] = Math.round(HEROES[k][s] * T[s]); }
 // Library names of the powers; a hero's own qn/en win.
 export const PN = {
@@ -207,6 +207,16 @@ export const ITEMS = {
   basket: { n: ["Forager's Basket", 'Koszyk zbieracza'], ic: '🧺', cost: 35, st: { jung: 1 }, t: 'jungle', d: ['+30% vs wild pets, +50 hearts per camp cleared, Snack Bell (D)', '+30% na dzikie zwierzaki, +50 serc za obóz, Dzwonek (D)'] },
   seed: { n: ['Lantern Seeds', 'Nasiona latarenek'], ic: '🏮', cost: 15, st: {}, t: 'seed', d: ['+2 seeds (max 3). F plants one: lights 9 m of fog for 90 s', '+2 nasiona (max 3). F sadzi: rozjaśnia 9 m mgły na 90 s'] },
 };
+// Polished items (2026-11-30: bags were full by minute 8 to 12 and acorns piled up unused): each role's big item can be
+// polished once for POLISH acorns. Its numbers grow by half; the trick stays as it is. Key = the item's key + '2'.
+export const POLISH = 90;
+const GROWS = new Set(['hp', 'bite', 'glow', 'shell', 'zip', 'pep', 'haste', 'sap', 'heal']);
+for (const k of Object.keys(ITEMS)) { const I = ITEMS[k]; if (I.t !== 'big' || I.pick) continue;
+  ITEMS[k + '2'] = { n: [I.n[0] + ' ★', I.n[1] + ' ★'], ic: I.ic, cost: I.cost + POLISH, from: [k], base: k, t: 'star', a: I.a, tr: I.tr,
+    st: Object.fromEntries(Object.entries(I.st).map(([s, v]) => [s, GROWS.has(s) ? Math.round(v * 150) / 100 : v])) }; }
+// what a bot builds after its starter item, by role
+export const BUILD = { Guardian: ['shell', 'bramble', 'boots', 'charm', 'pot'], Bruiser: ['collar', 'boots', 'bramble', 'charm', 'sling'], Sharpshooter: ['sling', 'bow', 'darts', 'charm', 'collar'],
+  Caster: ['moon', 'jar', 'charm', 'chime', 'pot'], Helper: ['pot', 'chime', 'moon', 'charm', 'shell'], Prowler: ['cloak', 'collar', 'boots', 'charm', 'sling'] };
 export const ITEM_KEYS = Object.keys(ITEMS);
 export const TRICK_KEYS = ['cut', 'tuck', 'prickly', 'wind', 'momentum', 'streak', 'reach', 'slowhit', 'moonlit', 'static', 'sticky', 'rally', 'jung'];
 export const BAG = 5, SEEDS_MAX = 3, WARDS_MAX = 2, SELL = .7, BELL = { dmg: 160, r: 5, cd: 20 };
@@ -221,9 +231,11 @@ export const JAR = { life: 45, shield: 30 };
 // lamp that changes hands means beating a wild pet first (the isle was fully lit 90 s in and the guards never came back)
 export const GUARD = { hp: .5, dmg: .4, back: 3, ac: .5, xp: 25, tier: { near: .7, wing: 1.5, mid: 2.5, bay: 3 } };
 // Role tuning from bot matches (2026-11-30): Sharpshooters got 8 knockouts a match against 3, Guardians and Casters won 38%.
-export const ROLE_PW = { Caster: .12 };          // extra power damage
+export const ROLE_PW = { Caster: .12, Helper: .15 }; // extra power damage and healing
 export const PW_LV = .05;                        // powers (damage, heals, shields) grow this much per match level
-export const UNDER = { gap: 3, rate: 1.25 };     // a team 3 or more lamps behind lights 25% faster
+// a team 3 or more lamps behind lights 35% faster, earns 30% more xp and floats home 30% sooner (the lamp leader at
+// minute 5 won 26 of 32 bot matches)
+export const UNDER = { gap: 3, rate: 1.35, xp: 1.3, back: .7 };
 export const WEB = { tower: 1300, decay: 8, whaleAt: 240, whaleBack: 150, groups: { 3: 2, 5: 3 }, life: 80 };
 export const CAMP = { hp: 600, buffHp: 1000, dmg: 48, rate: 1.4, grow: .05 };
 // who lives in a plain camp is rolled every time it comes back (Kuba): one big pet, a swarm of little ones, or a herd (a
