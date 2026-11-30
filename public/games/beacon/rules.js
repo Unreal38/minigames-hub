@@ -149,7 +149,7 @@ export const PN = {
   bolt: ['Long shot', 'Daleki strzał'], drain: ['Nibble', 'Podgryzanie'], scorch: ['Scorch', 'Przypiekanie'], chill: ['Chill', 'Chłód'], spin: ['Spin', 'Wirowanie'],
   gust: ['Gust', 'Podmuch'], tuck: ['Tuck in', 'Zwinięcie'], cheer: ['Cheer', 'Doping'], zoom: ['Zoomies', 'Głupawka'], flare: ['Flare', 'Rozbłysk'], snare: ['Snare', 'Sidła'], mend: ['Mend', 'Opatrunek'],
 };
-export const powerName = (hero, k) => k === 'r' ? RN[HEROES[hero].el] : HEROES[hero][k + 'n'] || PN[HEROES[hero][k]];
+export const powerName = (hero, k) => k === 'r' ? ultName(hero) : HEROES[hero][k + 'n'] || PN[HEROES[hero][k]];
 export const HERO_KEYS = Object.keys(HEROES);
 export const ROLES = ['Guardian', 'Bruiser', 'Sharpshooter', 'Caster', 'Helper', 'Prowler'];
 export const RN = { Tide: ['Wave', 'Fala'], Ember: ['Ember ring', 'Krąg żaru'], Leaf: ['Vines', 'Pnącza'], Stone: ['Shield wall', 'Mur'], Spark: ['Thunderstorm', 'Burza'] };
@@ -161,10 +161,7 @@ export const AB = {
   dash: { t: 'line', r: 7, w: 1.4, dmg: 29 }, leap: { t: 'point', r: 7.5, a: .9 }, hopback: { t: 'line', r: 6, w: 1 }, heal: { t: 'self', r: 6, heal: 120 },
   root: { t: 'line', r: 8, w: 1.2, dmg: 27 }, blink: { t: 'point', r: 7, a: .9 }, stomp: { t: 'self', r: 3.4, dmg: 44 }, puddle: { t: 'point', r: 8, a: 3, dmg: 38 },
   triple: { t: 'line', r: 8.5, w: 1.1, dmg: 24 }, burst: { t: 'point', r: 8, a: 3.2, dmg: 38 }, pull: { t: 'line', r: 7.5, w: 1.2, dmg: 32 },
-  // ultimates, one per element (every pet used to share one big circle): a wave down a line that shoves everything back,
-  // a ring of fire, a thicket that holds foes and heals friends, a storm round you that leaves you quick, a stone wall
-  ultTide: { t: 'line', r: 11, w: 2.8, dmg: 80, pierce: 1, knock: 4, cd: 18 }, ultEmber: { t: 'point', r: 9, a: 5, dmg: 72, burn: 4, cd: 18 },
-  ultLeaf: { t: 'point', r: 9, a: 5, dmg: 55, root: 2, heal: 80, cd: 20 }, ultSpark: { t: 'self', r: 6.5, dmg: 78, slow: 2, zoom: 2.5, cd: 16 }, ultS: { t: 'self', r: 7, dmg: 32, cd: 20 },
+
   // the library's powers. Flags: root/slow seconds, burn seconds, knock metres, leech share of the hit healed, shield
   // hearts for friends in the circle (own: only yourself), zoom seconds of quick feet, heal for friends in the circle.
   bolt: { t: 'line', r: 10.5, w: 1, dmg: 66 }, drain: { t: 'line', r: 7, w: 1.3, dmg: 34, leech: .8 }, scorch: { t: 'line', r: 8, w: 1.2, dmg: 26, burn: 3 },
@@ -178,8 +175,42 @@ export const CDS = { q: 6, e: 8, r: 18 };
 const CD = { dash: 6, hopback: 6, drain: 6, chill: 6.5, scorch: 7, spin: 7, burst: 7, flare: 7, triple: 7.5, leap: 8, blink: 8, puddle: 8, gust: 8, mend: 8, tuck: 8.5, root: 9, stomp: 9, heal: 9, bolt: 9.5, zoom: 10, pull: 10, snare: 10, cheer: 10 };
 for (const k of Object.keys(CD)) AB[k].cd = CD[k];
 export const cdOf = (hero, k) => AB[abOf(hero, k)].cd || CDS[k];
+// ---------- ultimates: element x role (Kuba, 2026-11-30) ----------
+// The role gives the shape (how the pet uses it), the element gives the effect (what it does to those it touches). A bred
+// pet with two elements adds a smaller effect of its second element; its strengths and weaknesses stay with the first.
+export const ULT_DMG = 80;
+export const ULT_SHAPE = {
+  Guardian: { t: 'self', r: 6, dm: .55, shield: 110, cd: 20 },   // a wall round you: shields friends, hits lightly
+  Bruiser: { t: 'self', r: 4.6, dm: 1.15, cd: 18 },              // a slam round you: hits hard
+  Sharpshooter: { t: 'line', r: 12, w: 2.2, pierce: 1, dm: 1, cd: 18 }, // a lance down a line through every foe
+  Caster: { t: 'point', r: 9, a: 5, dm: .95, cd: 18 },           // a big ring thrown far
+  Helper: { t: 'point', r: 8, a: 5, dm: .45, heal: 110, cd: 20 }, // a blessing: heals friends in it, hits lightly
+  Prowler: { t: 'self', r: 4, dm: 1, zoom: 3, cd: 16 },          // an ambush: hit and run
+};
+export const ULT_FX = { Tide: { knock: 4 }, Ember: { burn: 4 }, Leaf: { root: 1.8 }, Spark: { slow: 2.5 }, Stone: { shield: 120 } };
+const ULT_FX2 = { Tide: { knock: 2 }, Ember: { burn: 2 }, Leaf: { root: .8 }, Spark: { slow: 1.2 }, Stone: { shield: 60 } };
+export const EL2 = { truffowl: 'Tide', magmutt: 'Stone', nimbowhale: 'Spark', glimmoth: 'Leaf', geodeer: 'Tide', maplander: 'Ember', koalith: 'Leaf', kettlephant: 'Ember', bangaroo: 'Spark', magnebug: 'Stone' };
+for (const k of Object.keys(EL2)) if (HEROES[k]) HEROES[k].el2 = EL2[k];
+// Elements work as in Pet Battles (Kuba, 2026-11-30; public/games/farm/battle.js effect / hitOn): a hit is strong against
+// the element after its own in the ring and weak against the one before it, and against a pet with two elements the two
+// results multiply (strong x weak evens out). Smaller steps than Pet Battles' 1.5 / .75, or the pick would decide a
+// real-time match. A bred pet's powers are a mix, like moves in Pet Battles (Kuba: "a mix of ability types for more field
+// usage"): basic hits and Q carry its first element, E its second, and the ultimate both (the better one counts).
+export const MATCHUP = { strong: 1.15, weak: .9 };
+export const elsOf = hero => { const H = HEROES[hero]; return H ? (H.el2 ? [H.el, H.el2] : [H.el]) : []; };
+const effect = (e, t) => BEATS[e] === t ? MATCHUP.strong : BEATS[t] === e ? MATCHUP.weak : 1;
+export const hitEls = (hero, slot) => { const H = HEROES[hero]; return !H ? [] : !H.el2 ? [H.el] : slot === 'e' ? [H.el2] : slot === 'r' ? [H.el, H.el2] : [H.el]; };
+export const matchup = (srcEls, dstEls) => srcEls.length && dstEls.length ? Math.max(...srcEls.map(e => dstEls.reduce((m, t) => m * effect(e, t), 1))) : 1;
+export const ultKey = hero => 'u' + HEROES[hero].role + HEROES[hero].el + (EL2[hero] || '');
+for (const k of Object.keys(HEROES)) { const H = HEROES[k], key = ultKey(k); if (AB[key]) continue;
+  const S = ULT_SHAPE[H.role], spec = { ...S, dmg: Math.round(ULT_DMG * S.dm), ult: { role: H.role, el: H.el, el2: EL2[k] || '' } };
+  for (const fx of [ULT_FX[H.el], EL2[k] ? ULT_FX2[EL2[k]] : null]) if (fx) for (const f of Object.keys(fx)) spec[f] = (spec[f] || 0) + fx[f];
+  AB[key] = spec; }
+const ULT_EL_N = { Tide: ['Wave', 'fal'], Ember: ['Fire', 'ognia'], Leaf: ['Vine', 'pnączy'], Spark: ['Storm', 'burzy'], Stone: ['Stone', 'kamienia'] };
+const ULT_SHAPE_N = { Guardian: ['wall', 'Mur'], Bruiser: ['slam', 'Uderzenie'], Sharpshooter: ['lance', 'Lanca'], Caster: ['ring', 'Krąg'], Helper: ['blessing', 'Dar'], Prowler: ['ambush', 'Zasadzka'] };
+export const ultName = hero => { const H = HEROES[hero]; return [ULT_EL_N[H.el][0] + ' ' + ULT_SHAPE_N[H.role][0], ULT_SHAPE_N[H.role][1] + ' ' + ULT_EL_N[H.el][1]]; };
 export const MOVES = new Set(['dash', 'leap', 'hopback', 'blink']); // powers that move you
-export const abOf = (hero, k) => k === 'q' ? HEROES[hero].q : k === 'e' ? HEROES[hero].e : (HEROES[hero].el === 'Stone' ? 'ultS' : 'ult' + HEROES[hero].el);
+export const abOf = (hero, k) => k === 'q' ? HEROES[hero].q : k === 'e' ? HEROES[hero].e : ultKey(hero);
 
 // ---------- items ----------
 export const ITEMS = {
