@@ -152,7 +152,7 @@ export const PN = {
 export const powerName = (hero, k) => k === 'r' ? RN[HEROES[hero].el] : HEROES[hero][k + 'n'] || PN[HEROES[hero][k]];
 export const HERO_KEYS = Object.keys(HEROES);
 export const ROLES = ['Guardian', 'Bruiser', 'Sharpshooter', 'Caster', 'Helper', 'Prowler'];
-export const RN = { Tide: ['Wave', 'Fala'], Ember: ['Ember ring', 'Krąg żaru'], Leaf: ['Vines', 'Pnącza'], Stone: ['Shield wall', 'Mur'], Spark: ['Chain zap', 'Łańcuch'] };
+export const RN = { Tide: ['Wave', 'Fala'], Ember: ['Ember ring', 'Krąg żaru'], Leaf: ['Vines', 'Pnącza'], Stone: ['Shield wall', 'Mur'], Spark: ['Thunderstorm', 'Burza'] };
 export const STARTER = { Guardian: ['snack', 'cap', 'shell'], Bruiser: ['snack', 'pebble', 'collar'], Sharpshooter: ['pebble', 'honey', 'sling'],
   Caster: ['berry', 'feather', 'moon'], Helper: ['berry', 'snack', 'pot'], Prowler: ['basket', 'pebble', 'thistle', 'cloak'] };
 
@@ -161,7 +161,10 @@ export const AB = {
   dash: { t: 'line', r: 7, w: 1.4, dmg: 29 }, leap: { t: 'point', r: 7.5, a: .9 }, hopback: { t: 'line', r: 6, w: 1 }, heal: { t: 'self', r: 6, heal: 120 },
   root: { t: 'line', r: 8, w: 1.2, dmg: 27 }, blink: { t: 'point', r: 7, a: .9 }, stomp: { t: 'self', r: 3.4, dmg: 44 }, puddle: { t: 'point', r: 8, a: 3, dmg: 38 },
   triple: { t: 'line', r: 8.5, w: 1.1, dmg: 24 }, burst: { t: 'point', r: 8, a: 3.2, dmg: 38 }, pull: { t: 'line', r: 7.5, w: 1.2, dmg: 32 },
-  ultP: { t: 'point', r: 9, a: 5, dmg: 88 }, ultS: { t: 'self', r: 7, dmg: 32 },
+  // ultimates, one per element (every pet used to share one big circle): a wave down a line that shoves everything back,
+  // a ring of fire, a thicket that holds foes and heals friends, a storm round you that leaves you quick, a stone wall
+  ultTide: { t: 'line', r: 11, w: 2.8, dmg: 80, pierce: 1, knock: 4, cd: 18 }, ultEmber: { t: 'point', r: 9, a: 5, dmg: 72, burn: 4, cd: 18 },
+  ultLeaf: { t: 'point', r: 9, a: 5, dmg: 55, root: 2, heal: 80, cd: 20 }, ultSpark: { t: 'self', r: 6.5, dmg: 78, slow: 2, zoom: 2.5, cd: 16 }, ultS: { t: 'self', r: 7, dmg: 32, cd: 20 },
   // the library's powers. Flags: root/slow seconds, burn seconds, knock metres, leech share of the hit healed, shield
   // hearts for friends in the circle (own: only yourself), zoom seconds of quick feet, heal for friends in the circle.
   bolt: { t: 'line', r: 10.5, w: 1, dmg: 66 }, drain: { t: 'line', r: 7, w: 1.3, dmg: 34, leech: .8 }, scorch: { t: 'line', r: 8, w: 1.2, dmg: 26, burn: 3 },
@@ -171,8 +174,12 @@ export const AB = {
 };
 AB.stomp.root = 1; AB.puddle.slow = 2.5; AB.root.root = 1.5;
 export const CDS = { q: 6, e: 8, r: 18 };
+// a power's own wait (every pet used to share 6 / 8 / 18 s): quick pokes come back sooner, holds, pulls and big heals later
+const CD = { dash: 6, hopback: 6, drain: 6, chill: 6.5, scorch: 7, spin: 7, burst: 7, flare: 7, triple: 7.5, leap: 8, blink: 8, puddle: 8, gust: 8, mend: 8, tuck: 8.5, root: 9, stomp: 9, heal: 9, bolt: 9.5, zoom: 10, pull: 10, snare: 10, cheer: 10 };
+for (const k of Object.keys(CD)) AB[k].cd = CD[k];
+export const cdOf = (hero, k) => AB[abOf(hero, k)].cd || CDS[k];
 export const MOVES = new Set(['dash', 'leap', 'hopback', 'blink']); // powers that move you
-export const abOf = (hero, k) => k === 'q' ? HEROES[hero].q : k === 'e' ? HEROES[hero].e : (HEROES[hero].el === 'Stone' ? 'ultS' : 'ultP');
+export const abOf = (hero, k) => k === 'q' ? HEROES[hero].q : k === 'e' ? HEROES[hero].e : (HEROES[hero].el === 'Stone' ? 'ultS' : 'ult' + HEROES[hero].el);
 
 // ---------- items ----------
 export const ITEMS = {

@@ -15,7 +15,7 @@ import { petImg, petPics } from '../../petpic.js';
 import { morph } from '../../morph.js';
 import { icon, rIcon } from './icons.js';
 import {
-  Q, MATCH, HEROES, HERO_KEYS, ROLES, RN, powerName, STARTER, STARTERS, AB, CDS, MOVES, abOf, ITEMS, ITEM_KEYS, BAG, SEEDS_MAX, BELL, ELS, BEATS, EL_COL, TEAM_COL, HOME_R,
+  Q, MATCH, HEROES, HERO_KEYS, ROLES, RN, powerName, STARTER, STARTERS, AB, CDS, cdOf, MOVES, abOf, ITEMS, ITEM_KEYS, BAG, SEEDS_MAX, BELL, ELS, BEATS, EL_COL, TEAM_COL, HOME_R,
   stat, costFor, bagAfter, mapOf, findPath, stepTo, blocked, los, moveEnd, DASH_SPD, inIsle,
   MAX_LV, XP_NEED, LIGHT_ROLE, AB_LV, RECALL, BUILDS, buildOn, PICK_TURN,
 } from './rules.js';
@@ -71,8 +71,10 @@ function powerText(hero, k) {
     flare: [`A small circle up to ${A.r} m away (${A.dmg}) that sets foes on fire.`, `Mały krąg do ${A.r} m (${A.dmg}), który podpala wrogów.`],
     snare: [`A small circle up to ${A.r} m away (${A.dmg}) that holds foes for ${A.root} s.`, `Mały krąg do ${A.r} m (${A.dmg}), który trzyma wrogów ${A.root} s.`],
     mend: [`Heal friends in a circle up to ${A.r} m away (${A.heal}).`, `Leczysz przyjaciół w kręgu do ${A.r} m (${A.heal}).`],
-    ultP: [`A big circle up to ${A.r} m away (${A.dmg}). ${{ Tide: 'Pushes foes away.', Ember: 'Sets foes on fire.', Leaf: 'Holds foes for 2 s.', Spark: 'Slows foes.' }[el] || ''}`,
-      `Duży krąg do ${A.r} m (${A.dmg}). ${{ Tide: 'Odpycha wrogów.', Ember: 'Podpala wrogów.', Leaf: 'Trzyma wrogów 2 s.', Spark: 'Spowalnia wrogów.' }[el] || ''}`],
+    ultTide: [`A wave ${A.r} m down a line: hits every foe on it (${A.dmg}) and shoves them ${A.knock} m back.`, `Fala na ${A.r} m w linii: trafia każdego wroga (${A.dmg}) i odpycha go o ${A.knock} m.`],
+    ultEmber: [`A big ring of fire up to ${A.r} m away (${A.dmg}). Foes burn for ${A.burn} s.`, `Wielki krąg ognia do ${A.r} m (${A.dmg}). Wrogowie płoną ${A.burn} s.`],
+    ultLeaf: [`A big thicket up to ${A.r} m away: holds foes for ${A.root} s (${A.dmg}) and heals friends in it (${A.heal}).`, `Wielki gąszcz do ${A.r} m: trzyma wrogów ${A.root} s (${A.dmg}) i leczy przyjaciół (${A.heal}).`],
+    ultSpark: [`A storm round you (${A.dmg}): slows foes for ${A.slow} s and makes you quick for ${A.zoom} s.`, `Burza wokół ciebie (${A.dmg}): spowalnia wrogów na ${A.slow} s, a ty biegasz szybko przez ${A.zoom} s.`],
     ultS: [`Shield friends within ${A.r} m (120) and hit foes round you (${A.dmg}).`, `Tarcza dla przyjaciół w promieniu ${A.r} m (120) i cios we wrogów wokół (${A.dmg}).`],
   }[kind];
   return T ? ln(T) : '';
@@ -442,7 +444,7 @@ export function mount(app, ctx) {
     const hero = myHero(); if (!hero || !my) return;
     const ab = ['q', 'e', 'r'].map(k => `<button type="button" class="bc-ab${armed === k ? ' armed' : ''}${shut(k) ? ' shut' : ''}" data-k="${k}" style="--el:${EL_COL[HEROES[hero].el]}" aria-label="${esc(pName(hero, k))}: ${esc(powerText(hero, k))}">
         <span class="bc-abi">${k === 'r' ? icon(rIcon(HEROES[hero].el)) : icon(abOf(hero, k))}</span><b>${esc(pName(hero, k))}</b>${touch ? '' : `<kbd>${k.toUpperCase()}</kbd>`}<i class="bc-cd"></i><em class="bc-cdn"></em>${shut(k) ? `<em class="bc-lvl">${L('Lv', 'Poz.')} ${AB_LV[k]}</em>` : ''}
-        <span class="bc-tip"><b>${esc(pName(hero, k))}</b>${esc(powerText(hero, k))}<small>${L(`Ready again after ${CDS[k]} s. Grows 5% stronger with each level.`, `Gotowe znów po ${CDS[k]} s. Z każdym poziomem o 5% mocniejsze.`)}</small></span></button>`).join('');
+        <span class="bc-tip"><b>${esc(pName(hero, k))}</b>${esc(powerText(hero, k))}<small>${L(`Ready again after ${cdOf(hero, k)} s. Grows 5% stronger with each level.`, `Gotowe znów po ${cdOf(hero, k)} s. Z każdym poziomem o 5% mocniejsze.`)}</small></span></button>`).join('');
     const bellB = my.items.includes('basket') ? `<button type="button" class="bc-ab bc-sm" data-k="d" aria-label="${L('Snack Bell', 'Dzwonek')}"><span class="bc-abi">${icon('bell')}</span>${touch ? '' : '<kbd>D</kbd>'}<i class="bc-cd"></i><em class="bc-cdn"></em><span class="bc-tip"><b>${L('Snack Bell', 'Dzwonek')}</b>${L(`${BELL.dmg} damage to a wild or parade pet within ${BELL.r} m.`, `${BELL.dmg} obrażeń dzikiemu lub paradnemu zwierzakowi w promieniu ${BELL.r} m.`)}</span></button>` : '';
     const seedB = my.seeds > 0 ? `<button type="button" class="bc-ab bc-sm" data-k="f" aria-label="${L('Plant a Lantern Seed', 'Posadź nasiono latarenki')}"><span class="bc-abi">${icon('seed')}</span><em class="bc-n">${my.seeds}</em>${touch ? '' : '<kbd>F</kbd>'}<span class="bc-tip"><b>${L('Lantern Seed', 'Nasiono latarenki')}</b>${L('Plants where you point: lights 9 m of fog for 90 s.', 'Sadzi tam, gdzie wskazujesz: rozjaśnia 9 m mgły na 90 s.')}</span></button>` : '';
     const homeB = `<button type="button" class="bc-ab bc-sm bc-home${my.fly > 0 ? ' armed' : ''}" data-k="h" aria-label="${L('Fly home', 'Leć do domu')}"><span class="bc-abi">${icon('home')}</span>${touch ? '' : '<kbd>H</kbd>'}<span class="bc-tip"><b>${L('Fly home', 'Leć do domu')}</b>${L(`Stand still for ${RECALL} s and your pet floats home. Walking, a hit or a power stops it.`, `Stój w miejscu ${RECALL} s, a zwierzak poleci do domu. Ruch, cios albo moc to przerywa.`)}</span></button>`;
@@ -450,13 +452,13 @@ export function mount(app, ctx) {
     setHtml($('bc-abs'), ab + bellB + seedB + homeB + camB);
   }
   function abIcon(kind) {
-    return { dash: '💨', leap: '🦇', hopback: '↩️', heal: '💚', root: '👅', pull: '🪝', blink: '🫧', stomp: '💥', puddle: '💧', triple: '✨', burst: '🎯', ultP: '🌟', ultS: '🛡️', bolt: '🏹', drain: '🦷', scorch: '🔥', chill: '❄️', spin: '🌀', gust: '💨', tuck: '🛡️', cheer: '📣', zoom: '⚡', flare: '☄️', snare: '🪤', mend: '🩹' }[kind] || '✨';
+    return { dash: '💨', leap: '🦇', hopback: '↩️', heal: '💚', root: '👅', pull: '🪝', blink: '🫧', stomp: '💥', puddle: '💧', triple: '✨', burst: '🎯', ultTide: '🌊', ultEmber: '🔥', ultLeaf: '🌿', ultSpark: '⚡', ultS: '🛡️', bolt: '🏹', drain: '🦷', scorch: '🔥', chill: '❄️', spin: '🌀', gust: '💨', tuck: '🛡️', cheer: '📣', zoom: '⚡', flare: '☄️', snare: '🪤', mend: '🩹' }[kind] || '✨';
   }
   function renderCds() {
     if (!my || $('bc-dock').hidden) return;
     root.querySelectorAll('.bc-ab').forEach(b => {
       const k = b.dataset.k, i = k === 'd' ? 3 : KI[k]; if (i == null) return;
-      const left = cdLeft(i), max = k === 'd' ? BELL.cd : my.cdm?.[i] || CDS[k], cdEl = b.querySelector('.bc-cd'), n = b.querySelector('.bc-cdn');
+      const left = cdLeft(i), max = k === 'd' ? BELL.cd : my.cdm?.[i] || cdOf(myHero(), k), cdEl = b.querySelector('.bc-cd'), n = b.querySelector('.bc-cdn');
       // a power you just pressed shows as used straight away; the server's next word takes over
       const spentNow = localSpent[i] && performance.now() - localSpent[i] < 400 && left <= 0;
       const frac = spentNow ? 1 : Math.min(1, left / max);
@@ -852,7 +854,7 @@ export function mount(app, ctx) {
       return; }
     if (t === 'sh') { const a = R(e.a); if (!a) return; const k = KINDS[a[1]]; if (mineA) snd.shoot(HEROES[heroKeyOf(a)]?.el, 1); else if (near({ x: e.x, z: e.z }, 13)) { if (k === 't' || k === 'B') snd.tower(); else if (k === 'h') snd.shoot(HEROES[heroKeyOf(a)]?.el, .5); } return; }
     if (t === 'atk') { if (mineA && !e.r) snd.swing(); return; }
-    if (t === 'cast') { const a = R(e.a); if (!a || mineA) return; if (near({ x: e.x, z: e.z }, 16)) snd.cast(e.el); if (e.kind === 'stomp' || e.kind === 'spin' || e.kind === 'gust' || e.kind === 'ultP' || e.kind === 'ultS') { if (near({ x: e.x2, z: e.z2 }, 16)) snd.boom(.5); } return; }
+    if (t === 'cast') { const a = R(e.a); if (!a || mineA) return; if (near({ x: e.x, z: e.z }, 16)) snd.cast(e.el); if (e.kind === 'stomp' || e.kind === 'spin' || e.kind === 'gust' || e.kind.startsWith('ult')) { if (near({ x: e.x2, z: e.z2 }, 16)) snd.boom(.5); } return; }
     if (t === 'heal') { const p = at(e.b); const r = R(e.b); if (p && r && r[2] === myTeam) { pop(p.x, p.z, top(e.b), '+' + e.v, 'heal'); if (mineB) snd.heal(); } return; }
     if (t === 'ac') { if (e.to !== S.me) return; pop(e.x, e.z, 1.4, `${I.acorn}+${e.v}`, 'acorn', 1100, 1.8, -48); snd.acorn(); if (e.lh) guideMark('last'); return; }
     if (t === 'lv') { if (mineB) { big(L(`Level ${e.lv}!`, `Poziom ${e.lv}!`), L('+60 hearts, +2 bite', '+60 serc, +2 gryzu'), 1400, '#ffd34d'); sfx.set(); } return; }

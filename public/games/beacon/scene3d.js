@@ -978,7 +978,7 @@ export function createScene(canvas, opts = {}) {
     if (k === 'blink') { streak(x, z, x2, z2, lt, .4, .35); strike(x, z, col, lt, 1.3, RING); strike(x2, z2, col, lt, 1.7, RING);
       if (a) { a.x = a.tx = x2; a.z = a.tz = z2; a.punch = 1.2; } return; }
     // lines: a beam to where it landed, sparks along it, a strike on the pet it caught
-    if (sp.t === 'line' && k !== 'triple') {
+    if (sp.t === 'line' && k !== 'triple' && k !== 'ultTide') {
       const tongue = k === 'root' && HEROES[a?.hero]?.q === 'root';
       const c2 = k === 'scorch' ? '#ff8a3c' : k === 'chill' ? '#9fdcff' : k === 'drain' || k === 'pull' || tongue ? '#ff8aa6' : col, l2 = k === 'chill' ? '#ffffff' : lt;
       rayFx(x, z, x2, z2, c2, l2, k === 'bolt' ? .6 : .45, k === 'pull' ? .6 : .5);
@@ -1025,8 +1025,14 @@ export function createScene(canvas, opts = {}) {
           q(m, .55 + dl, (u, mm, tt) => { const k2 = Math.max(0, (tt - dl) / .3); mm.position.set(px, Math.max(.1, 6 - k2 * k2 * 6), pz); mm.scale.setScalar(1.4); mm.rotation.x = tt * 8; if (k2 >= 1 && !mm.userData.hit) { mm.userData.hit = 1; fx.puff(P(px, .2, pz), { n: 3, color: ['#fff4e2'], size: .4, speed: 1.5 }); } }); }
         else fx.burst(P(x2, .6, z2), { n: few ? 12 : 26, colors: [col, '#ffffff', '#ff9fd0', lt], shape: RING, speed: 4.6, up: 4, size: .34, life: .6, grav: 6 }); }
       return; }
-    if (k === 'ultP') {
-      const r = AB.ultP.a; flashDisc(x2, z2, r, col, .7); wave(x2, z2, r, col, .6, .2, true); wave(x2, z2, r * .6, '#ffffff', .4, .3); glowAt(x2, 1, z2, lt, r * 1.8, .3);
+    if (k === 'ultTide') { // a wave rolling down the line
+      const n = 6, r = AB.ultTide.w * .9;
+      for (let i = 0; i < n; i++) { const u = (i + .5) / n, wx = x + (x2 - x) * u, wz = z + (z2 - z) * u; setTimeout(() => { if (!world) return; flashDisc(wx, wz, r, '#7fd1ff', .5); wave(wx, wz, r * 1.3, '#bfeaff', .45, .25, true);
+        fx.burst(P(wx, .5, wz), { n: few ? 5 : 12, colors: ['#4fb8ff', '#bfeaff', '#ffffff'], shape: RING, speed: 5, up: 5, size: .38, life: .7, grav: 9 }); }, i * 55); }
+      if (a && near(P(x, 0, z), 18)) shake.kick(.35);
+      return; }
+    if (k === 'ultEmber' || k === 'ultLeaf' || k === 'ultSpark') {
+      const r = AB[k].a || AB[k].r; flashDisc(x2, z2, r, col, .7); wave(x2, z2, r, col, .6, .2, true); wave(x2, z2, r * .6, '#ffffff', .4, .3); glowAt(x2, 1, z2, lt, r * 1.8, .3);
       if (el === 'Tide') { for (let i = 0; i < 3; i++) setTimeout(() => world && wave(x2, z2, r * (.6 + i * .25), '#7fd1ff', .5, .3 + i * .1, true), i * 90);
         fx.burst(P(x2, .5, z2), { n: few ? 16 : 40, colors: ['#4fb8ff', '#bfeaff', '#ffffff'], shape: RING, speed: 7, up: 5, size: .4, life: .9, grav: 9 }); }
       if (el === 'Ember') { for (let i = 0; i < (few ? 14 : 34); i++) { const an = i / 34 * 6.28 * 3, d = Math.random() * r; fx.rise(P(x2 + Math.cos(an) * d, .2, z2 + Math.sin(an) * d), { color: ['#ff7a2f', '#ffd34d', '#ff4a2a'], size: .5, life: .9, speed: 3, wobble: .6, shape: DOT }); }
