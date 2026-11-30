@@ -672,3 +672,20 @@ body.night .bc .bc-ab.bc-sm { color: var(--on-paper); }
 /* free camera button: lit while the view is off your pet */
 .bc .bc-ab.bc-camb.on { background: var(--lantern); color: var(--ink); }
 .bc .bc-ab.bc-camb svg { width: 24px; height: 24px; }
+
+/* first-match guide: the arrow that points at the next step, the current step, the closed pill, the suggested pet */
+.bc .bc-gptr { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; will-change: transform; }
+.bc .bc-gptr[hidden] { display: none; }
+.bc .bc-gptr svg { display: block; width: 38px; height: 38px; margin: -19px 0 0 -19px; filter: drop-shadow(0 3px 0 #23401c55); animation: bc-gnudge .8s ease-in-out infinite alternate; }
+.bc .bc-gptr.at svg { width: 46px; height: 46px; margin: -46px 0 0 -23px; animation-name: bc-gbob; }
+@keyframes bc-gnudge { from { transform: translateY(-5px); } to { transform: translateY(5px); } }
+@keyframes bc-gbob { from { transform: translateY(-12px); } to { transform: translateY(0); } }
+.bc .bc-cgoal { margin: 4px 0 2px; font-weight: 700; font-size: 12.5px; line-height: 1.3; color: var(--acc-tx); }
+.bc .bc-coach li.cur { font-weight: 700; }
+.bc .bc-coach li.cur::before { border-color: var(--ink); box-shadow: 0 0 0 3px var(--lantern); }
+.bc .bc-coach li small { display: block; font-weight: 600; font-size: 11.5px; color: var(--soft-tx); }
+.bc .bc-coach.shut { width: auto; padding: 0; border: 0; background: none; box-shadow: none; overflow: visible; }
+.bc .bc-copen { font: 700 13px var(--fd); padding: 4px 12px; border-radius: 999px; background: var(--paper); color: var(--on-paper); border: 3px solid var(--ink); box-shadow: 0 3px 0 #23401c55; cursor: pointer; }
+.bc .bc-badge.rec { background: var(--lantern); color: var(--ink); }
+.bc .bc-pc:has(.bc-badge.rec) { box-shadow: 0 0 0 4px var(--lantern); }
+.bc .bc-score .bc-slamp { font-size: 15px; line-height: 1; }
