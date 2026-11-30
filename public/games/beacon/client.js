@@ -15,7 +15,7 @@ import { petImg, petPics } from '../../petpic.js';
 import { morph } from '../../morph.js';
 import { icon, rIcon } from './icons.js';
 import {
-  Q, MATCH, HEROES, HERO_KEYS, ROLES, RN, powerName, STARTER, AB, CDS, MOVES, abOf, ITEMS, ITEM_KEYS, BAG, SEEDS_MAX, BELL, ELS, BEATS, EL_COL, TEAM_COL, HOME_R,
+  Q, MATCH, HEROES, HERO_KEYS, ROLES, RN, powerName, STARTER, STARTERS, AB, CDS, MOVES, abOf, ITEMS, ITEM_KEYS, BAG, SEEDS_MAX, BELL, ELS, BEATS, EL_COL, TEAM_COL, HOME_R,
   stat, costFor, bagAfter, mapOf, findPath, stepTo, blocked, los, moveEnd, DASH_SPD, inIsle,
   MAX_LV, XP_NEED, LIGHT_ROLE, AB_LV, RECALL, BUILDS, buildOn, PICK_TURN,
 } from './rules.js';
@@ -81,6 +81,7 @@ const pName = (hero, k) => ln(powerName(hero, k));
 const TIPS = [['Hit a baby pet just as it faints for acorns.', 'Dobij małego zwierzaka, gdy mdleje: dostaniesz żołędzie.'], ['Tall grass hides you until you attack.', 'Wysoka trawa ukrywa cię, dopóki nie zaatakujesz.'],
   ['Walk home to heal and shop (B).', 'Wróć do domu, żeby się wyleczyć i coś kupić (B).'], ['Lookouts hit hard. Let your parade walk in first.', 'Wieże biją mocno. Niech parada wejdzie pierwsza.'],
   ['Every element beats one other: Tide > Ember > Leaf > Stone > Spark > Tide.', 'Każdy żywioł bije jeden inny: Fala > Żar > Liść > Kamień > Iskra > Fala.'], ['Stand by a lantern post to light its glade. It must touch your light.', 'Stań przy latarni, żeby rozświetlić polanę. Musi stykać się z waszym światłem.'],
+  ['A dark lamp has a wild pet guarding it. Beat the guard, then stand by the post.', 'Ciemnej latarni pilnuje dziki zwierzak. Pokonaj go, a potem stań przy latarni.'],
   ['Lit glades pay your whole team acorns and heal you when you rest in them.', 'Rozświetlone polany dają drużynie żołędzie i leczą, gdy w nich odpoczywasz.'],
   ['Cut their chain of light: glades cut off from home slowly go dark.', 'Przetnij ich łańcuch światła: polany odcięte od domu powoli gasną.'],
   ['Beat a wild camp for a firefly jar: step into a lamp you can light and it lights at once.', 'Pokonaj dziki obóz, a dostaniesz słoik ze świetlikami: wejdź z nim do latarni, a od razu się zapali.'],
@@ -142,6 +143,7 @@ export function mount(app, ctx) {
     <canvas class="g3d" aria-label="${L('Beacon Brawl. Click the ground to walk, click a foe to attack, Q E R for powers, B for the shop.', 'Bitwa o Latarnię. Kliknij ziemię, by iść, kliknij wroga, by atakować, Q E R to moce, B to sklep.')}"></canvas>
     <div class="tags" aria-hidden="true"></div>
     <div class="bc-pops" aria-hidden="true"></div>
+    <div class="bc-gptr" id="bc-gptr" aria-hidden="true" hidden><svg viewBox="0 0 40 40"><path d="M6 8h28L20 34z" fill="#ffd34d" stroke="#3a2418" stroke-width="4" stroke-linejoin="round"/></svg></div>
     <div class="bc-hurt" aria-hidden="true"></div>
     <div class="hud">
       <div class="tl"><span class="chip bc-score" id="bc-score"></span><span class="chip" id="bc-clock"></span><span class="chip bc-wx" id="bc-wx"></span><span class="chip bc-whale" id="bc-whale"></span></div><div class="bc-snuff" id="bc-snuff" hidden></div>
@@ -178,7 +180,7 @@ export function mount(app, ctx) {
   let turnShout = false, rows = [], byId = new Map(), my = null, myId = 0, myTeam = '', resultsTimer = 0, bigTimer = 0, snapN = -1, sentAt = 0, sent = '', tagEls = new Map(), tagKey = '';
   let castStyle = LS.get('bc_cast') === 'quick' ? 'quick' : 'click', armed = null, pointer = { x: 0, y: 0, in: false }, hoverId = 0;
   const me = { x: 0, z: 0, f: 0, moving: false, on: false, path: null, tgt: 0, dash: null, chaseAt: 0, goal: null };
-  let firstMatch = (+LS.get('bc_games') || 0) < 2, guideOn = firstMatch && LS.get('bc_guide') !== 'off', gDone = {}, gLast = 0, gStart = null;
+  let firstMatch = (+LS.get('bc_games') || 0) < 2, guideCan = (+LS.get('bc_games') || 0) < 6, guideOn = firstMatch && LS.get('bc_guide') !== 'off', gDone = {}, gLast = 0, gStart = null;
   let spNames = null; import('../farm/data.js').then(m => { spNames = m.SPECIES; render(); }).catch(() => {});
   const petN = k => spNames?.[k]?.name || (k ? k[0].toUpperCase() + k.slice(1) : '');
 
@@ -350,6 +352,7 @@ export function mount(app, ctx) {
     // hover: what is under the pointer
     if (!touch && pointer.in) { const id = scene.pick(pointer.x, pointer.y, 6, e => e.team !== myTeam || e.k === 'h'); if (id !== hoverId) { hoverId = id; scene.hover(id, my?.reach); const r = byId.get(id); root.classList.toggle('foe', !!(r && r[2] !== myTeam)); } }
     if (armed && scene) scene.aim({ k: armed, hero: myHero(), ...aimPoint() });
+    drawPtr();
     renderClock(); renderCds(); drawMini(); renderDown(); renderFly(); renderLamp();
   }
   const pops = [];
@@ -370,7 +373,7 @@ export function mount(app, ctx) {
   function renderTop() {
     const ko = S.ko || { b: 0, r: 0 }, mine = myTeam || 'b', other = mine === 'b' ? 'r' : 'b';
     const lit = S.lit || { b: 0, r: 0 }, tot = Math.max(1, (M?.glades?.length || 2) - 2);
-    setHtml($('bc-score'), inPlay() || S.stage === 'end' ? `<b class="bc-sb">${Math.max(0, lit[mine] - 1)}</b><span class="bc-terr" title="${L('Glades lit by each team', 'Polany rozświetlone przez drużyny')}"><i style="width:${(Math.max(0, lit[mine] - 1) / tot * 100).toFixed(1)}%;background:var(--us)"></i><i style="width:${(Math.max(0, lit[other] - 1) / tot * 100).toFixed(1)}%;background:var(--them)"></i></span><b class="bc-sr">${Math.max(0, lit[other] - 1)}</b>` : '');
+    setHtml($('bc-score'), inPlay() || S.stage === 'end' ? `<span class="bc-slamp" aria-hidden="true">🏮</span><b class="bc-sb">${Math.max(0, lit[mine] - 1)}</b><span class="bc-terr" title="${L('Glades lit by each team', 'Polany rozświetlone przez drużyny')}"><i style="width:${(Math.max(0, lit[mine] - 1) / tot * 100).toFixed(1)}%;background:var(--us)"></i><i style="width:${(Math.max(0, lit[other] - 1) / tot * 100).toFixed(1)}%;background:var(--them)"></i></span><b class="bc-sr">${Math.max(0, lit[other] - 1)}</b>` : '');
     // snuffing: a bar while either Beacon is being put out
     const sn = S.sn || { b: 0, r: 0 }, us = sn[mine], them = sn[other], snEl = $('bc-snuff');
     if (inPlay() && (us > 0 || them > 0)) { const ours = them >= us, v = ours ? them : us;
@@ -680,6 +683,28 @@ export function mount(app, ctx) {
       Caster: ['walk', 'lane', 'light', 'cE', 'shop'], Helper: ['walk', 'near', 'light', 'hQ', 'shop'], Prowler: ['basket', 'woods', 'light', 'camp', 'bell'] };
     return ROLE[T.role].map(k => [k, G[k]]);
   }
+  // the guide points at where its next step happens: an arrow beside your pet, and a bouncing marker once you are close
+  let gT = null, gTat = 0;
+  function guideTarget() {
+    const hero = myHero(); if (!guideOn || !hero || !M || !me.on || !inPlay() || !playing() || !my || my.down > 0 || my.fly > 0) return null;
+    const cur = goalsFor(hero).find(([k]) => !gDone[k]); if (!cur) return null;
+    const k = cur[0], us = myTeam === 'b' ? 1 : 2, b = M.base[myTeam], d = p => Math.hypot(p.x - me.x, p.z - me.z), nearest = l => l.sort((p, q) => d(p) - d(q))[0] || null;
+    if (k === 'shop' || k === 'basket') return { x: b.x, z: b.z };
+    if (k === 'light' || k === 'lane') { const i = nearest(M.glades.map((q, i) => i).filter(i => { const g = S.gl?.[i]; return g && M.glades[i].k !== 'home' && g[1] !== us && ((g[4] & us) || (g[6] && M.adj[i].some(j => S.gl[j]?.[1] === us))); }).map(i => ({ x: M.glades[i].x, z: M.glades[i].z, guard: S.gl[i][6] ? 1 : 0 }))); return i; }
+    if (k === 'woods' || k === 'camp' || k === 'bell') return nearest(M.camps.filter(c => c.side === myTeam).map(c => ({ x: c.x, z: c.z })));
+    if (k === 'near') return nearest(rows.filter(r => KINDS[r[1]] === 'h' && r[2] === myTeam && r[0] !== myId && !(r[8] & 1)).map(r => ({ x: r[3] / Q, z: r[4] / Q })));
+    return null;
+  }
+  function drawPtr() {
+    const el = $('bc-gptr'), now = performance.now();
+    if (now > gTat) { gTat = now + 400; const was = gT?.guard; gT = guideTarget(); if (guideOn && (gT?.guard || 0) !== (was || 0)) drawCoach(); }
+    if (!gT || !scene || cam.free) { if (!el.hidden) el.hidden = true; return; }
+    const dx = gT.x - me.x, dz = gT.z - me.z, far = Math.hypot(dx, dz); let p, rot = 0;
+    if (far < 8) p = scene.toScreen(gT.x, 4.4, gT.z);
+    else { const a = scene.toScreen(me.x, 1, me.z), c = scene.toScreen(me.x + dx / far * 3, 1, me.z + dz / far * 3), ang = Math.atan2(c.y - a.y, c.x - a.x); p = { x: a.x + Math.cos(ang) * 104, y: a.y + Math.sin(ang) * 104, on: a.on }; rot = ang * 180 / Math.PI - 90; }
+    if (!p.on) { if (!el.hidden) el.hidden = true; return; }
+    el.classList.toggle('at', far < 8); el.style.transform = `translate3d(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px,0) rotate(${rot.toFixed(1)}deg)`; if (el.hidden) el.hidden = false;
+  }
   function guideMark(k) { if (!guideOn) return; if (k === 'last') { gLast++; if (gLast >= 3) guideMark('last3'); } if (gDone[k]) { drawCoach(); return; } gDone[k] = 1; drawCoach(); }
   let gTickAt = 0;
   function guideTick() {
@@ -694,11 +719,15 @@ export function mount(app, ctx) {
   function drawCoach() {
     const el = $('bc-coach'), hero = myHero();
     const on = guideOn && inPlay() && playing() && hero;
-    if (!on) { if (!el.hidden) el.hidden = true; return; }
-    const G = goalsFor(hero), done = G.filter(([k]) => gDone[k]).length, role = HEROES[hero].role;
+    if (!on) { // closed: a small pill brings it back (for the first few matches)
+      if (guideCan && !guideOn && inPlay() && playing() && hero) { el.classList.add('shut'); setHtml(el, `<button type="button" class="bc-copen" data-a="guide">${L('Guide', 'Przewodnik')}</button>`); if (el.hidden) el.hidden = false; } else if (!el.hidden) el.hidden = true;
+      return; }
+    el.classList.remove('shut');
+    const cur = goalsFor(hero).find(([k]) => !gDone[k])?.[0];
+    const G = goalsFor(hero), done = G.filter(([k]) => gDone[k]).length;
     setHtml(el, `<div class="bc-chead"><b>${L('First match', 'Pierwszy mecz')}</b><span>${done}/${G.length}</span><button type="button" class="bc-cx" data-a="guide" aria-label="${L('Hide the guide', 'Ukryj przewodnik')}">×</button></div>
-      <p class="bc-crole">${esc(ln(ROLE_N[role]))}: ${esc(ln(ROLE_TIP[role]))}</p>
-      <ol>${G.map(([k, txt]) => `<li class="${gDone[k] ? 'done' : ''}">${esc(txt)}</li>`).join('')}</ol>
+      <p class="bc-cgoal">${L('How to win: spread your light lamp by lamp to their home, then snuff their Beacon.', 'Jak wygrać: lampa po lampie zanieś światło pod ich dom i zgaś ich Latarnię.')}</p>
+      <ol>${G.map(([k, txt]) => `<li class="${gDone[k] ? 'done' : k === cur ? 'cur' : ''}">${esc(txt)}${k === cur && gT ? `<small>${gT.guard && k === 'light' ? L('A wild pet guards this lamp: beat it first. Follow the arrow.', 'Tej latarni pilnuje dziki zwierzak: najpierw go pokonaj. Idź za strzałką.') : L('Follow the yellow arrow.', 'Idź za żółtą strzałką.')}</small>` : ''}</li>`).join('')}</ol>
       ${done === G.length ? `<p class="bc-cdone">${L('All done! Now spread your light to their home and snuff their Beacon.', 'Gotowe! Teraz zanieś światło pod ich dom i zgaś ich Latarnię.')}</p>` : ''}`);
     if (el.hidden) el.hidden = false;
   }
@@ -756,8 +785,12 @@ export function mount(app, ctx) {
 
     // Pet Farm unlocks: a tag on each pet that isn't a plain starter (free today, your own, or locked)
     const tag = k => !canUse(k) ? `<em class="bc-tag lockd">🔒 ${L('Farm', 'Farma')}</em>` : S.mine?.[k] ? `<em class="bc-tag mine">🐾 ${L('Yours', 'Twój')}</em>` : S.free?.includes(k) ? `<em class="bc-tag free">☀️ ${L('Free', 'Dziś')}</em>` : '';
+    // someone new gets one suggested pet: an easy starter of the kind the team still lacks
+    const want = !roles.some(r => r === 'Guardian' || r === 'Bruiser') ? ['Guardian', 'Bruiser'] : !roles.some(r => r === 'Sharpshooter' || r === 'Caster') ? ['Sharpshooter', 'Caster'] : ['Helper', 'Prowler'];
+    const starters = STARTERS.filter(k => canUse(k) && takenBy(k) == null).sort((a, b) => HEROES[a].diff - HEROES[b].diff);
+    const rec = firstMatch && S.me >= 0 && !S.pk?.[S.me]?.[1] ? starters.find(k => want.includes(HEROES[k].role)) || starters[0] || '' : '';
     const tile = k => { const H2 = HEROES[k], t = takenBy(k) != null;
-      return `<button type="button" class="bc-pc${k === cur ? ' sel' : ''}${t ? ' taken' : ''}${canUse(k) ? '' : ' lockd'}" data-a="hov" data-k="${k}"${t || locked ? ' disabled' : ''} style="--el:${EL_COL[H2.el]}">${petImg({ sp: k, lv: 20 }, 64, 'bc-ppi')}<b>${esc(petN(k))}</b><small><span class="bc-nw"><i class="bc-eld"></i>${esc(ln(ELN[H2.el]))} ·</span> <span class="bc-nw">${esc(ln(ROLE_N[H2.role]))}</span></small>${H2.diff === 1 && !t && !tag(k) ? `<em class="bc-badge easy">${L('Easy', 'Łatwy')}</em>` : ''}${t ? `<em class="bc-badge bot">${L('Taken', 'Zajęty')}</em>` : ''}${tag(k)}${!t && counters(k) ? `<em class="bc-badge ctr" title="${L('Beats a pet they locked', 'Bije zwierzaka, którego wybrali')}">⚔️</em>` : ''}</button>`; };
+      return `<button type="button" class="bc-pc${k === cur ? ' sel' : ''}${t ? ' taken' : ''}${canUse(k) ? '' : ' lockd'}" data-a="hov" data-k="${k}"${t || locked ? ' disabled' : ''} style="--el:${EL_COL[H2.el]}">${petImg({ sp: k, lv: 20 }, 64, 'bc-ppi')}<b>${esc(petN(k))}</b><small><span class="bc-nw"><i class="bc-eld"></i>${esc(ln(ELN[H2.el]))} ·</span> <span class="bc-nw">${esc(ln(ROLE_N[H2.role]))}</span></small>${k === rec ? `<em class="bc-badge rec">${L('Try me', 'Polecany')}</em>` : H2.diff === 1 && !t && !tag(k) ? `<em class="bc-badge easy">${L('Easy', 'Łatwy')}</em>` : ''}${t ? `<em class="bc-badge bot">${L('Taken', 'Zajęty')}</em>` : ''}${tag(k)}${!t && counters(k) ? `<em class="bc-badge ctr" title="${L('Beats a pet they locked', 'Bije zwierzaka, którego wybrali')}">⚔️</em>` : ''}</button>`; };
     const can = all.filter(canUse), cant = all.filter(k => !canUse(k));
     const grid = (can.length ? `<h4 class="bc-gh">${L('Ready to play', 'Gotowe do gry')} <small>${can.length}</small></h4>` + can.map(tile).join('') : '')
       + (cant.length ? `<h4 class="bc-gh lockd">🔒 ${L('Raise one on Pet Farm to play it here', 'Wyhoduj na Farmie, żeby tu nim grać')} <small>${cant.length}</small></h4>` + cant.map(tile).join('') : '');
@@ -1007,7 +1040,7 @@ export function mount(app, ctx) {
     else if (a === 'stab') { shopTab = b.dataset.k; sfx.click(); renderShop(); }
     else if (a === 'charm') { ctx.act({ t: 'buy', k: 'charm', el: b.dataset.el }); pickElOpen = false; renderShop(); snd.acorn(); sfx.set(); }
     else if (a === 'item') { if (!(my?.home || my?.down > 0)) { ctx.toast(L('Walk home to sell', 'Wróć do domu, żeby sprzedać')); return; } const i = +b.dataset.i, k = my.items[i]; if (!k) return; if (b.classList.contains('sure')) { ctx.act({ t: 'sell', i }); sfx.pop(); } else { root.querySelectorAll('.bc-it.sure').forEach(x => x.classList.remove('sure')); b.classList.add('sure'); ctx.toast(L(`Click again to sell ${ln(ITEMS[k].n)} for ${Math.round(ITEMS[k].cost * .7)}`, `Kliknij jeszcze raz, by sprzedać: ${ln(ITEMS[k].n)} za ${Math.round(ITEMS[k].cost * .7)}`)); } }
-    else if (a === 'guide') { guideOn = false; LS.set('bc_guide', 'off'); drawCoach(); }
+    else if (a === 'guide') { guideOn = !guideOn; LS.set('bc_guide', guideOn ? 'on' : 'off'); gTat = 0; drawCoach(); }
     else if (a === 'team') { sfx.click(); ctx.act({ t: 'team', v: b.dataset.v }); }
     else if (a === 'ready') { sfx.click(); ctx.act({ t: 'ready', v: !S.ready?.[S.me] }); }
     else if (a === 'role') { sfx.click(); roleFilter = b.dataset.v; renderPre(); }
