@@ -71,6 +71,9 @@ export function createScene(canvas, { onFrame } = {}) {
   const M = c => flat(c);
   const box = (p, w, h, d, c, x, y, z) => put(p, new THREE.BoxGeometry(w, h, d), M(c), x, y, z);
   const cyl = (p, a, b, h, c, x, y, z, n = 8) => put(p, new THREE.CylinderGeometry(a, b, h, n), M(c), x, y, z);
+  // ground heights (tops) of the flat layers, so no two of them ever share a plane
+  const GY = { patch: .005, patch2: .009, shore: .035, edge: .035, dirt: .0475, sand: .05, wear: .052, water: .06 };
+  const onSand = (x, z) => (x / 10) ** 2 + ((z + 12.6) / 3.4) ** 2 < 1.04;
   const inIsle = (x, z, k = 1) => ((x - ISLE.x) / ISLE.rx) ** 2 + ((z - ISLE.z) / ISLE.rz) ** 2 < k;
   // the lawn: an oval slab with an earth band and a rocky point underneath
   const lawn = cyl(world, 1, 1, .5, SL.grass, ISLE.x, -.25, ISLE.z, 48); lawn.scale.set(ISLE.rx, 1, ISLE.rz);
@@ -99,10 +102,24 @@ export function createScene(canvas, { onFrame } = {}) {
     m.scale.setScalar(s); m.position.set(x, y - b.min.y * s, z); m.rotation.y = ry; world.add(m); props.push(m); return m;
   };
   deco('barn', HILL.x, HILL.z - .2, 2.1, .3, 1.2);
-  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; if (Math.abs(wrapA(a - Math.PI / 2)) < .35) continue; box(world, .1, .5, .1, '#c98a52', HILL.x + Math.cos(a) * (HILL.r + .5), .25, HILL.z + Math.sin(a) * (HILL.r * .85 + .5)); }
+  // the paddock fence: posts with two rails between them, open at the front, never on a stone
+  { const post = i => { const a = i / 18 * Math.PI * 2; return Math.abs(wrapA(a - Math.PI / 2)) < .4 ? null : [HILL.x + Math.cos(a) * (HILL.r + .5), HILL.z + Math.sin(a) * (HILL.r * .85 + .5)]; };
+    const okP = q => q && NODES.every(n => Math.hypot(n.x - q[0], n.z - q[1]) > SR + .45);
+    for (let i = 0; i < 18; i++) { const a = post(i), b = post((i + 1) % 18); if (!okP(a)) continue; box(world, .1, .52, .1, '#a8703e', a[0], .26, a[1]); box(world, .13, .04, .13, '#8a5a32', a[0], .53, a[1]);
+      if (!okP(b)) continue; const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), ry = Math.atan2(dx, dz);
+      for (const y of [.2, .4]) box(world, .05, .07, l, y > .3 ? '#c98a52' : '#b9794a', (a[0] + b[0]) / 2, y, (a[1] + b[1]) / 2).rotation.y = ry; } }
   deco('haybale', HILL.x - 2.2, HILL.z + 2.3, .55, .4); deco('windmill', -3.5, -6.8, 2.6, .5);
   // the cliff on the east coast, with a lighthouse
-  for (let i = 0; i < 10; i++) { const a = -.75 + i * .17, x = ISLE.x + Math.cos(a) * ISLE.rx * .97, z = ISLE.z + Math.sin(a) * ISLE.rz * .97; const r = put(world, new THREE.DodecahedronGeometry(.7 + (i % 3) * .35, 0), M(i % 2 ? '#a9a39b' : '#958e86'), x, .35, z); r.rotation.set(i, i * 2, 0); }
+  // the rocks stand fully on the lawn (Kuba's rule: island props stay inside the lawn), measured by their own size,
+  // and leave the stream's mouth open for the waterfall
+  { const ROCK = [SL.rock || '#958e86', '#a9a39b', '#8a837c'];
+    for (let i = 0; i < 12; i++) { const a = -.8 + i * .145, rr = .55 + (i % 3) * .28, ca = Math.cos(a), sa = Math.sin(a);
+      let k = .99; while (k > .8 && !inIsle(ISLE.x + ca * (ISLE.rx * k + rr * 1.1), ISLE.z + sa * (ISLE.rz * k + rr * 1.1), .985)) k -= .005;
+      const x = ISLE.x + ca * ISLE.rx * k, z = ISLE.z + sa * ISLE.rz * k; if (Math.abs(z - STREAM_Z) < rr + .7) continue;
+      const r = put(world, new THREE.DodecahedronGeometry(rr, 0), M(ROCK[i % 3]), x, rr * .45, z); r.rotation.set(i, i * 2, 0); r.scale.y = .85;
+      const s2 = rr * .45; put(world, new THREE.DodecahedronGeometry(s2, 0), M(ROCK[(i + 1) % 3]), x - ca * (rr + s2 * .6), s2 * .4, z - sa * (rr + s2 * .6) + (i % 2 ? .3 : -.3)).rotation.set(i * 3, i, 1);
+      if (!snowy && i % 2) { const m = put(world, new THREE.SphereGeometry(rr * .55, 7, 3, 0, 6.2832, 0, 1.5708), M(SL.patch), x - ca * .1, rr * .8, z); m.scale.y = .4; } // a cushion of moss on top
+      else if (snowy) { const m = put(world, new THREE.SphereGeometry(rr * .6, 7, 3, 0, 6.2832, 0, 1.5708), M('#f4f8fc'), x, rr * .78, z); m.scale.y = .35; } } }
   deco('lighthouse', 21.6, -3.4, 4.2, -.6);
   // the beach: palms and a picnic blanket
   const palm = (x, z) => { const t = new THREE.Group(); t.position.set(x, 0, z); const tr = cyl(t, .1, .16, 1.8, '#c98a52', 0, .9, 0, 6); tr.rotation.z = .12;
@@ -111,7 +128,7 @@ export function createScene(canvas, { onFrame } = {}) {
   // little islets floating offshore
   for (let i = 0; i < 9; i++) { const a = i * .72 + .3, r = 1.45 + (i % 3) * .2, x = ISLE.x + Math.cos(a) * ISLE.rx * r, z = ISLE.z + Math.sin(a) * ISLE.rz * r, y = -2 - (i % 4) * 1.2;
     cyl(world, 1.4 + (i % 2), 1.1 + (i % 2), .5, SL.grass, x, y, z, 9); put(world, new THREE.ConeGeometry(1.1 + (i % 2), 1.8, 7), M(SL.rock || '#857a72'), x, y - 1.15, z).rotation.x = Math.PI;
-    const t = new THREE.Group(); (snowy ? SP.snowpine : PROPS.tree)(t, 1.1); t.position.set(x, y + .25, z); world.add(t); }
+    const t = new THREE.Group(); ({ winter: SP.snowpine, spring: SP.blossom, autumn: SP.autumntree, halloween: SP.autumntree }[season] || PROPS.tree)(t, 1.1); t.position.set(x, y + .25, z); world.add(t); }
 
   // ---------- the trail: stones, the dirt between them, bridges and signposts ----------
   const P = NODES.map(n => new THREE.Vector3(n.x, SY, n.z)), START = new THREE.Vector3();
@@ -120,6 +137,12 @@ export function createScene(canvas, { onFrame } = {}) {
   const icons = new THREE.Group(); scene.add(icons); let iconYaw = 99; const iconAt = new Map();
   const ICON_GEO = new THREE.PlaneGeometry(SR * 1.42, SR * 1.42), iconMats = new Map();
   const iconMat = kind => { if (!iconMats.has(kind)) iconMats.set(kind, new THREE.MeshStandardMaterial({ map: stoneIcon(kind), transparent: true, roughness: .95, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); return iconMats.get(kind); };
+  // how far a bridge runs either side of where the path crosses the stream (at d along a path l long): the stream's banks, but never onto a stone
+  const span = (d, l) => [Math.max(-.75, -(d - SR - .16)), Math.min(.75, l - d - SR - .16)];
+  // a plank boardwalk from stone to stone across the beach: two runners and planks across them
+  const boardwalk = (x, z, len, a) => { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = a; world.add(g);
+    for (const sx of [-.24, .24]) box(g, .07, .05, len, '#8a5a32', sx, GY.sand + .025, 0);
+    const np = Math.max(1, Math.round(len / .22)); for (let k = 0; k < np; k++) box(g, .62, .035, len / np - .04, k % 2 ? '#c98a52' : '#d49a62', 0, GY.sand + .067, -len / 2 + (k + .5) * len / np); };
   NODES.forEach((n, i) => {
     const kind = n.kind, top = STONE[kind] || '#ffd36b';
     const g = new THREE.Group(); g.position.set(n.x, 0, n.z); g.rotation.y = i * .7; world.add(g);
@@ -134,13 +157,16 @@ export function createScene(canvas, { onFrame } = {}) {
       // a dirt path with a darker edge from stone to stone (cut where a bridge crosses the stream)
       { const dx = b.x - n.x, dz = b.z - n.z, l = Math.hypot(dx, dz), a = Math.atan2(dx, dz), cross = n.x > 3 && (n.z - STREAM_Z) * (b.z - STREAM_Z) < 0;
         const seg = (t0, t1) => { const len = (t1 - t0) * l; if (len < .05) return; const x = n.x + dx * (t0 + t1) / 2, z = n.z + dz * (t0 + t1) / 2;
-          box(world, .74, .03, len, DIRT_EDGE, x, .02, z).rotation.y = a; box(world, .5, .035, len, DIRT, x, .03, z).rotation.y = a; };
+          if (onSand(n.x, n.z) || onSand(b.x, b.z)) { boardwalk(x, z, len, a); return; } // on the beach a plank boardwalk (dirt would sink under the sand)
+          box(world, .74, .03, len, DIRT_EDGE, x, GY.edge - .015, z).rotation.y = a; box(world, .5, .035, len, DIRT, x, GY.dirt - .0175, z).rotation.y = a; };
         const e0 = (SR + .1) / l, e1 = 1 - e0;
-        if (!cross) seg(e0, e1); else { const tc = (STREAM_Z - n.z) / dz, h = .85 / l; seg(e0, Math.max(e0, tc - h)); seg(Math.min(e1, tc + h), e1); } }
-      if (n.x > 3 && (n.z - STREAM_Z) * (b.z - STREAM_Z) < 0) { const t = (STREAM_Z - n.z) / (b.z - n.z), x = lerp(n.x, b.x, t);
-        const br = new THREE.Group(); br.position.set(x, .12, STREAM_Z); br.rotation.y = Math.atan2(b.x - n.x, b.z - n.z); world.add(br);
-        for (let k = 0; k < 5; k++) box(br, .9, .07, .26, k % 2 ? '#b07a4a' : '#c98a52', 0, 0, -.6 + k * .3);
-        for (const sx of [-.48, .48]) box(br, .06, .3, 1.5, '#8a5a32', sx, .15, 0); } }
+        if (!cross) seg(e0, e1); else { const tc = (STREAM_Z - n.z) / dz, [lo, hi] = span(tc * l, l); seg(e0, Math.max(e0, tc + lo / l)); seg(Math.min(e1, tc + hi / l), e1); } }
+      if (n.x > 3 && (n.z - STREAM_Z) * (b.z - STREAM_Z) < 0) { const t = (STREAM_Z - n.z) / (b.z - n.z), x = lerp(n.x, b.x, t), l = Math.hypot(b.x - n.x, b.z - n.z), [lo, hi] = span(t * l, l), len = hi - lo, mid = (lo + hi) / 2;
+        // the bridge spans the stream and stops short of the stones on either side (it used to run under them)
+        const br = new THREE.Group(); br.position.set(x, 0, STREAM_Z); br.rotation.y = Math.atan2(b.x - n.x, b.z - n.z); world.add(br);
+        const np = Math.max(3, Math.round(len / .28)); for (let k = 0; k < np; k++) box(br, .9, .07, len / np - .03, k % 2 ? '#b07a4a' : '#c98a52', 0, .11, mid - len / 2 + (k + .5) * len / np);
+        for (const sx of [-.48, .48]) { box(br, .06, .05, len, '#8a5a32', sx, .3, mid); for (const z of [lo + .06, hi - .06]) box(br, .08, .32, .08, '#8a5a32', sx, .16, z); }
+        for (const sx of [-.3, .3]) box(br, .08, .06, len, '#7a4c2a', sx, .05, mid); } }
   });
   // a Pet Farm prop beside every special stone, on the side away from the trail's middle
   const sideOf = i => { const n = NODES[i], prev = NODES.findIndex(m => m.next.includes(i)), a = NODES[prev >= 0 ? prev : i], b = NODES[n.next[0]];
@@ -164,7 +190,7 @@ export function createScene(canvas, { onFrame } = {}) {
     cyl(g, MR + .15, MR + .25, .14, snowy ? '#9aa6b6' : '#8d867e', 0, .06, 0, 18); cyl(g, MR + .1, MR + .1, .05, '#fff6e2', 0, .135, 0, 18); cyl(g, MR, MR + .02, .08, '#ff9fc8', 0, .14, 0, 18);
     for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; cyl(g, .07, .07, .05, k % 2 ? '#ffffff' : '#ffd36b', Math.cos(a) * (MR - .25), .2, Math.sin(a) * (MR - .25), 6); }
     // an arch with a striped banner at the back (away from the camera, so it never stands in front of the line-up)
-    const ag = new THREE.Group(); ag.position.set(START.x, 0, START.z - MR - .05); world.add(ag);
+    const ag = new THREE.Group(); ag.position.set(START.x, 0, START.z - MR + .55); world.add(ag);
     for (const sx of [-1.05, 1.05]) cyl(ag, .08, .09, 1.6, '#c98a52', sx, .8, 0, 6);
     box(ag, 2.3, .34, .1, '#ff6f9a', 0, 1.55, 0); for (let k = 0; k < 5; k++) box(ag, .3, .36, .11, '#ffffff', -.8 + k * .4, 1.55, 0);
     for (const sx of [-1.05, 1.05]) put(ag, new THREE.ConeGeometry(.13, .3, 6), M('#ffd36b'), sx, 1.75, 0);
@@ -178,12 +204,91 @@ export function createScene(canvas, { onFrame } = {}) {
   const notStream = (x, z) => x < POND.x + POND.rx - .5 || Math.abs(z - STREAM_Z) > .9;
   const fl = SL.petals || ['#ff8fab', '#ffffff', '#ffd84a', '#b994f0'];
   let nfl = 0; for (let i = 0; i < 800 && nfl < (few ? 60 : 140); i++) { const x = ISLE.x + (hash(i, 31) - .5) * ISLE.rx * 1.9, z = ISLE.z + (hash(i, 32) - .5) * ISLE.rz * 1.9; if (!clearOf(x, z, .9) || !notStream(x, z)) continue; nfl++;
-    put(world, new THREE.IcosahedronGeometry(.09, 0), M(fl[i % fl.length]), x, .08, z); }
+    const h = .1 + hash(i, 33) * .08; cyl(world, .012, .012, h, '#4f9e48', x, h / 2, z, 4); // a stalk, a flat blossom and a yellow middle
+    put(world, new THREE.IcosahedronGeometry(.085, 0), M(fl[i % fl.length]), x, h + .02, z).scale.y = .5; put(world, new THREE.IcosahedronGeometry(.035, 0), M('#ffd84a'), x, h + .055, z); }
   if (snowy) for (const [x, z] of [[-2.5, 6.5], [5.5, 4], [-5, -8.5]]) if (clearOf(x, z, 1.2)) { const g = new THREE.Group(); SP.snowman(g, 1.1); g.position.set(x, 0, z); g.rotation.y = -.4; world.add(g); }
   for (let i = 0; i < 14; i++) { const x = -20 + hash(i, 41) * 13, z = -9 + hash(i, 42) * 18; if (!clearOf(x, z, 1)) continue; const g = new THREE.Group(); (snowy ? SP.snowrock : PROPS.shroom)(g, 1.3); g.position.set(x, 0, z); world.add(g); }
   for (let i = 0; i < 10; i++) { const x = ISLE.x + (hash(i, 51) - .5) * 40, z = ISLE.z + (hash(i, 52) - .5) * 28; if (!clearOf(x, z, 1.4) || !notStream(x, z)) continue; const g = new THREE.Group(); (snowy ? SP.snowbush : PROPS.bush)(g, 1.4); g.position.set(x, 0, z); world.add(g); }
+  dressUp();
   lightBulbs(world); bake(world);
   const ground = mergeStatic(world, .05); scene.add(ground);
+  scene.add(...littleThings());
+
+  // ---------- the detail pass (2026-11-30): the pond's edge, the stream's waterfall, the beach, lamps, the meadow ----------
+  function dressUp() {
+    const REED = snowy ? ['#b9a27a', '#a8916a'] : ['#4f9e48', '#5fb04a', '#6dbb4f'], CAT = snowy ? '#8a6a48' : '#7a4c2a';
+    const stoneNear = (x, z, r) => NODES.some(n => Math.hypot(n.x - x, n.z - z) < SR + r);
+    // reeds and cattails in clumps round the pond, stones on its shore (open toward the stream and the meadow)
+    for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2 + .2, x = POND.x + Math.cos(a) * (POND.rx + .1), z = POND.z + Math.sin(a) * (POND.rz + .1);
+      if (Math.abs(wrapA(a)) < .45 || Math.abs(wrapA(a - Math.PI / 2)) < .6 || stoneNear(x, z, .6)) continue;
+      if (i % 3 === 2) { const r = .14 + hash(i, 91) * .1; put(world, new THREE.DodecahedronGeometry(r, 0), M(i % 2 ? '#a9a39b' : '#8f8a84'), x, r * .4, z).rotation.set(i, i * 2, 0); put(world, new THREE.DodecahedronGeometry(r * .6, 0), M('#b9b4ad'), x + .2, r * .25, z + .12).rotation.set(i, 1, 2); continue; }
+      for (let k = 0; k < 5; k++) { const ox = (hash(i * 7 + k, 92) - .5) * .4, oz = (hash(i * 7 + k, 93) - .5) * .3, h = .32 + hash(i * 7 + k, 94) * .3;
+        const st = cyl(world, .014, .02, h, REED[k % REED.length], x + ox, h / 2, z + oz, 4); st.rotation.set((hash(k, i) - .5) * .25, 0, (hash(i, k) - .5) * .25);
+        if (k % 2 === 0) cyl(world, .035, .035, .1, CAT, x + ox, h + .02, z + oz, 6); } }
+    // a little jetty into the pond with a rowboat tied up beside it (on the ice in winter)
+    { const g = new THREE.Group(); g.position.set(-2.1, 0, POND.z - POND.rz - .3); world.add(g);
+      for (let k = 0; k < 6; k++) box(g, .7, .05, .2, k % 2 ? '#c98a52' : '#b9794a', 0, .14, .1 + k * .24);
+      for (const sx of [-.3, .3]) for (const z of [.15, 1.3]) cyl(g, .045, .05, .32, '#8a5a32', sx, .07, z, 6);
+      const boat = new THREE.Group(); boat.position.set(.85, GY.water, 1.25); boat.rotation.y = .35; g.add(boat);
+      // a little red rowboat: hull, a pointed bow, a cream inside and a seat
+      box(boat, .74, .16, .4, '#e5543b', 0, .04, 0); const bow = put(boat, new THREE.CylinderGeometry(.2, .2, .16, 3), M('#e5543b'), .37, .04, 0); bow.rotation.y = Math.PI; bow.scale.set(1.15, 1, 1);
+      box(boat, .62, .02, .3, '#fff1dc', -.02, .125, 0); box(boat, .1, .04, .4, '#c98a52', .05, .14, 0); }
+    // lily pads with a notch, some with a flower (summer and spring only)
+    if (!snowy) for (let i = 0; i < 9; i++) { const a = i * .83 + .4, r = .35 + (i % 3) * .2, x = POND.x + Math.cos(a) * POND.rx * r, z = POND.z + Math.sin(a) * POND.rz * r;
+      const m = put(world, new THREE.CylinderGeometry(.26 + (i % 2) * .08, .26 + (i % 2) * .08, .02, 9, 1, false, .5, 5.6), M(i % 2 ? '#5fb356' : '#4f9e48'), x, GY.water + .01 + (i % 3) * .003, z); m.rotation.y = i * 1.9;
+      if (i % 3 === 0) { put(world, new THREE.IcosahedronGeometry(.08, 0), M(i % 2 ? '#ffffff' : '#ffb3cf'), x, GY.water + .07, z).scale.y = .6; put(world, new THREE.IcosahedronGeometry(.03, 0), M('#ffd84a'), x, GY.water + .11, z); } }
+    // the stream: stones along both banks, and a waterfall where it runs off the island's edge
+    const x0 = POND.x + POND.rx - .4, x1 = ISLE.x + ISLE.rx * .99;
+    for (let x = x0 + .8, i = 0; x < x1 - .6; x += .7 + hash(i, 95) * 1.1, i++) { const sd = i % 2 ? 1 : -1, z = STREAM_Z + sd * (.52 + hash(i, 96) * .1);
+      if (stoneNear(x, z, .5) || NODES.some((n, j) => n.next.some(q => { const b = NODES[q]; return (n.z - STREAM_Z) * (b.z - STREAM_Z) < 0 && Math.abs(lerp(n.x, b.x, (STREAM_Z - n.z) / (b.z - n.z)) - x) < 1; }))) continue;
+      const r = .1 + hash(i, 97) * .08; put(world, new THREE.DodecahedronGeometry(r, 0), M(i % 3 ? '#a9a39b' : '#8f8a84'), x, r * .4, z).rotation.set(i, i, 1); }
+    { const xe = ISLE.x + ISLE.rx * Math.sqrt(Math.max(0, 1 - ((STREAM_Z - ISLE.z) / ISLE.rz) ** 2)), fall = snowy ? '#dff2ff' : '#7fd3f5';
+      box(world, .1, 3.2, .58, fall, xe + .03, -1.55, STREAM_Z); box(world, .04, 3.2, .2, '#ffffff', xe + .09, -1.6, STREAM_Z - .08); box(world, .04, 2.4, .12, '#ffffff', xe + .09, -1.4, STREAM_Z + .16);
+      if (!snowy) for (let k = 0; k < 4; k++) put(world, new THREE.IcosahedronGeometry(.16 + k * .03, 0), M('#ffffff'), xe + .12 + (k % 2) * .1, -3.15 + (k % 2) * .1, STREAM_Z + (k - 1.5) * .2); }
+    // the beach: shells and starfish, a sandcastle and driftwood, never on the boardwalk
+    const onWalk = (x, z) => NODES.some(n => n.next.some(q => { const b = NODES[q]; if (!onSand(n.x, n.z) && !onSand(b.x, b.z)) return false; const dx = b.x - n.x, dz = b.z - n.z, t = Math.max(0, Math.min(1, ((x - n.x) * dx + (z - n.z) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - n.x - dx * t, z - n.z - dz * t) < .75; }));
+    const free = (x, z, r) => onSand(x, z) && (x / 10) ** 2 + ((z + 12.6) / 3.4) ** 2 < .85 && !onWalk(x, z) && !stoneNear(x, z, r + .3);
+    for (let i = 0, n = 0; i < 300 && n < 18; i++) { const x = (hash(i, 101) - .5) * 19, z = -12.6 + (hash(i, 102) - .5) * 6.4; if (!free(x, z, .2)) continue; n++;
+      if (n % 3 === 0) { const st = new THREE.Shape(); for (let k = 0; k < 10; k++) { const r = k % 2 ? .05 : .14, a = k / 10 * Math.PI * 2; k ? st.lineTo(Math.cos(a) * r, Math.sin(a) * r) : st.moveTo(r, 0); }
+        const m = put(world, new THREE.ExtrudeGeometry(st, { depth: .03, bevelEnabled: false }), M(n % 2 ? '#ff8a4a' : '#ff9fb8'), x, GY.sand + .03, z); m.rotation.set(-Math.PI / 2, 0, i); }
+      else { const m = put(world, new THREE.SphereGeometry(.08, 7, 3, 0, Math.PI * 2, 0, Math.PI / 2), M(['#fff1e0', '#ffd0e4', '#ffe9b0'][n % 3]), x, GY.sand - .005, z); m.scale.set(1, .7, 1.2); m.rotation.y = i; } }
+    for (let i = 0, n = 0; i < 200 && n < 2; i++) { const x = (hash(i, 111) - .5) * 15, z = -12.6 + (hash(i, 112) - .5) * 5; if (!free(x, z, 1)) continue; n++;
+      const g = new THREE.Group(); g.position.set(x, GY.sand, z); g.rotation.y = i; world.add(g);
+      if (n === 1) { const SC = snowy ? '#f4f8fc' : '#e9c77e'; box(g, .5, .22, .5, SC, 0, .11, 0); for (const [cx, cz] of [[-.25, -.25], [.25, -.25], [-.25, .25], [.25, .25]]) { cyl(g, .09, .1, .32, SC, cx, .16, cz, 6); put(g, new THREE.ConeGeometry(.1, .14, 6), M(SC), cx, .39, cz); }
+        cyl(g, .12, .14, .22, SC, 0, .33, 0, 6); cyl(g, .008, .008, .25, '#8a5a32', 0, .56, 0, 3); box(g, .12, .07, .01, '#ff6f9a', .06, .64, 0); }
+      else { const lg = cyl(g, .07, .09, 1.1, '#b9a48a', 0, .07, 0, 6); lg.rotation.z = Math.PI / 2; cyl(g, .03, .04, .3, '#b9a48a', .2, .14, .1, 5).rotation.set(.9, 0, .4); } }
+    // lamp posts beside every fork's signpost and by the start meadow's path: they light up the trail at night
+    const lampAt = (x, z) => { if (stoneNear(x, z, .35) || !inIsle(x, z, .97)) return; const g = new THREE.Group(); PROPS.lamp(g, .85); g.position.set(x, 0, z); world.add(g); };
+    NODES.forEach((n, i) => { if (n.next.length < 2) return; const [ox, oz] = sideOf(i), a = Math.atan2(n.next.length ? NODES[n.next[0]].x - n.x : 1, n.next.length ? NODES[n.next[0]].z - n.z : 1);
+      lampAt(n.x - ox * 1.05 - Math.sin(a) * .55, n.z - oz * 1.05 - Math.cos(a) * .55); });
+    { const dx = NODES[0].x - START.x, dz = NODES[0].z - START.z, l = Math.hypot(dx, dz), m = (MR + .2 + l - SR - .1) / 2; for (const sd of [-1, 1]) lampAt(START.x + dx / l * m - dz / l * .75 * sd, START.z + dz / l * m + dx / l * .75 * sd); }
+    // the start meadow: flower tubs round its back edge
+    for (let k = 0; k < 7; k++) { const a = Math.PI + .5 + k * .36, x = START.x + Math.cos(a) * (MR + .55), z = START.z + Math.sin(a) * (MR + .55);
+      if (stoneNear(x, z, .4) || !inIsle(x, z, .97) || ((x - POND.x) / (POND.rx + .5)) ** 2 + ((z - POND.z) / (POND.rz + .5)) ** 2 < 1) continue;
+      const g = new THREE.Group(); g.position.set(x, 0, z); world.add(g); cyl(g, .2, .16, .24, '#c98a52', 0, .12, 0, 8); cyl(g, .21, .21, .04, '#a8703e', 0, .24, 0, 8);
+      if (snowy) { const c = put(g, new THREE.SphereGeometry(.19, 7, 3, 0, 6.2832, 0, 1.5708), M('#f4f8fc'), 0, .24, 0); c.scale.y = .5; } else { const f = new THREE.Group(); PROPS.flowers(f, .9, fl[k % fl.length]); f.position.y = .22; g.add(f); } }
+  }
+  // tufts of grass over the open lawn and pebbles along the dirt path: two instanced meshes (one draw call each)
+  function littleThings() {
+    const out = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), pos = new THREE.Vector3(), col = new THREE.Color();
+    const lawnC = new THREE.Color(SL.grass), tone = (dl, ds = .05) => lawnC.clone().offsetHSL(0, ds, dl);
+    const TC = snowy ? [new THREE.Color('#c9d6e3'), new THREE.Color('#b8c6d6'), new THREE.Color('#d8e2ec')] : [tone(-.1), tone(-.15, .08), tone(-.06, .1)];
+    const tuftAt = [], peb = [];
+    for (let i = 0, n = 0; i < 5000 && n < (few ? 110 : 260); i++) { const x = ISLE.x + (hash(i, 121) - .5) * ISLE.rx * 1.95, z = ISLE.z + (hash(i, 122) - .5) * ISLE.rz * 1.95;
+      if (!clearOf(x, z, 1) || !notStream(x, z) || onSand(x, z)) continue; n++; const k = 1 + (i % 3);
+      for (let j = 0; j < k; j++) tuftAt.push([x + (hash(i * 3 + j, 123) - .5) * .7, z + (hash(i * 3 + j, 124) - .5) * .7, hash(i * 3 + j, 125)]); }
+    NODES.forEach((n, i) => { for (const j of n.next) { const b = NODES[j], dx = b.x - n.x, dz = b.z - n.z, l = Math.hypot(dx, dz); if (onSand(n.x, n.z) || onSand(b.x, b.z)) continue;
+      for (let d = SR + .3; d < l - SR - .3; d += .45 + hash(i * 9 + j, 126) * .5) { if (hash(i * 31 + d * 7, 127) < .45) continue; const sd = hash(i + d, 128) < .5 ? -1 : 1, o = sd * (.46 + hash(i + d, 129) * .15);
+        const x = n.x + dx / l * d - dz / l * o, z = n.z + dz / l * d + dx / l * o; if (Math.abs(z - STREAM_Z) < .7 && x > POND.x) continue; peb.push([x, z, hash(i + d, 130)]); } } });
+    const inst = (geo, list, mat, fn) => { if (!list.length) return; const mesh = new THREE.InstancedMesh(geo, mat, list.length);
+      list.forEach((p, i) => { fn(p, i); m4.compose(pos, q, sc); mesh.setMatrixAt(i, m4); mesh.setColorAt(i, col); }); mesh.userData.noInk = true; out.push(mesh); };
+    // a tuft: three blades leaning out from one spot
+    const blade = new THREE.ConeGeometry(.045, .26, 3).translate(0, .13, 0), blades = [];
+    for (const [x, z, r] of tuftAt) for (let k = 0; k < 3; k++) blades.push([x, z, r, k]);
+    inst(blade, blades, flat('#ffffff'), ([x, z, r, k], i) => { pos.set(x + Math.cos(k * 2.1 + r * 6) * .04, 0, z + Math.sin(k * 2.1 + r * 6) * .04); q.setFromEuler(e.set(Math.cos(k * 2.1 + r * 6) * .35, r * 6, Math.sin(k * 2.1 + r * 6) * .35)); const s = .7 + r * .6 - k * .1; sc.set(s, s, s); col.copy(TC[(k + Math.floor(r * 3)) % 3]); });
+    inst(new THREE.DodecahedronGeometry(.06, 0), peb, flat('#ffffff'), ([x, z, r]) => { pos.set(x, .02, z); q.setFromEuler(e.set(r * 5, r * 9, r * 3)); sc.set(1 + r * .6, .6, .8 + r * .5); col.set(['#a9a39b', '#bdb6ad', '#8f8a84'][Math.floor(r * 3)]); });
+    return out;
+  }
 
   // ---------- trees: instanced, a solid set and a see-through set ----------
   const KINDS = { winter: [SP.snowpine, SP.snowpine], spring: [SP.blossom, PROPS.tree], summer: [PROPS.tree, PROPS.pine], autumn: [SP.autumntree, PROPS.pine], halloween: [SP.autumntree, SP.spooktree] }[season] || [PROPS.tree, PROPS.pine];
