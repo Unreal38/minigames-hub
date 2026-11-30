@@ -662,7 +662,7 @@ body.night .bc .bc-ab.bc-sm { color: var(--on-paper); }
 .bc .bc-shopb { height: 38px; font-size: 16px; } .bc .bc-shopb b { font-size: 18px; }
 @media (min-width: 761px) and (min-height: 561px) {
   .bc .bc-dock { align-items: center; gap: 0; padding: 10px 14px; }
-  .bc .bc-abs, .bc .bc-bag { margin-left: 14px; padding-left: 14px; border-left: 2px solid var(--card-edge); }
+  .bc .bc-abs, .bc .bc-bag { margin-left: 18px; }
   .bc .bc-abs { align-self: stretch; align-items: center; gap: 9px; }
   .bc .bc-ab.bc-sm:first-of-type, .bc .bc-ab:not(.bc-sm) + .bc-ab.bc-sm { margin-left: 8px; }
   .bc .bc-it { width: 40px; height: 40px; }
@@ -670,5 +670,5 @@ body.night .bc .bc-ab.bc-sm { color: var(--on-paper); }
 @media (max-width: 760px), (max-height: 560px) { .bc .bc-me { grid-template-columns: auto 104px; } .bc .bc-hp { height: 20px; } .bc .bc-hp span { font-size: 12px; line-height: 16px; } .bc .bc-shopb { height: 32px; font-size: 14px; } .bc .bc-shopb b { font-size: 15px; } .bc .bc-ab > b { font-size: 9.5px; } }
 
 /* free camera button: lit while the view is off your pet */
-.bc .bc-camb.on { background: var(--lantern); color: var(--ink); box-shadow: 0 0 0 3px var(--ink); }
-.bc.pre .bc-camb { display: none; }
+.bc .bc-ab.bc-camb.on { background: var(--lantern); color: var(--ink); }
+.bc .bc-ab.bc-camb svg { width: 24px; height: 24px; }

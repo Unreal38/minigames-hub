@@ -147,7 +147,6 @@ export function mount(app, ctx) {
       <div class="tl"><span class="chip bc-score" id="bc-score"></span><span class="chip" id="bc-clock"></span><span class="chip bc-wx" id="bc-wx"></span><span class="chip bc-whale" id="bc-whale"></span></div><div class="bc-snuff" id="bc-snuff" hidden></div>
       <div class="tr"><span class="tcode" id="bc-code"></span>
         <button type="button" class="round" data-a="mute" aria-label="${L('Toggle sound', 'Włącz lub wyłącz dźwięk')}">${sfx.muted ? I.mute : I.sound}</button>
-        <button type="button" class="round bc-camb" data-a="cam" id="bc-camb" aria-pressed="false" aria-label="${L('Free camera', 'Wolna kamera')}" title="${L('Free camera (Y). Space brings it back to your pet.', 'Wolna kamera (Y). Spacja wraca do zwierzaka.')}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg></button>
         <button type="button" class="round" data-a="rules" aria-label="${L('How to play', 'Jak grać')}">?</button>
         <button type="button" class="round" data-a="leave" aria-label="${L('Leave table', 'Odejdź od stołu')}">${I.door}</button></div>
       <div class="shout" id="bc-big" aria-live="assertive"></div>
@@ -220,7 +219,7 @@ export function mount(app, ctx) {
   function camFree(on) {
     cam.free = on; if (on) { cam.x = me.x; cam.z = me.z; } cam.keys.clear(); cam.drag = null;
     scene?.lookAt(on ? cam.x : null, cam.z); root.classList.toggle('camfree', on);
-    const b = $('bc-camb'); if (b) { b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.classList.toggle('on', on); }
+    renderAbs();
     if (on) ctx.toast(touch ? L('Free camera: drag to look around. Tap the button again to follow your pet.', 'Wolna kamera: przeciągnij, żeby się rozejrzeć. Stuknij przycisk ponownie, żeby śledzić zwierzaka.') : L('Free camera: arrows, screen edges or a middle-button drag. Space or Y returns to your pet.', 'Wolna kamera: strzałki, krawędzie ekranu albo przeciąganie środkowym przyciskiem. Spacja lub Y wraca do zwierzaka.'));
   }
   function camMove(dx, dz) { if (!M) return; const lim = M.S - 2; cam.x = Math.max(-lim, Math.min(lim, cam.x + dx)); cam.z = Math.max(-lim, Math.min(lim, cam.z + dz)); scene?.lookAt(cam.x, cam.z); }
@@ -440,7 +439,8 @@ export function mount(app, ctx) {
     const bellB = my.items.includes('basket') ? `<button type="button" class="bc-ab bc-sm" data-k="d" aria-label="${L('Snack Bell', 'Dzwonek')}"><span class="bc-abi">${icon('bell')}</span>${touch ? '' : '<kbd>D</kbd>'}<i class="bc-cd"></i><em class="bc-cdn"></em><span class="bc-tip"><b>${L('Snack Bell', 'Dzwonek')}</b>${L(`${BELL.dmg} damage to a wild or parade pet within ${BELL.r} m.`, `${BELL.dmg} obrażeń dzikiemu lub paradnemu zwierzakowi w promieniu ${BELL.r} m.`)}</span></button>` : '';
     const seedB = my.seeds > 0 ? `<button type="button" class="bc-ab bc-sm" data-k="f" aria-label="${L('Plant a Lantern Seed', 'Posadź nasiono latarenki')}"><span class="bc-abi">${icon('seed')}</span><em class="bc-n">${my.seeds}</em>${touch ? '' : '<kbd>F</kbd>'}<span class="bc-tip"><b>${L('Lantern Seed', 'Nasiono latarenki')}</b>${L('Plants where you point: lights 9 m of fog for 90 s.', 'Sadzi tam, gdzie wskazujesz: rozjaśnia 9 m mgły na 90 s.')}</span></button>` : '';
     const homeB = `<button type="button" class="bc-ab bc-sm bc-home${my.fly > 0 ? ' armed' : ''}" data-k="h" aria-label="${L('Fly home', 'Leć do domu')}"><span class="bc-abi">${icon('home')}</span>${touch ? '' : '<kbd>H</kbd>'}<span class="bc-tip"><b>${L('Fly home', 'Leć do domu')}</b>${L(`Stand still for ${RECALL} s and your pet floats home. Walking, a hit or a power stops it.`, `Stój w miejscu ${RECALL} s, a zwierzak poleci do domu. Ruch, cios albo moc to przerywa.`)}</span></button>`;
-    setHtml($('bc-abs'), ab + bellB + seedB + homeB);
+    const camB = `<button type="button" class="bc-ab bc-sm bc-camb${cam.free ? ' on' : ''}" data-k="y" aria-pressed="${cam.free}" aria-label="${L('Free camera', 'Wolna kamera')}"><span class="bc-abi"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg></span>${touch ? '' : '<kbd>Y</kbd>'}<span class="bc-tip"><b>${L('Free camera', 'Wolna kamera')}</b>${touch ? L('Drag to look around the isle. Tap again to follow your pet.', 'Przeciągnij, żeby rozejrzeć się po wyspie. Stuknij ponownie, żeby śledzić zwierzaka.') : L('Look around the isle with the arrows, the screen edges or a middle-button drag. Space returns to your pet.', 'Rozejrzyj się po wyspie strzałkami, krawędziami ekranu albo przeciągając środkowym przyciskiem. Spacja wraca do zwierzaka.')}</span></button>`;
+    setHtml($('bc-abs'), ab + bellB + seedB + homeB + camB);
   }
   function abIcon(kind) {
     return { dash: '💨', leap: '🦇', hopback: '↩️', heal: '💚', root: '👅', pull: '🪝', blink: '🫧', stomp: '💥', puddle: '💧', triple: '✨', burst: '🎯', ultP: '🌟', ultS: '🛡️', bolt: '🏹', drain: '🦷', scorch: '🔥', chill: '❄️', spin: '🌀', gust: '💨', tuck: '🛡️', cheer: '📣', zoom: '⚡', flare: '☄️', snare: '🪤', mend: '🩹' }[kind] || '✨';
@@ -966,7 +966,7 @@ export function mount(app, ctx) {
   root.addEventListener('pointerdown', e => {
     const b = e.target.closest('.bc-ab'); if (!b) return; e.preventDefault(); e.stopPropagation();
     const k = b.dataset.k;
-    if (k === 'd') { bell(); return; } if (k === 'f') { seed(); return; } if (k === 'h') { flyHome(); return; }
+    if (k === 'd') { bell(); return; } if (k === 'f') { seed(); return; } if (k === 'h') { flyHome(); return; } if (k === 'y') { sfx.click(); camFree(!cam.free); return; }
     if (!touch) { arm(k); return; }
     if (!canAct()) return; if (cdLeft(KI[k]) > 0) { notReady(k); return; }
     const hero = myHero(), sp = AB[abOf(hero, k)];
@@ -1014,7 +1014,6 @@ export function mount(app, ctx) {
     else if (a === 'fxi') { const f = FX[b.dataset.k]; if (f) ctx.toast(`${ln(f.n)}: ${ln(f.d)}`); }
     else if (a === 'hov') { sfx.pop(); pickHover = b.dataset.k; if (!S.may || S.may.includes(pickHover)) ctx.act({ t: 'hov', v: pickHover }); renderPre(); } // a locked pet only shows its card
     else if (a === 'ping') ping(b.dataset.k, true);
-    else if (a === 'cam') { sfx.click(); camFree(!cam.free); }
     else if (a === 'lock') { const k = pickHover || S.pk?.[S.me]?.[0]; if (k && (!S.may || S.may.includes(k))) { ctx.act({ t: 'lock', v: k }); sfx.set(); } }
   });
   root.addEventListener('pointerover', e => { const b = e.target.closest('.btn, .round, .bc-pc, .bc-card'); if (b && !b.disabled && !b.contains(e.relatedTarget)) sfx.hover(); });
