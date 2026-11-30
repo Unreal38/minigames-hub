@@ -10,6 +10,7 @@ import { KIT } from '../public/games/farm/battle.js';
 const fail = m => { console.error('FAIL', m); process.exit(1); };
 const realNow = Date.now; let now = realNow(); Date.now = () => now;
 const ppl = n => Array.from({ length: n }, (_, k) => ({ id: 'p' + k, name: 'P' + k, color: '#ff8fab', av: [k] }));
+const noGuards = G => { for (const e of G.E) if (e.guard) e.dead = 1e9; for (const g of G.gl) g.gw = -1e9; }; // lamp tests that are not about the guards
 const step = (G, ms) => { for (let t = 0; t < ms && G.ph === 'play'; t += 50) { now += 50; bc.fast(G, now); } };
 const toPlay = G => { for (let t = 0; t < PICK_MS + 60000 && G.stage !== 'play'; t += 50) { now += 50; bc.fast(G, now); } if (G.stage !== 'play') fail('never reached play, stuck in ' + G.stage); };
 
@@ -121,12 +122,13 @@ const toPlay = G => { for (let t = 0; t < PICK_MS + 60000 && G.stage !== 'play';
   const me = G.heroOf[0], b = G.map.base[G.tm[0]];
   G.waveAt = now + 1e9; for (const e of G.E) if (e !== me && (e.k === 'h' || e.k === 'c' || e.k === 'w')) e.down = 1e9, e.dead = 1;
   if (bc.act(G, 0, { t: 'home' })) fail('flew home while at home');
-  const out = () => { me.x = 0; me.z = 0; me.moving = false; me.repAt = now; };
+  const out = () => { me.x = 5; me.z = 0; // (the Heart shrine itself is solid)
+    me.moving = false; me.repAt = now; };
   out(); if (!bc.act(G, 0, { t: 'home' })) fail('fly home refused away from home');
   if (!(bc.view(G, 0).my.fly > 0)) fail('view should show the fly-home countdown');
-  step(G, (RECALL - 1) * 1000); if (Math.hypot(me.x, me.z) > .5) fail('flew home too soon');
+  step(G, (RECALL - 1) * 1000); if (Math.hypot(me.x - 5, me.z) > .5) fail('flew home too soon');
   step(G, 1500); if (Math.hypot(me.x - b.x, me.z - b.z) > 9) fail('fly home did not bring the pet home');
-  out(); bc.act(G, 0, { t: 'home' }); step(G, 1000); bc.act(G, 0, { t: 'p', x: .5 * Q, z: 0, f: 0, m: 1 }); step(G, 100);
+  out(); bc.act(G, 0, { t: 'home' }); step(G, 1000); bc.act(G, 0, { t: 'p', x: 5.5 * Q, z: 0, f: 0, m: 1 }); step(G, 100);
   if (me.homeAt) fail('walking should stop flying home');
   out(); me.moving = false; bc.act(G, 0, { t: 'home' }); step(G, 500); me.hp -= 1; bc.act(G, 0, { t: 'c', k: 'q', x: 3 * Q, z: 0 });
   if (me.homeAt) fail('a power should stop flying home');
@@ -173,6 +175,12 @@ const toPlay = G => { for (let t = 0; t < PICK_MS + 60000 && G.stage !== 'play';
   if (v.gl.filter(g => g[1] === (t === 'b' ? 1 : 2)).length < 3) fail('our Lookouts should hold their glades lit at the start');
   // a glade next to one we hold, with no Lookout on it
   G.waveAt = now + 1e9; for (const e of G.E) if (e.k === 'h' && e !== me) e.down = 1e9; // no parades or bots walking in to help
+  { // a lamp's wild guard: no lighting while it stands
+    const i = M.glades.findIndex((q, j) => q.k !== 'home' && G.gl[j].own === '' && M.adj[j].some(k => G.gl[k].own === t)), gd = G.E.find(e => e.guard && e.g === i);
+    if (!gd) fail('a dark lamp next to our light should have a wild guard');
+    if (G.E.some(e => e.guard && (M.glades[e.g].k === 'heart' || M.glades[e.g].k === 'home'))) fail('the Heart and the homes have no guard');
+    me.x = M.glades[i].x + 4; me.z = M.glades[i].z; me.moving = false; step(G, 6000); if (G.gl[i].p !== 0) fail('a guarded lamp should not take light');
+    noGuards(G); }
   const own = i => M.adj[i].filter(j => M.glades[j].k !== 'home' && G.gl[j].own === t).length;
   const okL = M.glades.map((q, i) => i).filter(i => M.glades[i].k !== 'home' && G.gl[i].own === '' && own(i) > 0).sort((a, b) => own(a) - own(b)), ok = okL.length ? okL[0] : -1;
   const far = M.glades.findIndex((q, i) => q.k !== 'home' && G.gl[i].own === '' && !M.adj[i].some(j => G.gl[j].own === t));

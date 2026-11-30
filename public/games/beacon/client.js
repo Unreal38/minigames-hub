@@ -147,6 +147,7 @@ export function mount(app, ctx) {
       <div class="tl"><span class="chip bc-score" id="bc-score"></span><span class="chip" id="bc-clock"></span><span class="chip bc-wx" id="bc-wx"></span><span class="chip bc-whale" id="bc-whale"></span></div><div class="bc-snuff" id="bc-snuff" hidden></div>
       <div class="tr"><span class="tcode" id="bc-code"></span>
         <button type="button" class="round" data-a="mute" aria-label="${L('Toggle sound', 'Włącz lub wyłącz dźwięk')}">${sfx.muted ? I.mute : I.sound}</button>
+        <button type="button" class="round bc-camb" data-a="cam" id="bc-camb" aria-pressed="false" aria-label="${L('Free camera', 'Wolna kamera')}" title="${L('Free camera (Y). Space brings it back to your pet.', 'Wolna kamera (Y). Spacja wraca do zwierzaka.')}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg></button>
         <button type="button" class="round" data-a="rules" aria-label="${L('How to play', 'Jak grać')}">?</button>
         <button type="button" class="round" data-a="leave" aria-label="${L('Leave table', 'Odejdź od stołu')}">${I.door}</button></div>
       <div class="shout" id="bc-big" aria-live="assertive"></div>
@@ -213,9 +214,26 @@ export function mount(app, ctx) {
   }
 
   // ---------- your own walking, every frame ----------
+  // ---------- free camera (Kuba, 2026-11-30): Y or the top-bar button lets the view leave your pet; arrows, the screen
+  // edges, a middle-button drag (a finger drag on phones) move it; Space or the button brings it back ----------
+  const cam = { free: false, x: 0, z: 0, keys: new Set(), drag: null };
+  function camFree(on) {
+    cam.free = on; if (on) { cam.x = me.x; cam.z = me.z; } cam.keys.clear(); cam.drag = null;
+    scene?.lookAt(on ? cam.x : null, cam.z); root.classList.toggle('camfree', on);
+    const b = $('bc-camb'); if (b) { b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.classList.toggle('on', on); }
+    if (on) ctx.toast(touch ? L('Free camera: drag to look around. Tap the button again to follow your pet.', 'Wolna kamera: przeciągnij, żeby się rozejrzeć. Stuknij przycisk ponownie, żeby śledzić zwierzaka.') : L('Free camera: arrows, screen edges or a middle-button drag. Space or Y returns to your pet.', 'Wolna kamera: strzałki, krawędzie ekranu albo przeciąganie środkowym przyciskiem. Spacja lub Y wraca do zwierzaka.'));
+  }
+  function camMove(dx, dz) { if (!M) return; const lim = M.S - 2; cam.x = Math.max(-lim, Math.min(lim, cam.x + dx)); cam.z = Math.max(-lim, Math.min(lim, cam.z + dz)); scene?.lookAt(cam.x, cam.z); }
+  function camStep(dt) {
+    if (cam.free && !inPlay()) { camFree(false); return; } if (!cam.free) return; let dx = 0, dz = 0;
+    if (cam.keys.has('arrowleft')) dx--; if (cam.keys.has('arrowright')) dx++; if (cam.keys.has('arrowup')) dz--; if (cam.keys.has('arrowdown')) dz++;
+    if (!touch && pointer.in && !cam.drag && document.hasFocus()) { const r = canvas.getBoundingClientRect(), E = 14; if (pointer.x < E) dx--; else if (pointer.x > r.width - E) dx++; if (pointer.y < E) dz--; else if (pointer.y > r.height - E) dz++; }
+    if (dx || dz) { const k = 34 * dt / Math.hypot(dx, dz); camMove(dx * k, dz * k); }
+  }
   let lastStep = 0;
   function step() {
     const now = performance.now(), dt = Math.min(.1, lastStep ? (now - lastStep) / 1000 : 1 / 60); lastStep = now;
+    camStep(dt);
     if (!S || !M || !me.on || !inPlay()) { scene?.setMine(null); return; }
     if (!alive()) { me.path = null; me.moving = false; scene?.setMine(null); return; }
     // a power that moves you: play it out exactly as the server does
@@ -576,12 +594,12 @@ export function mount(app, ctx) {
     }
     for (const r2 of rows) { if (KINDS[r2[1]] !== 'h' || (r2[8] & 1)) continue; const x = X(r2[3] / Q), z = Z(r2[4] / Q), mine = r2[0] === myId;
       mc.fillStyle = TEAM_COL[r2[2]]; mc.strokeStyle = mine ? '#ffffff' : '#1d2433'; mc.lineWidth = mine ? 2.4 : 1.2; mc.beginPath(); mc.arc(x, z, mine ? 5 : 4, 0, 7); mc.fill(); mc.stroke(); }
-    if (me.on && inPlay()) { mc.strokeStyle = 'rgba(255,255,255,.75)'; mc.lineWidth = 1; mc.strokeRect(X(me.x) - 14, Z(me.z) - 10, 28, 20); }
+    if (me.on && inPlay()) { mc.strokeStyle = 'rgba(255,255,255,.75)'; mc.lineWidth = 1; mc.strokeRect(X(cam.free ? cam.x : me.x) - 14, Z(cam.free ? cam.z : me.z) - 10, 28, 20); }
     const now = performance.now(); pings = pings.filter(p => now - p.t < 2200);
     for (const p of pings) { const u = ((now - p.t) % 700) / 700; mc.strokeStyle = p.c; mc.lineWidth = 2; mc.globalAlpha = 1 - u; mc.beginPath(); mc.arc(X(p.x), Z(p.z), 4 + u * 10, 0, 7); mc.stroke(); mc.globalAlpha = 1; }
   }
   function miniPoint(e) { const r = mini.getBoundingClientRect(), k = M.S * 2; return { x: (e.clientX - r.left) / r.width * k - M.S, z: (e.clientY - r.top) / r.height * k - M.S }; }
-  mini.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (!M) return; const p = miniPoint(e); if (e.altKey || e.ctrlKey) { ctx.act({ t: 'ping', k: 'go', x: Math.round(p.x), z: Math.round(p.z) }); return; } walkTo(p.x, p.z); });
+  mini.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (!M) return; const p = miniPoint(e); if (cam.free && e.button === 2) { camMove(p.x - cam.x, p.z - cam.z); return; } if (e.altKey || e.ctrlKey) { ctx.act({ t: 'ping', k: 'go', x: Math.round(p.x), z: Math.round(p.z) }); return; } walkTo(p.x, p.z); });
 
   // ---------- the shop ----------
   let shopEl = null;
@@ -907,21 +925,28 @@ export function mount(app, ctx) {
     if (!scene || !S) return; const p = local(e); pointer = { ...p, in: true };
     if (e.button === 2 && armed) { disarm(); return; }
     if (armed && e.button === 0) { const g = scene.ground(p.x, p.y); if (g) cast(armed, g.x, g.z); return; }
+    if (cam.free && (e.button === 1 || e.pointerType === 'touch')) { e.preventDefault(); cam.drag = { id: e.pointerId, g: scene.ground(p.x, p.y), sx: p.x, sy: p.y, moved: false, tap: e.pointerType === 'touch' }; canvas.setPointerCapture?.(e.pointerId); return; }
     if (e.button !== 0 && e.button !== 2) return;
     orderAt(p.x, p.y); held = e.pointerId + 1; heldAt = performance.now(); canvas.setPointerCapture?.(e.pointerId);
   });
   canvas.addEventListener('pointermove', e => { const p = local(e); pointer = { ...p, in: true };
+    if (cam.drag && e.pointerId === cam.drag.id) { if (Math.hypot(p.x - cam.drag.sx, p.y - cam.drag.sy) > 10) cam.drag.moved = true;
+      if (cam.drag.moved && cam.drag.g) { const g = scene.ground(p.x, p.y); if (g) camMove(cam.drag.g.x - g.x, cam.drag.g.z - g.z); } return; }
     if (held && !touch && performance.now() - heldAt > 160 && !me.tgt) { heldAt = performance.now(); const g = scene?.ground(p.x, p.y); if (g) walkTo(g.x, g.z, true); } });
-  const unhold = () => { held = 0; };
+  const unhold = e => { held = 0; const d = cam.drag; if (d && (!e || e.pointerId === d.id)) { cam.drag = null; if (d.tap && !d.moved && e?.type === 'pointerup') orderAt(d.sx, d.sy); } }; // a finger tap in free camera still walks
   canvas.addEventListener('pointerup', unhold); canvas.addEventListener('pointercancel', unhold);
   canvas.addEventListener('pointerleave', () => { pointer.in = false; hoverId = 0; scene?.hover(0); root.classList.remove('foe'); });
   canvas.draggable = false; for (const ev of ['dragstart', 'selectstart', 'contextmenu']) canvas.addEventListener(ev, e => e.preventDefault());
+  canvas.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); }); mini.addEventListener('contextmenu', e => e.preventDefault());
 
   const onKey = e => {
     if (e.target.closest?.('input, textarea, select') || e.type !== 'keydown' || e.repeat || e.ctrlKey || e.metaKey) return;
     const k = e.key.toLowerCase();
     if (S?.stage === 'pick' && k === 'enter') { const b = root.querySelector('[data-a="lock"]:not([disabled])'); if (b) { b.click(); e.preventDefault(); } return; }
     if (!inPlay() || S.me < 0) return;
+    if (k === 'y') { camFree(!cam.free); e.preventDefault(); return; }
+    if (k === ' ' && cam.free) { camFree(false); e.preventDefault(); return; }
+    if (cam.free && k.startsWith('arrow')) { cam.keys.add(k); e.preventDefault(); return; }
     if (k === 'b') { openShop(); e.preventDefault(); return; }
     if (k === 'escape') { if (armed) disarm(); else if (!$('bc-shop').hidden) openShop(false); return; }
     if (k === 'q' || k === 'e' || k === 'r') { arm(k); e.preventDefault(); return; }
@@ -931,9 +956,9 @@ export function mount(app, ctx) {
     if (k === 'h') { flyHome(); e.preventDefault(); return; }
     if (k === '1' || k === '2' || k === '3') { ping(['go', 'care', 'help'][+k - 1]); return; }
   };
-  const onKeyUp = e => { if (castStyle !== 'release' || !armed || e.key.toLowerCase() !== armed) return; const p = aimPoint(); cast(armed, p.x, p.z); };
+  const onKeyUp = e => { cam.keys.delete(e.key.toLowerCase()); if (castStyle !== 'release' || !armed || e.key.toLowerCase() !== armed) return; const p = aimPoint(); cast(armed, p.x, p.z); };
   addEventListener('keydown', onKey); addEventListener('keyup', onKeyUp);
-  const onBlur = () => { held = 0; };
+  const onBlur = () => { held = 0; cam.keys.clear(); cam.drag = null; };
   addEventListener('blur', onBlur);
 
   // phones: drag from a power button to aim, let go to cast; a quick tap aims at the nearest foe
@@ -989,6 +1014,7 @@ export function mount(app, ctx) {
     else if (a === 'fxi') { const f = FX[b.dataset.k]; if (f) ctx.toast(`${ln(f.n)}: ${ln(f.d)}`); }
     else if (a === 'hov') { sfx.pop(); pickHover = b.dataset.k; if (!S.may || S.may.includes(pickHover)) ctx.act({ t: 'hov', v: pickHover }); renderPre(); } // a locked pet only shows its card
     else if (a === 'ping') ping(b.dataset.k, true);
+    else if (a === 'cam') { sfx.click(); camFree(!cam.free); }
     else if (a === 'lock') { const k = pickHover || S.pk?.[S.me]?.[0]; if (k && (!S.may || S.may.includes(k))) { ctx.act({ t: 'lock', v: k }); sfx.set(); } }
   });
   root.addEventListener('pointerover', e => { const b = e.target.closest('.btn, .round, .bc-pc, .bc-card'); if (b && !b.disabled && !b.contains(e.relatedTarget)) sfx.hover(); });

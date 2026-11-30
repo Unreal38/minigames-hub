@@ -207,6 +207,8 @@ export const BAG = 5, SEEDS_MAX = 3, WARDS_MAX = 2, SELL = .7, BELL = { dmg: 160
 export const JAR = { life: 45, shield: 30 };
 // the lamp web: tower = Lookout hearts, decay = hearts a Lookout loses each second in the storm, whaleAt = seconds before the Nimbowhale first comes to the Heart, whaleBack = after it is calmed,
 // groups = parade groups per team per wave (3v3, 5v5), life = seconds a parade pet walks before it goes home
+// Kuba (2026-11-30): a wild pet guards every lamp nobody holds (not the Heart, not a Lookout's lamp); it must be bopped before the lamp can be lit, and comes back after `back` seconds of the lamp standing dark
+export const GUARD = { hp: .5, dmg: .4, back: 45, ac: .5, xp: 25 };
 export const WEB = { tower: 1300, decay: 8, whaleAt: 240, whaleBack: 150, groups: { 3: 2, 5: 3 }, life: 80 };
 export const CAMP = { hp: 600, buffHp: 1000, dmg: 48, rate: 1.4, grow: .05 };
 // who lives in a plain camp is rolled every time it comes back (Kuba): one big pet, a swarm of little ones, or a herd (a
@@ -396,6 +398,9 @@ function finish(M) {
   M.towers.forEach(t => stamp(G, t.x, t.z, 1.9));
   (M.builds || []).forEach(b => stamp(G, b.x, b.z, 1.3)); // you walk round a structure, not through it
   ['b', 'r'].forEach(tm => stamp(G, base[tm].x, base[tm].z, 3.8));
+  // Kuba (2026-11-30): nothing built is walked through: lamp posts, the Heart shrine and the acorn stalls are solid too
+  (M.glades || []).forEach(q => { if (q.k !== 'home') stamp(G, q.x, q.z, q.k === 'heart' ? 2.4 : 1); });
+  ['b', 'r'].forEach(tm => { const sg = tm === 'b' ? 1 : -1; stamp(G, base[tm].x + 6 * sg, base[tm].z - 6.5 * sg, 1.5); }); // the stalls (M.stall below)
   M.grid = G; M.wallg = V;
   // cells off the main roads (trails, groves, camp clearings): parades are told to keep to the roads (Kuba), so their paths pay dearly for these
   const OFF = new Uint8Array(N * N); if (M.roads.length) for (let iz = 0; iz < N; iz++) for (let ix = 0; ix < N; ix++) { const x = ix - S + .5, z = iz - S + .5;
