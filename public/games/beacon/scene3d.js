@@ -1182,6 +1182,7 @@ export function createScene(canvas, opts = {}) {
     for (const e of ents.values()) {
       if (!e.g.visible || e.gone || e.k === 'd' || (e.fl & 1) || ((e.k === 't' || e.k === 'B') && e.hp <= 0)) continue; if (pred && !pred(e)) continue;
       const a = toScreen(e.x, (e.fly || 0) + e.H * .5, e.z), t = toScreen(e.x, (e.fly || 0) + e.H, e.z), f = toScreen(e.x, e.fly || 0, e.z);
+      if (!a.on && !t.on && !f.on) continue; // off screen, or behind the camera: a point behind the lens projects mirrored onto the top of the screen, so a click up there used to pick a foe far below and send the pet down to it
       // generous: small pets (parade babies, camps) get a fat target so a quick click still lands on them
       const side = toScreen(e.x + e.R, e.fly || 0, e.z), w = Math.abs(side.x - f.x), small = e.k === 'm' || e.k === 'c' || e.k === 'h';
       const hr = Math.max(Math.abs(t.y - f.y) * (small ? .95 : .6), w * (small ? 1.7 : 1), small ? 34 : 18) + pad, d = Math.hypot(sx - a.x, (sy - a.y) * .85);

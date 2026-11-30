@@ -14,7 +14,7 @@
 import {
   Q, SIZES, PICK_MS, PICK_TURN, pickTeams, TEAM_MS, LOAD_MS, MATCH, ECON, WAVE, PACKS, PACK_KEYS, CAMP_R, RESPAWN, MAX_LV, XP_NEED, VR, HOME_R, BEATS, HEROES, HERO_KEYS, AB, CDS, MOVES, abOf, ITEMS,
   STARTER, BAG, SEEDS_MAX, WARDS_MAX, SELL, BELL, BUFF_S, stat, costFor, bagAfter, mapOf, grassAt, blocked, los, sight,
-  findPath, stepTo, nearestFree, moveEnd, DASH_SPD, LIGHT, LIGHT_ROLE, CAMP, JAR, WEB, STARTERS, freeOn, AB_LV, RECALL, BUILDS, buildOn,
+  findPath, stepTo, nearestFree, moveEnd, DASH_SPD, LIGHT, LIGHT_ROLE, CAMP, GUARD, JAR, WEB, STARTERS, freeOn, AB_LV, RECALL, BUILDS, buildOn,
 } from '../../public/games/beacon/rules.js';
 import { randomAv } from '../../public/avatar.js';
 import { cleanSeats } from '../seats.js';
@@ -127,6 +127,14 @@ function spawnCamp(G, ci, now, pack = '') {
     addE(G, { k: 'c', team: 'n', sp: c.sp, buff: c.buff, side: c.side, cg: ci, sz, share: hs, x, z, hx: x, hz: z, hp, max: hp, r: CAMP_R[sz], range: sz ? 2.6 : 2.1, dmg: Math.round(CAMP.dmg * ds * g), rate: CAMP.rate * (sz ? 1 : .85), cd: rnd() * .6, aggro: 0, dead: 0, face: Math.atan2(c.x - x, c.z - z) + Math.PI }); });
   G.dirty = true;
 }
+// the wild pet that guards lamp i while nobody holds it
+const guardable = (G, i) => { const q = G.map.glades[i]; return q.k !== 'home' && q.k !== 'heart' && !G.map.towers.some(t => t.g === i); };
+function spawnGuard(G, i, now) {
+  const q = G.map.glades[i], g = 1 + CAMP.grow * Math.max(0, (now - G.playAt) / 60000), a = i * 2.4, x = q.x + Math.cos(a) * 2.1, z = q.z + Math.sin(a) * 2.1, hp = Math.round(CAMP.hp * GUARD.hp * g);
+  G.E = G.E.filter(e => !(e.guard && e.g === i));
+  addE(G, { k: 'c', team: 'n', sp: G.map.camps[i % G.map.camps.length].sp, buff: '', side: '', cg: -1 - i, g: i, guard: 1, sz: 1, share: GUARD.hp, x, z, hx: x, hz: z, hp, max: hp, r: CAMP_R[1], range: 2.6, dmg: Math.round(CAMP.dmg * GUARD.dmg * g), rate: CAMP.rate, cd: rnd() * .6, aggro: 0, dead: 0, face: a });
+  G.gl[i].gw = 0; G.dirty = true;
+}
 const wake = (G, c, id) => { for (const o of G.E) if (o.k === 'c' && o.cg === c.cg && !(o.dead > 0)) o.aggro = id; };
 function startPlay(G, now) {
   const M = G.map; G.E = []; G.shots = []; G.heroOf = [];
@@ -146,6 +154,7 @@ function startPlay(G, now) {
       G.heroOf[s] = e;
     }); });
   G.gl = M.glades.map(g => ({ p: g.k === 'home' ? (g.t === 'b' ? 1 : -1) : 0, own: g.k === 'home' ? g.t : '', conn: 1, who: 0 }));
+  M.glades.forEach((q, i) => { if (guardable(G, i)) spawnGuard(G, i, now); });
   G.sn = { b: 0, r: 0 }; G.lit = { b: 1, r: 1 };
   lightStep(G, 0, now);
   G.wxAt = 0; wxCheck(G, now);
@@ -164,7 +173,7 @@ function foe(a, b) {
   if (a.team === b.team || a.k === 'd' || b.k === 'd' || a.k === 'w') return false;
   if (b.k === 'w') return a.k === 'h';
   if (a.team === 'n') return b.k === 'h' && a.aggro === b.id;
-  if (b.team === 'n') return a.k === 'h';
+  if (b.team === 'n') return a.k === 'h' || (a.k === 'm' && !!b.guard); // parades clear a lamp's guard on their way
   return true;
 }
 function targetable(G, e) {
@@ -217,8 +226,8 @@ function support(G, i, t) {
   let us = 0, them = 0; for (const j of G.map.adj[i]) { if (G.map.glades[j].k === 'home') continue; /* homes don't count, so the glade at a home can still fall */ const o = G.gl[j].conn ? G.gl[j].own : ''; if (o === t) us++; else if (o) them++; }
   return Math.max(LIGHT.supLo, Math.min(LIGHT.supHi, 1 + LIGHT.sup * (us - them)));
 }
-function canLight(G, i, t) {
-  const g = G.gl[i]; if (G.map.glades[i].k === 'home' || guarded(G, i)) return false;
+function canLight(G, i, t, anyway = false) { // anyway: as if its guard were gone (where parades and bots should head)
+  const g = G.gl[i]; if (G.map.glades[i].k === 'home' || (!anyway && guarded(G, i))) return false;
   if (G.E.some(e => e.k === 't' && e.hp > 0 && e.team !== t && e.g === i)) return false;
   return G.map.adj[i].some(j => G.gl[j].own === t && G.gl[j].conn);
 }
@@ -327,7 +336,7 @@ function hit(G, src, dst, dmg, c = 0, now = Date.now()) {
     G.stats[src.s].dmg += dmg;
     if (!src.pw && dst.k === 'h' && heroSt(dst, 'prickly')) { src.hp -= Math.round(dmg * .15); src.cutT = 3; if (src.hp <= 0) kill(G, dst, src, now); }
   }
-  if (dst.k === 'c' && sh) wake(G, dst, src.id);
+  if (dst.k === 'c' && sh) wake(G, dst, src.id); if (dst.guard) dst.hitAt = now;
   pushEv(G, { t: 'hit', a: src ? src.id : 0, b: dst.id, d: dmg, c, ef, x: dst.x, z: dst.z });
   if (dst.hp <= 0) kill(G, src, dst, now);
   return dmg;
@@ -354,6 +363,11 @@ function kill(G, src, dst, now) {
     if (st) st.tw++;
     giveXp(G, dst, 60);
     pushEv(G, { t: 'tw', b: dst.id, tm: dst.team, x: dst.x, z: dst.z });
+  } else if (dst.guard) {
+    dst.dead = 1e9; dst.aggro = 0; G.gl[dst.g].gw = 0;
+    if (src && src.k === 'h') give(G, src, Math.max(1, Math.round(ECON.camp * GUARD.ac)), dst.x, dst.z);
+    giveXp(G, dst, GUARD.xp);
+    pushEv(G, { t: 'camp', b: dst.id, x: dst.x, z: dst.z, by: 0 });
   } else if (dst.k === 'c') {
     dst.dead = 1e9; dst.aggro = 0; // the pack comes back together, a while after its last one falls
     const last = !G.E.some(o => o.k === 'c' && o.cg === dst.cg && !(o.dead > 0));
@@ -599,6 +613,8 @@ function play(G, now, dt) {
   }
   G.E = G.E.filter(e => !((e.k === 'm' || e.k === 'd') && e.hp <= 0));
   G.camps.forEach((c, ci) => { if (c.dead > 0 && (c.dead -= dt) <= 0) spawnCamp(G, ci, now); });
+  // a lamp left dark gets its guard back
+  G.gl.forEach((g, i) => { if (g.own || !guardable(G, i) || guarded(G, i)) { g.gw = 0; return; } if ((g.gw = (g.gw || 0) + dt) >= GUARD.back) spawnGuard(G, i, now); });
   // projectiles land
   for (let i = G.shots.length - 1; i >= 0; i--) { const s = G.shots[i]; if (now < s.at) continue; G.shots.splice(i, 1);
     const a = byId(G, s.a), b = byId(G, s.b); if (!b || !alive(b)) continue;
@@ -614,7 +630,7 @@ function frontier(G, t) {
   GL.forEach((q, i) => { if (q.k === 'home') return; const g = G.gl[i];
     // their gate (a Lighthouse lamp, standing Lookout or not) our light reaches, our glades being taken, glades to light
     const gate = q.k === 'lh' && q.t !== t && g.own !== t && M.adj[i].some(j => G.gl[j].own === t && G.gl[j].conn);
-    if (gate) out.push([i, 1, 0]); else if (g.own === t && g.p * sg < .9) out.push([i, 2, ours[i]]); else if (g.own !== t && canLight(G, i, t)) out.push([i, 3, theirs[i]]); });
+    if (gate) out.push([i, 1, 0]); else if (g.own === t && g.p * sg < .9) out.push([i, 2, ours[i]]); else if (g.own !== t && canLight(G, i, t, true)) out.push([i, 3, theirs[i]]); });
   if (snuffOpen(G, t)) out.push([GL.findIndex(q => q.k === 'home' && q.t !== t), 0, 0]);
   return out.sort((a, b) => a[1] - b[1] || a[2] - b[2] || a[0] - b[0]).map(o => o[0]);
 }
@@ -664,7 +680,7 @@ function campStep(G, e, dt, now) {
   let ag = e.aggro ? byId(G, e.aggro) : null;
   if (ag && (!alive(ag) || Math.hypot(ag.x - e.hx, ag.z - e.hz) > 11)) { e.aggro = 0; ag = null; }
   if (ag) { e.face = Math.atan2(ag.x - e.x, ag.z - e.z); if (dist(e, ag) - ag.r > e.range) { const dx = ag.x - e.x, dz = ag.z - e.z, d = Math.hypot(dx, dz) || 1; stepTo(G.map, e, dx / d, dz / d, 3 * dt); } else attackOn(G, e, ag, now); }
-  else { e.hp = Math.min(e.max, e.hp + 40 * e.share * dt); const dx = e.hx - e.x, dz = e.hz - e.z, d = Math.hypot(dx, dz); if (d > .3) stepTo(G.map, e, dx / d, dz / d, 3 * dt); }
+  else { if (!(e.guard && now - (e.hitAt || 0) < 4000)) e.hp = Math.min(e.max, e.hp + 40 * e.share * dt); const dx = e.hx - e.x, dz = e.hz - e.z, d = Math.hypot(dx, dz); if (d > .3) stepTo(G.map, e, dx / d, dz / d, 3 * dt); }
 }
 function heroSpeed(e) { return 5.2 * (1 + heroSt(e, 'zip')) * (e.slow > 0 ? .55 : 1) * (e.rooted > 0 ? 0 : 1); }
 function heroStep(G, e, dt, now) {
@@ -786,7 +802,7 @@ function botStep(G, e, dt, now) {
 function gladeChore(G, e, r) {
   const M = G.map; let best = -1, bd = r;
   for (let i = 0; i < M.glades.length; i++) { const q = M.glades[i], g = G.gl[i]; if (q.k === 'home') continue;
-    const want = g.own === e.team ? Math.abs(g.p) < .98 : canLight(G, i, e.team) && !(g.own && g.hold > 0); if (!want) continue;
+    const want = g.own === e.team ? Math.abs(g.p) < .98 : canLight(G, i, e.team, true) && !(g.own && g.hold > 0); if (!want) continue;
     const d = Math.hypot(q.x - e.x, q.z - e.z); if (d < bd) { bd = d; best = i; } }
   return best;
 }

@@ -658,7 +658,6 @@ body.night .bc .bc-ab.bc-sm { color: var(--on-paper); }
 .bc .bc-xrow { display: flex; align-items: center; gap: 6px; margin-top: 5px; }
 .bc .bc-xrow .bc-lv { position: static; flex: none; font-size: 12.5px; padding: 1px 8px; border-radius: 99px; white-space: nowrap; }
 .bc .bc-xrow .bc-xp { flex: 1; height: 10px; border-radius: 5px; margin: 0; border: 2px solid var(--ink); box-sizing: border-box; }
-.bc .bc-ab > b { font-size: 11px; }
 .bc .bc-ab.bc-sm { align-self: center; }
 .bc .bc-shopb { height: 38px; font-size: 16px; } .bc .bc-shopb b { font-size: 18px; }
 @media (min-width: 761px) and (min-height: 561px) {
@@ -669,3 +668,7 @@ body.night .bc .bc-ab.bc-sm { color: var(--on-paper); }
   .bc .bc-it { width: 40px; height: 40px; }
 }
 @media (max-width: 760px), (max-height: 560px) { .bc .bc-me { grid-template-columns: auto 104px; } .bc .bc-hp { height: 20px; } .bc .bc-hp span { font-size: 12px; line-height: 16px; } .bc .bc-shopb { height: 32px; font-size: 14px; } .bc .bc-shopb b { font-size: 15px; } .bc .bc-ab > b { font-size: 9.5px; } }
+
+/* free camera button: lit while the view is off your pet */
+.bc .bc-camb.on { background: var(--lantern); color: var(--ink); box-shadow: 0 0 0 3px var(--ink); }
+.bc.pre .bc-camb { display: none; }
