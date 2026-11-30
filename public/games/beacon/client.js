@@ -15,7 +15,7 @@ import { petImg, petPics } from '../../petpic.js';
 import { morph } from '../../morph.js';
 import { icon, rIcon } from './icons.js';
 import {
-  Q, MATCH, HEROES, HERO_KEYS, ROLES, RN, powerName, STARTER, STARTERS, AB, CDS, cdOf, MOVES, abOf, ITEMS, ITEM_KEYS, BAG, SEEDS_MAX, BELL, ELS, BEATS, EL_COL, TEAM_COL, HOME_R,
+  Q, MATCH, HEROES, HERO_KEYS, ROLES, RN, powerName, STARTER, STARTERS, AB, CDS, cdOf, elsOf, matchup, MOVES, abOf, ITEMS, ITEM_KEYS, BAG, SEEDS_MAX, BELL, ELS, BEATS, EL_COL, TEAM_COL, HOME_R,
   stat, costFor, bagAfter, mapOf, findPath, stepTo, blocked, los, moveEnd, DASH_SPD, inIsle,
   MAX_LV, XP_NEED, LIGHT_ROLE, AB_LV, RECALL, BUILDS, buildOn, PICK_TURN,
 } from './rules.js';
@@ -46,7 +46,18 @@ const PCT = new Set(['glow', 'shell', 'zip', 'pep', 'haste', 'sap', 'heal', 'amb
 const ln = a => L(a[0], a[1]);
 // what each power does, in plain words
 function powerText(hero, k) {
-  const kind = abOf(hero, k), el = HEROES[hero].el, A = AB[kind];
+  const kind = abOf(hero, k), A = AB[kind];
+  if (A.ult) { // an ultimate: the role's shape, then what the element (and a bred pet's second element) does
+    const sh = { Guardian: [`A wall round you (${A.r} m): shields friends in it (${A.shield}) and hits foes (${A.dmg}).`, `Mur wokół ciebie (${A.r} m): daje przyjaciołom tarczę (${A.shield}) i trafia wrogów (${A.dmg}).`],
+      Bruiser: [`Slam the ground round you (${A.r} m) and hit every foe hard (${A.dmg}).`, `Uderzasz w ziemię wokół siebie (${A.r} m) i mocno trafiasz każdego wroga (${A.dmg}).`],
+      Sharpshooter: [`A lance ${A.r} m down a line that goes through every foe (${A.dmg}).`, `Lanca na ${A.r} m w linii, która przechodzi przez każdego wroga (${A.dmg}).`],
+      Caster: [`A big ring thrown up to ${A.r} m away (${A.dmg}).`, `Wielki krąg rzucony do ${A.r} m (${A.dmg}).`],
+      Helper: [`A blessing up to ${A.r} m away: heals friends in it (${A.heal}) and hits foes (${A.dmg}).`, `Dar rzucony do ${A.r} m: leczy przyjaciół (${A.heal}) i trafia wrogów (${A.dmg}).`],
+      Prowler: [`Strike everything round you (${A.dmg}), then run much faster for ${A.zoom} s.`, `Trafiasz wszystko wokół (${A.dmg}), a potem biegasz dużo szybciej przez ${A.zoom} s.`] }[A.ult.role];
+    const fx = [A.knock ? [`Shoves foes ${A.knock} m away.`, `Odpycha wrogów o ${A.knock} m.`] : null, A.burn ? [`Foes burn for ${A.burn} s.`, `Wrogowie płoną ${A.burn} s.`] : null, A.root ? [`Holds foes for ${A.root} s.`, `Trzyma wrogów ${A.root} s.`] : null,
+      A.slow ? [`Slows foes for ${A.slow} s.`, `Spowalnia wrogów na ${A.slow} s.`] : null, A.shield && A.ult.role !== 'Guardian' ? (A.t === 'line' ? [`Shields you (${A.shield}).`, `Daje ci tarczę (${A.shield}).`] : [`Shields friends in it (${A.shield}).`, `Daje przyjaciołom tarczę (${A.shield}).`]) : null].filter(Boolean);
+    return [sh, ...fx].map(ln).join(' ');
+  }
   const T = {
     dash: [`Roll forward ${A.r} m and hit everything on the way (${A.dmg}).`, `Toczysz się ${A.r} m naprzód i trafiasz wszystko po drodze (${A.dmg}).`],
     leap: [`Jump to a spot up to ${A.r} m away, even over walls.`, `Skaczesz w miejsce do ${A.r} m, nawet przez mury.`],
@@ -71,11 +82,6 @@ function powerText(hero, k) {
     flare: [`A small circle up to ${A.r} m away (${A.dmg}) that sets foes on fire.`, `Mały krąg do ${A.r} m (${A.dmg}), który podpala wrogów.`],
     snare: [`A small circle up to ${A.r} m away (${A.dmg}) that holds foes for ${A.root} s.`, `Mały krąg do ${A.r} m (${A.dmg}), który trzyma wrogów ${A.root} s.`],
     mend: [`Heal friends in a circle up to ${A.r} m away (${A.heal}).`, `Leczysz przyjaciół w kręgu do ${A.r} m (${A.heal}).`],
-    ultTide: [`A wave ${A.r} m down a line: hits every foe on it (${A.dmg}) and shoves them ${A.knock} m back.`, `Fala na ${A.r} m w linii: trafia każdego wroga (${A.dmg}) i odpycha go o ${A.knock} m.`],
-    ultEmber: [`A big ring of fire up to ${A.r} m away (${A.dmg}). Foes burn for ${A.burn} s.`, `Wielki krąg ognia do ${A.r} m (${A.dmg}). Wrogowie płoną ${A.burn} s.`],
-    ultLeaf: [`A big thicket up to ${A.r} m away: holds foes for ${A.root} s (${A.dmg}) and heals friends in it (${A.heal}).`, `Wielki gąszcz do ${A.r} m: trzyma wrogów ${A.root} s (${A.dmg}) i leczy przyjaciół (${A.heal}).`],
-    ultSpark: [`A storm round you (${A.dmg}): slows foes for ${A.slow} s and makes you quick for ${A.zoom} s.`, `Burza wokół ciebie (${A.dmg}): spowalnia wrogów na ${A.slow} s, a ty biegasz szybko przez ${A.zoom} s.`],
-    ultS: [`Shield friends within ${A.r} m (120) and hit foes round you (${A.dmg}).`, `Tarcza dla przyjaciół w promieniu ${A.r} m (120) i cios we wrogów wokół (${A.dmg}).`],
   }[kind];
   return T ? ln(T) : '';
 }
@@ -796,8 +802,8 @@ export function mount(app, ctx) {
       return `<li class="${pbRowCls(p.fl)} bc-t${S.tm[i]}${i === S.me ? ' bc-meh' : ''}${lk ? ' lk' : ''}${now ? ' now' : ''}"><i class="bc-on">${ordN(i) || '?'}</i>${k ? petImg({ sp: k, lv: 20 }, 56, 'bc-spi') : `<span class="bc-q">${avatarHtml(p.color, p.av, 40, frameCls(p.fl))}</span>`}<b>${nameHtml(p.name, p.fl)}${i === S.me ? ` <u>${L('you', 'ty')}</u>` : ''}</b><small>${sub}</small>${lk ? `<em class="bc-badge ok">✓</em>` : ''}${rowBg(p.fl)}</li>`; };
     const teamCol = (tm, seats, mine) => `<section class="bc-side bc-s${tm}${mine ? ' ours' : ''}"><h3>${mine ? L('Our team', 'Nasza drużyna') : S.me < 0 ? (tm === 'b' ? L('Blue team', 'Niebiescy') : L('Red team', 'Czerwoni')) : L('Their team', 'Ich drużyna')}</h3><ol class="bc-seats">${seats.map(seatLi).join('')}</ol>${mine && S.me >= 0 ? `<p class="bc-hint">💡 ${esc(hint)}</p>` : !mine ? `<p class="bc-hint bc-ctrn">⚔️ ${L('marks a pet that beats one they locked.', 'oznacza zwierzaka, który bije ich wybranego.')}</p>` : ''}</section>`;
     // counter picks: pets whose element beats a pet the other team locked
-    const foeEls = foes.filter(i => S.pk?.[i]?.[1]).map(i => HEROES[S.pk[i][0]]?.el).filter(Boolean);
-    const counters = k => foeEls.includes(BEATS[HEROES[k].el]);
+    const foeLocked = foes.filter(i => S.pk?.[i]?.[1]).map(i => S.pk[i][0]);
+    const counters = k => foeLocked.some(f => matchup(elsOf(k), elsOf(f)) > 1.01);
     const roles = mates.map(i => S.pk?.[i]?.[0]).filter(Boolean).map(k => HEROES[k].role);
     const hint = !roles.some(r => r === 'Guardian' || r === 'Bruiser') ? L('No one up front yet: a Guardian or Bruiser would help.', 'Nikt jeszcze nie stoi z przodu: przyda się Strażnik albo Zawadiaka.')
       : !roles.some(r => r === 'Sharpshooter' || r === 'Caster') ? L('No one hits from far yet: try a Sharpshooter or Caster.', 'Nikt jeszcze nie bije z daleka: spróbuj Strzelca albo Czarodzieja.')
@@ -816,14 +822,14 @@ export function mount(app, ctx) {
     const grid = (can.length ? `<h4 class="bc-gh">${L('Ready to play', 'Gotowe do gry')} <small>${can.length}</small></h4>` + can.map(tile).join('') : '')
       + (cant.length ? `<h4 class="bc-gh lockd">🔒 ${L('Raise one on Pet Farm to play it here', 'Wyhoduj na Farmie, żeby tu nim grać')} <small>${cant.length}</small></h4>` + cant.map(tile).join('') : '');
     // the pet's card, read top to bottom: who it is, how it plays, how tough / far / hard it hits, its three powers, what it beats
-    const card = cur ? (() => { const H2 = HEROES[cur], weak = Object.keys(BEATS).find(e => BEATS[e] === H2.el);
+    const card = cur ? (() => { const H2 = HEROES[cur], mine2 = elsOf(cur), ELS5 = Object.keys(BEATS), good = ELS5.filter(t => matchup(mine2, [t]) > 1.01), weak = ELS5.filter(e => matchup([e], mine2) > 1.01);
       const meter = (name, v, max, txt) => `<li><span>${name}</span><i style="--v:${Math.min(1, v / max).toFixed(2)}"></i><b>${txt}</b></li>`;
       const elChip = e => `<span class="bc-chip" style="--el:${EL_COL[e]}"><i class="bc-eld"></i>${esc(ln(ELN[e]))}</span>`;
       return `<div class="bc-pcard" style="--el:${EL_COL[H2.el]}"><div class="bc-chead">${petImg({ sp: cur, lv: 20 }, 96, 'bc-pbig')}<div><h3>${esc(petN(cur))}</h3>
-          <div class="bc-chips">${elChip(H2.el)}<span class="bc-chip role">${esc(ln(ROLE_N[H2.role]))}</span>${H2.diff === 1 ? `<span class="bc-chip easy">${L('Easy to play', 'Łatwy w grze')}</span>` : ''}</div>
+          <div class="bc-chips">${elChip(H2.el)}${H2.el2 ? elChip(H2.el2) : ''}<span class="bc-chip role">${esc(ln(ROLE_N[H2.role]))}</span>${H2.diff === 1 ? `<span class="bc-chip easy">${L('Easy to play', 'Łatwy w grze')}</span>` : ''}</div>
           <p class="bc-how">${esc(ln(ROLE_TIP[H2.role]))}</p>${unlockLine(cur)}</div></div>
         <div class="bc-cbody"><div class="bc-cleft"><ul class="bc-meters">${meter(L('Hearts', 'Serca'), H2.hp, STAT_MAX.hp, H2.hp)}${meter(L('Reach', 'Zasięg'), H2.range, STAT_MAX.range, H2.range + ' m')}${meter(L('Bite', 'Gryz'), H2.dmg, STAT_MAX.dmg, H2.dmg)}</ul>
-          <p class="bc-vsl"><span>${L('Strong against', 'Silny na')} ${elChip(BEATS[H2.el])}</span>${weak ? `<span>${L('Weak to', 'Słaby na')} ${elChip(weak)}</span>` : ''}</p>
+          <p class="bc-vsl"><span>${L('Strong against', 'Silny na')} ${good.map(elChip).join(' ')}</span>${weak.length ? `<span>${L('Weak to', 'Słaby na')} ${weak.map(elChip).join(' ')}</span>` : ''}</p>${H2.el2 ? `<p class="bc-hyb">${L(`Bred pet with two elements: basic hits and Q are ${ln(ELN[H2.el])}, E is ${ln(ELN[H2.el2])}, the ultimate is both.`, `Zwierzak z hodowli o dwóch żywiołach: zwykłe ciosy i Q to ${ln(ELN[H2.el])}, E to ${ln(ELN[H2.el2])}, a superumiejętność to oba.`)}</p>` : ''}
           <p class="bc-stat bc-lite">🏮 ${esc(ln(LIGHT_ROLE[H2.role].t))}</p></div>
         <ul class="bc-pw">${['q', 'e', 'r'].map(k => `<li><kbd>${k.toUpperCase()}</kbd><b>${esc(pName(cur, k))}${AB_LV[k] > 1 ? ` <em>${L(`from level ${AB_LV[k]}`, `od poziomu ${AB_LV[k]}`)}</em>` : ''}</b><span>${esc(powerText(cur, k))}</span></li>`).join('')}</ul></div>
         <p class="bc-build">${L('Good first buys', 'Dobre pierwsze zakupy')}: ${(STARTER[H2.role] || []).map(k => `<span>${icon(k, 'bc-svg bc-in')} ${esc(ln(ITEMS[k].n))}</span>`).join(' ')}</p></div>`; })() : `<div class="bc-pcard empty"><p>👆 ${L('Tap a pet to see how it plays.', 'Kliknij zwierzaka, żeby zobaczyć, jak się nim gra.')}</p></div>`;
@@ -869,7 +875,7 @@ export function mount(app, ctx) {
       return; }
     if (t === 'sh') { const a = R(e.a); if (!a) return; const k = KINDS[a[1]]; if (mineA) snd.shoot(HEROES[heroKeyOf(a)]?.el, 1); else if (near({ x: e.x, z: e.z }, 13)) { if (k === 't' || k === 'B') snd.tower(); else if (k === 'h') snd.shoot(HEROES[heroKeyOf(a)]?.el, .5); } return; }
     if (t === 'atk') { if (mineA && !e.r) snd.swing(); return; }
-    if (t === 'cast') { const a = R(e.a); if (!a || mineA) return; if (near({ x: e.x, z: e.z }, 16)) snd.cast(e.el); if (e.kind === 'stomp' || e.kind === 'spin' || e.kind === 'gust' || e.kind.startsWith('ult')) { if (near({ x: e.x2, z: e.z2 }, 16)) snd.boom(.5); } return; }
+    if (t === 'cast') { const a = R(e.a); if (!a || mineA) return; if (near({ x: e.x, z: e.z }, 16)) snd.cast(e.el); if (e.kind === 'stomp' || e.kind === 'spin' || e.kind === 'gust' || AB[e.kind]?.ult) { if (near({ x: e.x2, z: e.z2 }, 16)) snd.boom(.5); } return; }
     if (t === 'heal') { const p = at(e.b); const r = R(e.b); if (p && r && r[2] === myTeam) { pop(p.x, p.z, top(e.b), '+' + e.v, 'heal'); if (mineB) snd.heal(); } return; }
     if (t === 'ac') { if (e.to !== S.me) return; pop(e.x, e.z, 1.4, `${I.acorn}+${e.v}`, 'acorn', 1100, 1.8, -48); snd.acorn(); if (e.lh) guideMark('last'); return; }
     if (t === 'lv') { if (mineB) { big(L(`Level ${e.lv}!`, `Poziom ${e.lv}!`), L('+60 hearts, +2 bite', '+60 serc, +2 gryzu'), 1400, '#ffd34d'); sfx.set(); } return; }

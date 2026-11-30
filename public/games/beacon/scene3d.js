@@ -978,7 +978,7 @@ export function createScene(canvas, opts = {}) {
     if (k === 'blink') { streak(x, z, x2, z2, lt, .4, .35); strike(x, z, col, lt, 1.3, RING); strike(x2, z2, col, lt, 1.7, RING);
       if (a) { a.x = a.tx = x2; a.z = a.tz = z2; a.punch = 1.2; } return; }
     // lines: a beam to where it landed, sparks along it, a strike on the pet it caught
-    if (sp.t === 'line' && k !== 'triple' && k !== 'ultTide') {
+    if (sp.t === 'line' && k !== 'triple' && !sp.ult) {
       const tongue = k === 'root' && HEROES[a?.hero]?.q === 'root';
       const c2 = k === 'scorch' ? '#ff8a3c' : k === 'chill' ? '#9fdcff' : k === 'drain' || k === 'pull' || tongue ? '#ff8aa6' : col, l2 = k === 'chill' ? '#ffffff' : lt;
       rayFx(x, z, x2, z2, c2, l2, k === 'bolt' ? .6 : .45, k === 'pull' ? .6 : .5);
@@ -1025,25 +1025,24 @@ export function createScene(canvas, opts = {}) {
           q(m, .55 + dl, (u, mm, tt) => { const k2 = Math.max(0, (tt - dl) / .3); mm.position.set(px, Math.max(.1, 6 - k2 * k2 * 6), pz); mm.scale.setScalar(1.4); mm.rotation.x = tt * 8; if (k2 >= 1 && !mm.userData.hit) { mm.userData.hit = 1; fx.puff(P(px, .2, pz), { n: 3, color: ['#fff4e2'], size: .4, speed: 1.5 }); } }); }
         else fx.burst(P(x2, .6, z2), { n: few ? 12 : 26, colors: [col, '#ffffff', '#ff9fd0', lt], shape: RING, speed: 4.6, up: 4, size: .34, life: .6, grav: 6 }); }
       return; }
-    if (k === 'ultTide') { // a wave rolling down the line
-      const n = 6, r = AB.ultTide.w * .9;
-      for (let i = 0; i < n; i++) { const u = (i + .5) / n, wx = x + (x2 - x) * u, wz = z + (z2 - z) * u; setTimeout(() => { if (!world) return; flashDisc(wx, wz, r, '#7fd1ff', .5); wave(wx, wz, r * 1.3, '#bfeaff', .45, .25, true);
-        fx.burst(P(wx, .5, wz), { n: few ? 5 : 12, colors: ['#4fb8ff', '#bfeaff', '#ffffff'], shape: RING, speed: 5, up: 5, size: .38, life: .7, grav: 9 }); }, i * 55); }
-      if (a && near(P(x, 0, z), 18)) shake.kick(.35);
+    if (sp.ult) { // an ultimate: the role's shape, drawn with the element's colours and flourish (a bred pet adds its second element's)
+      const U = sp.ult, EC = { Tide: '#4fb8ff', Ember: '#ff7a2f', Leaf: '#4f9e48', Spark: '#ffe14a', Stone: '#a59a8c' };
+      const flourish = (E, cx, cz, r, big) => { const n = (few ? .5 : 1) * (big ? 1 : .4);
+        if (E === 'Tide') { for (let i = 0; i < (big ? 3 : 1); i++) setTimeout(() => world && wave(cx, cz, r * (.6 + i * .25), '#7fd1ff', .5, .3 + i * .1, true), i * 90);
+          fx.burst(P(cx, .5, cz), { n: Math.round(36 * n), colors: ['#4fb8ff', '#bfeaff', '#ffffff'], shape: RING, speed: 7, up: 5, size: .4, life: .9, grav: 9 }); }
+        if (E === 'Ember') { for (let i = 0; i < Math.round(30 * n); i++) { const an = Math.random() * 6.28, d = Math.random() * r; fx.rise(P(cx + Math.cos(an) * d, .2, cz + Math.sin(an) * d), { color: ['#ff7a2f', '#ffd34d', '#ff4a2a'], size: .5, life: .9, speed: 3, wobble: .6, shape: DOT }); }
+          fx.burst(P(cx, .5, cz), { n: Math.round(22 * n), colors: ['#ff7a2f', '#ffd34d', '#ffffff'], shape: STAR, speed: 6, up: 5, size: .4, life: .7 }); }
+        if (E === 'Leaf') { spikes(cx, cz, r, Math.max(4, Math.round(16 * n)), spikeGeo, '#4f9e48', big ? 2.2 : 1.4, 1.2); fx.burst(P(cx, .5, cz), { n: Math.round(20 * n), colors: ['#7ad66b', '#4f9e48', '#c8ffb0'], shape: CONF, speed: 5, up: 4, size: .34, life: .9 }); }
+        if (E === 'Spark') { for (let i = 0; i < Math.max(1, Math.round(6 * n)); i++) { const an = Math.random() * 6.28, d = Math.random() * r; bolt(cx + Math.cos(an) * d, 9, cz + Math.sin(an) * d, cx + Math.cos(an) * d, 0, cz + Math.sin(an) * d, '#fff27a', .3); }
+          fx.burst(P(cx, .5, cz), { n: Math.round(26 * n), colors: ['#fff27a', '#ffffff', '#ffe14a'], shape: STAR, speed: 7, up: 4, size: .34, life: .5 }); }
+        if (E === 'Stone') { spikes(cx, cz, r * .9, Math.max(4, Math.round(12 * n)), pillarGeo, '#a59a8c', big ? 1.6 : 1.1, 1); fx.puff(P(cx, .3, cz), { n: Math.round(14 * n) + 2, color: ['#fff4e2', '#d9cfc4'], size: .8, speed: 4 }); } };
+      const spot = (cx, cz, r, big) => { flashDisc(cx, cz, r, EC[U.el], big ? .7 : .5); wave(cx, cz, r, EC[U.el], .6, .2, true); if (big) { wave(cx, cz, r * .6, '#ffffff', .4, .3); glowAt(cx, 1, cz, lt, r * 1.8, .3); }
+        flourish(U.el, cx, cz, r, big); if (U.el2) flourish(U.el2, cx, cz, r * .7, false); };
+      if (sp.t === 'line') { const n = 6, r = sp.w * .9; for (let i = 0; i < n; i++) { const u = (i + .5) / n, wx = x + (x2 - x) * u, wz = z + (z2 - z) * u; setTimeout(() => world && spot(wx, wz, r, false), i * 55); } }
+      else spot(x2, z2, sp.a || sp.r, true);
+      if (U.role === 'Guardian' || U.role === 'Helper') wave(x2, z2, (sp.a || sp.r) * 1.02, '#ffffff', .8, .12, true); // the friendly edge of a wall or a blessing
+      if (a && near(P(x2, 0, z2), 18)) shake.kick(U.role === 'Bruiser' ? .5 : .35);
       return; }
-    if (k === 'ultEmber' || k === 'ultLeaf' || k === 'ultSpark') {
-      const r = AB[k].a || AB[k].r; flashDisc(x2, z2, r, col, .7); wave(x2, z2, r, col, .6, .2, true); wave(x2, z2, r * .6, '#ffffff', .4, .3); glowAt(x2, 1, z2, lt, r * 1.8, .3);
-      if (el === 'Tide') { for (let i = 0; i < 3; i++) setTimeout(() => world && wave(x2, z2, r * (.6 + i * .25), '#7fd1ff', .5, .3 + i * .1, true), i * 90);
-        fx.burst(P(x2, .5, z2), { n: few ? 16 : 40, colors: ['#4fb8ff', '#bfeaff', '#ffffff'], shape: RING, speed: 7, up: 5, size: .4, life: .9, grav: 9 }); }
-      if (el === 'Ember') { for (let i = 0; i < (few ? 14 : 34); i++) { const an = i / 34 * 6.28 * 3, d = Math.random() * r; fx.rise(P(x2 + Math.cos(an) * d, .2, z2 + Math.sin(an) * d), { color: ['#ff7a2f', '#ffd34d', '#ff4a2a'], size: .5, life: .9, speed: 3, wobble: .6, shape: DOT }); }
-        fx.burst(P(x2, .5, z2), { n: few ? 10 : 24, colors: ['#ff7a2f', '#ffd34d', '#ffffff'], shape: STAR, speed: 6, up: 5, size: .4, life: .7 }); }
-      if (el === 'Leaf') { spikes(x2, z2, r, few ? 10 : 18, spikeGeo, '#4f9e48', 2.2, 1.2); fx.burst(P(x2, .5, z2), { n: few ? 10 : 22, colors: ['#7ad66b', '#4f9e48', '#c8ffb0'], shape: CONF, speed: 5, up: 4, size: .34, life: .9 }); }
-      if (el === 'Spark') { for (let i = 0; i < (few ? 3 : 6); i++) { const an = Math.random() * 6.28, d = Math.random() * r; bolt(x2 + Math.cos(an) * d, 9, z2 + Math.sin(an) * d, x2 + Math.cos(an) * d, 0, z2 + Math.sin(an) * d, '#fff27a', .3); }
-        fx.burst(P(x2, .5, z2), { n: few ? 12 : 28, colors: ['#fff27a', '#ffffff', '#ffe14a'], shape: STAR, speed: 7, up: 4, size: .34, life: .5 }); }
-      if (a && near(P(x2, 0, z2), 18)) shake.kick(.4);
-      return; }
-    if (k === 'ultS') { const r = AB.ultS.r; spikes(x, z, r * .9, few ? 7 : 12, pillarGeo, '#a59a8c', 1.6, 1); flashDisc(x, z, r, col, .6); wave(x, z, r, '#d9cfc4', .6, .2, true); shake.kick(near(P(x, 0, z), 16) ? .4 : 0);
-      fx.puff(P(x, .3, z), { n: 16, color: ['#fff4e2', '#d9cfc4'], size: .8, speed: 4 }); return; }
   }
 
   // ---------- the pick screen: your pet standing on the home pad ----------

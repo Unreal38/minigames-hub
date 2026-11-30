@@ -1,7 +1,7 @@
 // Beacon Brawl test: options, teams and seats, the teams and pick stages (hidden enemy picks, one pet per team),
 // moves the server refuses, fog in the view, and whole bot matches on a fake clock that must end with a winner.
 import * as bc from '../server/games/beacon.js';
-import { HEROES, HERO_KEYS, MATCH, PICK_MS, LOAD_MS, Q, STARTERS, freeOn, RECALL, ROLES, AB, PN, powerName, MOVES, PACKS, GUARD, abOf, cdOf, ITEMS, POLISH } from '../public/games/beacon/rules.js';
+import { HEROES, HERO_KEYS, MATCH, PICK_MS, LOAD_MS, Q, STARTERS, freeOn, RECALL, ROLES, AB, PN, powerName, MOVES, PACKS, GUARD, abOf, cdOf, ITEMS, POLISH, ULT_SHAPE, ULT_FX, EL2 } from '../public/games/beacon/rules.js';
 import { icon } from '../public/games/beacon/icons.js';
 import { dayOf } from '../server/day.js';
 import { SPECIES } from '../public/games/farm/data.js';
@@ -254,26 +254,48 @@ const toPlay = G => { for (let t = 0; t < PICK_MS + 60000 && G.stage !== 'play';
   void h;
 }
 
-// ----- each element has its own ultimate, and powers have their own waits -----
+// ----- ultimates: the role gives the shape, the element the effect; a bred pet carries both elements -----
 {
-  if (new Set(['Tide', 'Ember', 'Leaf', 'Spark', 'Stone'].map(el => abOf(HERO_KEYS.find(k => HEROES[k].el === el), 'r'))).size !== 5) fail('five elements, five ultimates');
   if (new Set(HERO_KEYS.map(k => cdOf(k, 'q'))).size < 3) fail('Q powers should not all share one wait');
-  for (const el of ['Tide', 'Ember', 'Leaf', 'Spark']) {
+  for (const k of Object.keys(SPECIES)) if ((SPECIES[k].el2 || '') !== (EL2[k] || '')) fail('EL2 in rules.js should match the Pet Farm second element of ' + k);
+  const seenKinds = new Set();
+  for (const hero of HERO_KEYS) { const kind = abOf(hero, 'r'), A = AB[kind], H = HEROES[hero]; if (seenKinds.has(kind)) continue; seenKinds.add(kind);
+    if (!A || !A.ult || A.t !== ULT_SHAPE[H.role].t) fail('ultimate shape should follow the role: ' + hero);
+    if (!Object.keys(ULT_FX[H.el]).every(f => A[f] > 0)) fail('ultimate effect should follow the element: ' + hero);
+    if (powerName(hero, 'r').length !== 2 || powerName(hero, 'r').some(t => !t)) fail('ultimate name ' + hero);
     const G = bc.create(ppl(1), { seats: 6 }); bc.act(G, 0, { t: 'lock', v: STARTERS[0] }); toPlay(G);
-    const me = G.heroOf[0], t = G.tm[0], M = G.map; me.hero = HERO_KEYS.find(k => HEROES[k].el === el); me.lv = 4;
+    const me = G.heroOf[0], t = G.tm[0], M = G.map; me.hero = hero; me.lv = 4;
     G.waveAt = now + 1e9; for (const e of G.E) if (e.k === 'm') e.hp = 0;
     const foes = G.E.filter(e => e.k === 'h' && e.team !== t), pal = G.E.find(e => e.k === 'h' && e.team === t && e !== me);
     me.x = M.base[t].x + (t === 'b' ? 6 : -6); me.z = M.base[t].z; const dx = t === 'b' ? 1 : -1;
-    foes.forEach((e, i) => { e.x = me.x + dx * (3 + i * 1.5); e.z = me.z; e.max = e.hp = 5000; e.rooted = e.slow = e.burn = 0; }); pal.x = me.x + dx * 3; pal.z = me.z + .5; pal.max = 5000; pal.hp = 1000;
-    const place = () => { foes.forEach((e, i) => { e.x = me.x + dx * (3 + i * 1.5); e.z = me.z; e.max = e.hp = 5000; e.rooted = e.slow = e.burn = 0; }); pal.x = me.x + dx * 3; pal.z = me.z + .5; pal.max = 5000; pal.hp = 1000; };
-    step(G, 300); place();
-    const x0 = foes[0].x; if (!bc._cast(G, me, 'r', me.x + dx * 3, me.z, now)) fail(el + ' ultimate refused');
-    if (!foes.every(e => e.hp < 5000) && el !== 'Spark') fail(el + ' ultimate should hit every foe in it');
-    if (el === 'Tide' && !(Math.abs(foes[0].x - me.x) > Math.abs(x0 - me.x) + 1)) fail('the Tide wave should shove foes back');
-    if (el === 'Ember' && !(foes[0].burn > 0)) fail('the Ember ring should set foes on fire');
-    if (el === 'Leaf' && (!(foes[0].rooted > 0) || !(pal.hp > 1000))) fail('the Leaf thicket should hold foes and heal friends');
-    if (el === 'Spark' && (!(foes[0].slow > 0) || !(me.buffs.zoom > 0))) fail('the Spark storm should slow foes and speed you up');
+    step(G, 300); foes.forEach((e, i) => { e.x = me.x + dx * (1.5 + i); e.z = me.z; e.max = e.hp = 5000; e.rooted = e.slow = e.burn = 0; }); pal.x = me.x + dx; pal.z = me.z + .5; pal.max = 5000; pal.hp = 1000; pal.absorb = 0; me.absorb = 0;
+    const far = foes[foes.length - 1], x0 = far.x; if (!bc._cast(G, me, 'r', me.x + dx * 2, me.z, now)) fail(hero + ' ultimate refused');
+    if (!foes.every(e => e.hp < 5000)) fail(kind + ' should hit every foe in it');
+    if (A.knock && !(Math.abs(far.x - me.x) > Math.abs(x0 - me.x) + .5)) fail(kind + ' should shove foes');
+    if (A.burn && !(foes[0].burn > 0)) fail(kind + ' should set foes on fire');
+    if (A.root && !(foes[0].rooted > 0)) fail(kind + ' should hold foes');
+    if (A.slow && !(foes[0].slow > 0)) fail(kind + ' should slow foes');
+    if (A.heal && !(pal.hp > 1000)) fail(kind + ' should heal friends');
+    if (A.shield && !((A.t === 'line' ? me : pal).absorb > 0)) fail(kind + ' should shield');
+    if (A.zoom && !(me.buffs.zoom > 0)) fail(kind + ' should make the pet quick');
   }
+  if (seenKinds.size < 30) fail('expected at least 30 different ultimates, got ' + seenKinds.size);
+  // a bred pet counts as both elements; hits on parade and wild pets use their element too; weak hits do less
+  const hy = HERO_KEYS.find(k => HEROES[k].el2), A2 = AB[abOf(hy, 'r')]; if (!Object.keys(ULT_FX[HEROES[hy].el2]).every(f => A2[f] > 0)) fail('a bred pet\'s ultimate should carry its second element');
+  const G = bc.create(ppl(1), { seats: 6 }); bc.act(G, 0, { t: 'lock', v: STARTERS[0] }); toPlay(G);
+  const me = G.heroOf[0], foe = G.E.find(e => e.k === 'h' && e.team !== G.tm[0]); foe.max = foe.hp = 1e6; foe.items = []; me.items = []; me.buffs = {};
+  const dmg = (a, b) => { me.hero = a; foe.hero = b; const h0 = foe.hp; bc._hit(G, me, foe, 100, 0, now); return h0 - foe.hp; };
+  const by = el => HERO_KEYS.find(k => HEROES[k].el === el && !HEROES[k].el2 && HEROES[k].role !== 'Guardian');
+  if (!(dmg(by('Tide'), by('Ember')) > dmg(by('Tide'), by('Tide')))) fail('Tide should hit Ember harder');
+  if (!(dmg(by('Ember'), by('Tide')) < dmg(by('Tide'), by('Tide')))) fail('Ember into Tide should be a weak hit');
+  // koalith is Stone and Leaf: basic hits and Q are Stone, E is Leaf, the ultimate both; hits into it multiply over both elements
+  const kl = 'koalith', pw = (slot, b) => { me.hero = kl; foe.hero = b; me.pw = slot; const h0 = foe.hp; bc._hit(G, me, foe, 100, 0, now); me.pw = false; return h0 - foe.hp; };
+  if (HEROES[kl].el !== 'Stone' || HEROES[kl].el2 !== 'Leaf') fail('koalith should be Stone and Leaf');
+  const flat = pw('q', by('Tide'));
+  if (!(pw('q', by('Spark')) > flat) || !(pw('e', by('Spark')) <= flat)) fail('a bred pet\'s Q carries its first element');
+  if (!(pw('e', by('Stone')) > flat) || !(pw('r', by('Stone')) > flat) || !(pw('r', by('Spark')) > flat)) fail('a bred pet\'s E carries its second element and its ultimate both');
+  if (!(dmg(by('Ember'), kl) > dmg(by('Tide'), kl))) fail('Ember beats Leaf, so it should hit a Stone and Leaf pet harder');
+  if (dmg(by('Leaf'), kl) !== dmg(by('Tide'), kl) && !(dmg(by('Leaf'), kl) > dmg(by('Tide'), kl))) fail('Leaf into Stone and Leaf: strong against Stone');
 }
 
 // ----- polished items, the knockout summary and giving up -----

@@ -12,7 +12,7 @@
 //
 // Stages: teams (pick a side, ready) -> pick (30 s blind pet pick) -> load (both teams shown) -> play -> end.
 import {
-  Q, SIZES, PICK_MS, PICK_TURN, pickTeams, TEAM_MS, LOAD_MS, MATCH, ECON, WAVE, PACKS, PACK_KEYS, CAMP_R, RESPAWN, MAX_LV, XP_NEED, VR, HOME_R, BEATS, HEROES, HERO_KEYS, AB, CDS, cdOf, MOVES, abOf, ITEMS,
+  Q, SIZES, PICK_MS, PICK_TURN, pickTeams, TEAM_MS, LOAD_MS, MATCH, ECON, WAVE, PACKS, PACK_KEYS, CAMP_R, RESPAWN, MAX_LV, XP_NEED, VR, HOME_R, BEATS, HEROES, HERO_KEYS, AB, CDS, cdOf, elsOf, hitEls, matchup, MOVES, abOf, ITEMS,
   STARTER, BUILD, BAG, SEEDS_MAX, WARDS_MAX, SELL, BELL, BUFF_S, stat, costFor, bagAfter, mapOf, grassAt, blocked, los, sight,
   findPath, stepTo, nearestFree, moveEnd, DASH_SPD, LIGHT, LIGHT_ROLE, CAMP, GUARD, ROLE_PW, PW_LV, UNDER, JAR, WEB, STARTERS, freeOn, AB_LV, RECALL, BUILDS, buildOn,
 } from '../../public/games/beacon/rules.js';
@@ -168,7 +168,8 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const byId = (G, id) => G.E.find(e => e.id === id);
 const heroSt = (e, k) => stat(e.items, e.buffs, k, e.hp < e.max / 2);
 const reachOf = e => e.range + (e.k === 'h' ? heroSt(e, 'reach') : 0);
-const els = e => e.k === 'h' ? HEROES[e.hero].el : '';
+// the elements of anything that has one: a hero's (both, for a bred pet), a parade or wild pet's species element
+const elsE = e => e.k === 'h' ? elsOf(e.hero) : (e.k === 'm' || e.k === 'c' || e.k === 'w') && HEROES[e.sp] ? [HEROES[e.sp].el] : [];
 function foe(a, b) {
   if (a.team === b.team || a.k === 'd' || b.k === 'd' || a.k === 'w') return false;
   if (b.k === 'w') return a.k === 'h';
@@ -318,9 +319,10 @@ function hit(G, src, dst, dmg, c = 0, now = Date.now()) {
     if (dst.k === 'c' || dst.k === 'w') mult *= LIGHT_ROLE[HEROES[src.hero].role].camp || 1;
     if (src.buffs.nimbus > 0) mult *= 1.15;
     if (!src.pw && src.ambushReady && heroSt(src, 'ambush')) { mult *= 1 + heroSt(src, 'ambush'); src.ambushReady = false; c = 2; }
-    if (dst.k === 'h' && BEATS[els(src)] === els(dst)) { mult *= 1.15; ef = 1; }
-    if (dst.charm && els(src) === dst.charm) { mult *= .7; ef = 2; }
-    if (src.pw && G.rain && els(src) === 'Tide') mult *= 1.1;
+    const se = hitEls(src.hero, src.pw);
+    { const m = matchup(se, elsE(dst)); mult *= m; if (m > 1.01) ef = 1; else if (m < .99) ef = 2; }
+    if (dst.charm && se.includes(dst.charm)) { mult *= .7; ef = 2; }
+    if (src.pw && G.rain && se.includes('Tide')) mult *= 1.1;
   }
   if (dst.k === 'h') mult *= 1 - Math.min(.5, heroSt(dst, 'shell'));
   if ((dst.k === 't' || dst.k === 'B') && G.stormed) mult *= 2;
@@ -420,7 +422,7 @@ function finish(G, win, now) {
 // a ranged attack flies (the hit lands when it arrives); a melee one lands now
 function shoot(G, a, b, dmg, c, now, spd) {
   const d = dist(a, b), ms = Math.max(80, d / (spd || (a.k === 't' || a.k === 'B' ? 16 : 20)) * 1000);
-  G.shots.push({ a: a.id, b: b.id, dmg, c, at: now + ms, pw: !!a.pw });
+  G.shots.push({ a: a.id, b: b.id, dmg, c, at: now + ms, pw: a.pw || false });
   pushEv(G, { t: 'sh', a: a.id, b: b.id, ms: Math.round(ms), c, x: a.x, z: a.z, x2: b.x, z2: b.z });
 }
 function attackOn(G, a, tgt, now) {
@@ -487,7 +489,7 @@ export function cast(G, a, k, tx, tz, now = Date.now()) {
   if (heroSt(a, 'moonlit')) a.moonReady = true;
   if (heroSt(a, 'static')) a.staticT = 4;
   if (k === 'r' && heroSt(a, 'rally')) for (const e of G.E) if (e.k === 'h' && e.team === a.team && alive(e) && dist(e, a) < 7) e.buffs.rally = 3;
-  a.pw = true;
+  a.pw = k; // which power is hitting (q / e / r): a bred pet's powers carry different elements
   const ev = { t: 'cast', a: a.id, k, kind, el: T.el, x: a.x, z: a.z, x2: px, z2: pz };
   if (MOVES.has(kind)) {
     const end = moveEnd(M, kind, a.x, a.z, tx, tz), len = Math.hypot(end.x - a.x, end.z - a.z);
@@ -500,6 +502,7 @@ export function cast(G, a, k, tx, tz, now = Date.now()) {
   }
   if (spec.t === 'line' && spec.pierce) { // a wave: everything on the line takes it and is shoved along
     ev.x2 = a.x + dx * spec.r; ev.z2 = a.z + dz * spec.r; pushEv(G, ev);
+    if (spec.shield) { a.absorb = Math.max(a.absorb || 0, Math.round(spec.shield * (1 + PW_LV * ((a.lv || 1) - 1)))); a.absorbT = 4; pushEv(G, { t: 'fx', k: 'wall', b: a.id }); }
     for (const tg of onLine(G, a, dx, dz, spec.r, spec.w)) { hit(G, a, tg, spec.dmg, 1, now); if (!alive(tg)) continue; if (spec.knock) push(G, tg, dx, dz, spec.knock); afflict(tg, spec, a); }
     a.pw = false; G.dirty = true; return true;
   }
@@ -508,7 +511,7 @@ export function cast(G, a, k, tx, tz, now = Date.now()) {
     ev.x2 = tg ? tg.x : a.x + dx * spec.r; ev.z2 = tg ? tg.z : a.z + dz * spec.r; ev.b = tg?.id || 0;
     pushEv(G, ev);
     if (tg) {
-      if (kind === 'triple') for (let i = 0; i < 3; i++) { G.shots.push({ a: a.id, b: tg.id, dmg: spec.dmg, c: 1, at: now + 120 + i * 110 + dist(a, tg) / 24 * 1000, pw: true }); }
+      if (kind === 'triple') for (let i = 0; i < 3; i++) { G.shots.push({ a: a.id, b: tg.id, dmg: spec.dmg, c: 1, at: now + 120 + i * 110 + dist(a, tg) / 24 * 1000, pw: k }); }
       else {
         const before = tg.hp; hit(G, a, tg, spec.dmg, 1, now);
         if (spec.leech) { const n = heal(a, Math.max(0, before - Math.max(0, tg.hp)) * spec.leech); if (n > 0) pushEv(G, { t: 'heal', b: a.id, v: Math.round(n) }); }
@@ -531,8 +534,6 @@ export function cast(G, a, k, tx, tz, now = Date.now()) {
       }
       if (spec.shield) { e.absorb = Math.max(e.absorb || 0, Math.round(spec.shield * (1 + PW_LV * ((a.lv || 1) - 1)))); e.absorbT = 4; pushEv(G, { t: 'fx', k: 'wall', b: e.id }); }
     }
-  } else if (kind === 'ultS') {
-    for (const e of G.E) if (e.k === 'h' && e.team === a.team && alive(e) && dist(e, a) < rad) { e.absorb = Math.max(e.absorb || 0, 120); e.absorbT = 4; heal(e, 70); pushEv(G, { t: 'fx', k: 'wall', b: e.id }); }
   }
   if (spec.zoom) a.buffs.zoom = spec.zoom;
   if (!spec.dmg) { a.pw = false; G.dirty = true; return true; }
@@ -748,7 +749,7 @@ function walkTo(G, e, x, z, dt) {
 // Bots build a whole bag: the starter path, then their role's big items one by one (parts first when the whole item is
 // too dear), then they polish what they have. They used to stop at one big item and a few basics.
 function botBuy(G, e) {
-  const B = BOTS[G.opts.bots]; if (rnd() > B.buy) return;
+  const B = BOTS[G.opts.botsBy?.[e.team] || G.opts.bots]; if (rnd() > B.buy) return;
   const role = HEROES[e.hero].role, has = k => e.items.includes(k) || e.items.includes(k + '2');
   const charmEl = () => { const foes = G.E.filter(o => o.k === 'h' && o.team !== e.team).map(o => HEROES[o.hero].el); return foes.sort((a, b) => foes.filter(x => x === b).length - foes.filter(x => x === a).length)[0]; };
   if (e.items.some(k => ITEMS[k].t === 'big' || ITEMS[k].t === 'star')) {
@@ -769,7 +770,7 @@ function botBuy(G, e) {
     if (buy(G, e, k)) return; }
 }
 function botCast(G, e, now) {
-  const B = BOTS[G.opts.bots]; if (rnd() > B.power * .25) return;
+  const B = BOTS[G.opts.botsBy?.[e.team] || G.opts.bots]; if (rnd() > B.power * .25) return;
   const T = HEROES[e.hero];
   const near = (r, pred) => G.E.filter(o => alive(o) && pred(o) && dist(o, e) < r);
   const heroes = near(9, o => o.k === 'h' && foe(e, o) && seen(G, o, e.team));
@@ -794,7 +795,7 @@ function botCast(G, e, now) {
   }
 }
 function botStep(G, e, dt, now) {
-  const M = G.map, base = M.base[e.team], B = BOTS[G.opts.bots];
+  const M = G.map, base = M.base[e.team], B = BOTS[G.opts.botsBy?.[e.team] || G.opts.bots];
   if (Math.hypot(e.x - base.x, e.z - base.z) < HOME_R && (e.shopT = (e.shopT || 0) - dt) <= 0) { e.shopT = 1.5; botBuy(G, e); }
   if (e.hp < e.max * .25) e.retreat = true; if (e.retreat && e.hp > e.max * .9) e.retreat = false;
   e.think -= dt; if (e.think <= 0) { e.think = B.think * (.8 + rnd() * .4); botCast(G, e, now); }
