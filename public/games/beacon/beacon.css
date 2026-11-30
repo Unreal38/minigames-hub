@@ -719,3 +719,33 @@ body.night .bc .bc-ab.bc-sm { color: var(--on-paper); }
   .bc .bc-pick .bc-pmid > * { flex: none; }
   .bc .bc-pick .bc-pmid > .bc-pgrid { flex: 1 1 0; min-height: 124px; max-height: none; margin: 0; }
 }
+
+/* wide PC pick screen (Kuba): teams sit beside the turn banner, the pets get the whole width, the chosen pet's card is a tall column on the right */
+@media (min-width: 1400px) and (min-height: 700px) {
+  /* same space above and below (Kuba): the top clock chip repeats the banner clock and the room code is not needed here, so both hide; the right team column starts below the site buttons */
+  .bc .bc-pre:has(> .bc-pick) { overflow: hidden; padding: 12px 14px; }
+  .bc:has(.bc-pick) #bc-clock, .bc:has(.bc-pick) #bc-code { display: none; }
+  .bc .bc-pick .bc-side:last-child { margin-top: 54px; }
+  .bc .bc-pin.bc-pick { width: min(1720px, 100%); height: 100%; margin: 0 auto; display: grid; grid-template-columns: 250px minmax(0, 1fr) 250px; grid-template-rows: auto minmax(0, 1fr); gap: 10px 12px; }
+  .bc .bc-pick .bc-p3 { display: contents; }
+  .bc .bc-pick .bc-turn { grid-column: 2; grid-row: 1; position: static; align-content: center; }
+  .bc .bc-pick .bc-side { grid-row: 1; max-height: none; overflow: visible; padding: 6px; gap: 5px; }
+  .bc .bc-pick .bc-side:first-child { grid-column: 1; } .bc .bc-pick .bc-side:last-child { grid-column: 3; }
+  .bc .bc-pick .bc-side h3 { font-size: 15px; padding-bottom: 2px; border-bottom-width: 3px; }
+  .bc .bc-pick .bc-side .bc-hint { font-size: 11.5px; line-height: 1.25; }
+  .bc .bc-pick .bc-seats { gap: 5px; }
+  .bc .bc-pick .bc-seats li { min-height: 44px; grid-template-columns: 38px minmax(0, 1fr); padding: 2px 5px 2px 2px; border-width: 2.5px; border-left-width: 6px; }
+  .bc .bc-pick .bc-seats li > .bc-on { left: -9px; top: -6px; width: 18px; height: 18px; font-size: 11px; }
+  .bc .bc-pick .bc-seats .bc-spi { width: 36px; height: 36px; } .bc .bc-pick .bc-seats .bc-q .avatar { transform: scale(.8); }
+  .bc .bc-pick .bc-seats li b { font-size: 13.5px; } .bc .bc-pick .bc-seats li small { font-size: 11px; }
+  .bc .bc-pick .bc-pmid { grid-column: 1 / -1; grid-row: 2; display: grid; grid-template-columns: minmax(0, 1fr) 440px; grid-template-rows: auto auto minmax(0, 1fr); gap: 8px 14px; min-height: 0; overflow: visible; }
+  .bc .bc-pick .bc-pmid > .bc-pcard { grid-column: 2; grid-row: 1 / -1; min-height: 0; margin-bottom: 74px; /* the site's Scores and Chat buttons sit in this corner */ overflow-y: auto; scrollbar-width: thin; padding: 14px 16px; gap: 11px; }
+  .bc .bc-pick .bc-pmid > .bc-roles { grid-column: 1; grid-row: 1; }
+  .bc .bc-pick .bc-pmid > .bc-rguide { grid-column: 1; grid-row: 2; margin: 0; }
+  .bc .bc-pick .bc-rguide ul { grid-template-columns: repeat(3, 1fr); }
+  .bc .bc-pick .bc-pmid > .bc-pgrid { grid-column: 1; grid-row: 3; max-height: none; min-height: 0; margin: 0; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
+  .bc .bc-pick .bc-cbody { grid-template-columns: 1fr; gap: 11px; }
+  .bc .bc-pick .bc-pcard .bc-pbig { width: 112px; height: 112px; margin: 0; }
+  .bc .bc-pick .bc-chead h3 { font-size: 27px; } .bc .bc-pick .bc-pw { gap: 9px; font-size: 13.5px; }
+}
+@media (min-width: 1400px) and (min-height: 700px) { .bc:has(.bc-pick) .hud { z-index: 5; } } /* the site buttons stay above the pick panel */
