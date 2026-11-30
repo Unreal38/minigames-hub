@@ -628,7 +628,10 @@ export function mount(app, ctx) {
     for (const p of pings) { const u = ((now - p.t) % 700) / 700; mc.strokeStyle = p.c; mc.lineWidth = 2; mc.globalAlpha = 1 - u; mc.beginPath(); mc.arc(X(p.x), Z(p.z), 4 + u * 10, 0, 7); mc.stroke(); mc.globalAlpha = 1; }
   }
   function miniPoint(e) { const r = mini.getBoundingClientRect(), k = M.S * 2; return { x: (e.clientX - r.left) / r.width * k - M.S, z: (e.clientY - r.top) / r.height * k - M.S }; }
-  mini.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (!M) return; const p = miniPoint(e); if (cam.free && e.button === 2) { camMove(p.x - cam.x, p.z - cam.z); return; } if (e.altKey || e.ctrlKey) { ctx.act({ t: 'ping', k: 'go', x: Math.round(p.x), z: Math.round(p.z) }); return; } walkTo(p.x, p.z); });
+  mini.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (!M) return; const p = miniPoint(e); if (e.altKey || e.ctrlKey) { ctx.act({ t: 'ping', k: 'go', x: Math.round(p.x), z: Math.round(p.z) }); return; } if (cam.free) { camMove(p.x - cam.x, p.z - cam.z); if (e.button === 0) { miniDrag = e.pointerId; try { mini.setPointerCapture(e.pointerId); } catch {} } return; } walkTo(p.x, p.z); });
+  let miniDrag = -1; // free camera: hold and slide on the minimap to keep looking around
+  mini.addEventListener('pointermove', e => { if (miniDrag !== e.pointerId || !cam.free || !M) return; const p = miniPoint(e); camMove(p.x - cam.x, p.z - cam.z); });
+  for (const ev of ['pointerup', 'pointercancel']) mini.addEventListener(ev, e => { if (miniDrag === e.pointerId) miniDrag = -1; });
 
   // ---------- the shop ----------
   let shopEl = null;
