@@ -11,8 +11,8 @@ export const PICK_MS = 30000, TEAM_MS = 45000, LOAD_MS = 2200;
 // everyone at once (hovers stay hidden from the other team). PICK_TURN ms a pick.
 export const PICK_TURN = 60000;
 export const pickTeams = n => Array.from({ length: n }, (_, i) => ((i + 1) >> 1) % 2 ? 'r' : 'b'); // b r r b b r r b b r
-export const MATCH = { storm: 15 * 60, cap: 25 * 60 };   // storm tide at 15:00 (structures take double), hard end at 25:00
-export const ECON = { start: 60, glade: 4, last: 3, rainbow: 1, buffCamp: 14, camp: 10, tower: 30, bop: 20, whale: 30, assist: 6 };
+export const MATCH = { storm: 15 * 60, cap: 25 * 60, snuffFrom: 8 * 60 }; // snuffFrom: a Beacon burns too bright to snuff before 8:00 (matches ended at 7 min)   // storm tide at 15:00 (structures take double), hard end at 25:00
+export const ECON = { start: 60, glade: 4, last: 3, rainbow: 1, buffCamp: 7, camp: 4, tower: 30, bop: 20, whale: 30, assist: 6 };
 export const WAVE = { first: 3, every: 22 };
 // Fly home (Kuba, 2026-11-29): stand still this many seconds and your pet floats home; walking, a hit, a power or an
 // attack stops it
@@ -28,7 +28,7 @@ export const BUILDS = {
 };
 export const buildOn = k => Object.keys(BUILDS).find(b => BUILDS[b].on === k) || '';
 export const RESPAWN = lv => 5 + lv;    // seconds a knocked-out pet floats home in its balloon
-export const MAX_LV = 8;
+export const MAX_LV = 12;   // was 8: pets were maxed by minute 12 and stopped growing
 export const AB_LV = { q: 1, e: 2, r: 4 };   // the match level each power opens at (Kuba, 2026-11-29)
 // Light the isle
 export const GLADE_R = 5;
@@ -140,6 +140,8 @@ for (const [el, list] of Object.entries(LIB_EL)) for (const k of list.split(' ')
   const [role, q, e, far] = LIBRARY[k], st = ROLE_ST[far ? 'scout' : role];
   HEROES[k] = { el, role, ...st, col: PASTEL[el], q, e, diff: role === 'Prowler' ? 3 : HARD.has(q) || HARD.has(e) ? 2 : 1 };
 }
+const ROLE_TUNE = { Sharpshooter: { dmg: .92 }, Guardian: { hp: 1.08 } };
+for (const k of Object.keys(HEROES)) { const T = ROLE_TUNE[HEROES[k].role]; if (T) for (const s of Object.keys(T)) HEROES[k][s] = Math.round(HEROES[k][s] * T[s]); }
 // Library names of the powers; a hero's own qn/en win.
 export const PN = {
   dash: ['Charge', 'Szarża'], leap: ['Leap', 'Skok'], hopback: ['Hop back', 'Odskok'], blink: ['Blink', 'Mgnienie'], heal: ['Soothe', 'Ukojenie'], root: ['Snag', 'Zaczep'],
@@ -208,7 +210,13 @@ export const JAR = { life: 45, shield: 30 };
 // the lamp web: tower = Lookout hearts, decay = hearts a Lookout loses each second in the storm, whaleAt = seconds before the Nimbowhale first comes to the Heart, whaleBack = after it is calmed,
 // groups = parade groups per team per wave (3v3, 5v5), life = seconds a parade pet walks before it goes home
 // Kuba (2026-11-30): a wild pet guards every lamp nobody holds (not the Heart, not a Lookout's lamp); it must be bopped before the lamp can be lit, and comes back after `back` seconds of the lamp standing dark
-export const GUARD = { hp: .5, dmg: .4, back: 45, ac: .5, xp: 25 };
+// tier: lamps further from home have tougher guards. back: a lamp that goes dark gets its guard back after 3 s, so every
+// lamp that changes hands means beating a wild pet first (the isle was fully lit 90 s in and the guards never came back)
+export const GUARD = { hp: .5, dmg: .4, back: 3, ac: .5, xp: 25, tier: { near: .7, wing: 1.5, mid: 2.5, bay: 3 } };
+// Role tuning from bot matches (2026-11-30): Sharpshooters got 8 knockouts a match against 3, Guardians and Casters won 38%.
+export const ROLE_PW = { Caster: .12 };          // extra power damage
+export const PW_LV = .05;                        // powers (damage, heals, shields) grow this much per match level
+export const UNDER = { gap: 3, rate: 1.25 };     // a team 3 or more lamps behind lights 25% faster
 export const WEB = { tower: 1300, decay: 8, whaleAt: 240, whaleBack: 150, groups: { 3: 2, 5: 3 }, life: 80 };
 export const CAMP = { hp: 600, buffHp: 1000, dmg: 48, rate: 1.4, grow: .05 };
 // who lives in a plain camp is rolled every time it comes back (Kuba): one big pet, a swarm of little ones, or a herd (a
