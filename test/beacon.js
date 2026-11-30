@@ -1,7 +1,7 @@
 // Beacon Brawl test: options, teams and seats, the teams and pick stages (hidden enemy picks, one pet per team),
 // moves the server refuses, fog in the view, and whole bot matches on a fake clock that must end with a winner.
 import * as bc from '../server/games/beacon.js';
-import { HEROES, HERO_KEYS, MATCH, PICK_MS, LOAD_MS, Q, STARTERS, freeOn, RECALL, ROLES, AB, PN, powerName, MOVES, PACKS } from '../public/games/beacon/rules.js';
+import { HEROES, HERO_KEYS, MATCH, PICK_MS, LOAD_MS, Q, STARTERS, freeOn, RECALL, ROLES, AB, PN, powerName, MOVES, PACKS, GUARD } from '../public/games/beacon/rules.js';
 import { icon } from '../public/games/beacon/icons.js';
 import { dayOf } from '../server/day.js';
 import { SPECIES } from '../public/games/farm/data.js';
@@ -230,6 +230,28 @@ const toPlay = G => { for (let t = 0; t < PICK_MS + 60000 && G.stage !== 'play';
   if (!bc.act(G, 0, { t: 'lock', v: own })) fail('an owner could not lock their own species');
   toPlay(G);
   const pv = bc.view(G, 0).pets; if (!pv || pv[0]?.[0] !== 'Biscuit' || pv[0]?.[1]?.el !== 'Spark' || pv[1] !== null) fail('the view should carry each person\'s own pet look');
+}
+
+// ----- a lamp that goes dark gets its wild guard back; no snuffing before MATCH.snuffFrom; a team far behind lights faster -----
+{
+  const G = bc.create(ppl(1), { seats: 6 }); bc.act(G, 0, { t: 'lock', v: 'sproutle' }); toPlay(G);
+  const M = G.map, me = G.heroOf[0], t = G.tm[0], o = t === 'b' ? 'r' : 'b', sg = t === 'b' ? 1 : -1;
+  G.waveAt = now + 1e9; for (const e of G.E) if (e.k === 'h' && e !== me) e.down = 1e9; for (const e of G.E) if (e.k === 'm') e.hp = 0;
+  noGuards(G); for (const g of G.gl) g.gw = 0;
+  const i = M.glades.findIndex((q, j) => q.k === 'mid' || q.k === 'wing'); G.gl[i].own = ''; G.gl[i].p = 0;
+  me.x = M.base[t].x; me.z = M.base[t].z; step(G, (GUARD.back + 2) * 1000);
+  const gd = G.E.find(e => e.guard && e.g === i && !(e.dead > 0));
+  if (!gd) fail('a lamp left dark should get its guard back after GUARD.back seconds');
+  const near = M.glades.findIndex(q => q.k === 'near'), gn = G.E.find(e => e.guard && e.g === near);
+  if (gn && gd.max <= gn.max) fail('a lamp further out should have a tougher guard than one by home');
+  // their home's neighbour is ours, we stand at their Beacon: nothing before snuffFrom, snuffing after it
+  noGuards(G); const h = M.glades.findIndex(q => q.k === 'home' && q.t === o);
+  for (const e of G.E) if (e.k === 't') e.hp = 0;
+  for (let j = 0; j < G.gl.length; j++) if (M.glades[j].k !== 'home') { G.gl[j].own = t; G.gl[j].p = sg; G.gl[j].conn = 1; }
+  const B = G.E.find(e => e.k === 'B' && e.team === o); B.dmg = 0; me.max = me.hp = 1e6; me.x = B.x + 3; me.z = B.z; me.moving = false;
+  step(G, 4000); if (G.sn[t] > 0) fail('a Beacon should not be snuffed before MATCH.snuffFrom');
+  G.playAt -= MATCH.snuffFrom * 1000; me.x = B.x + 3; me.z = B.z; step(G, 3000); if (!(G.sn[t] > 0)) fail('a Beacon should be snuffed after MATCH.snuffFrom, sn=' + G.sn[t]);
+  void h;
 }
 
 // ----- whole bot matches: must end with a winner before the hard cap, quickly enough per tick -----

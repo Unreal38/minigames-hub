@@ -14,7 +14,7 @@
 import {
   Q, SIZES, PICK_MS, PICK_TURN, pickTeams, TEAM_MS, LOAD_MS, MATCH, ECON, WAVE, PACKS, PACK_KEYS, CAMP_R, RESPAWN, MAX_LV, XP_NEED, VR, HOME_R, BEATS, HEROES, HERO_KEYS, AB, CDS, MOVES, abOf, ITEMS,
   STARTER, BAG, SEEDS_MAX, WARDS_MAX, SELL, BELL, BUFF_S, stat, costFor, bagAfter, mapOf, grassAt, blocked, los, sight,
-  findPath, stepTo, nearestFree, moveEnd, DASH_SPD, LIGHT, LIGHT_ROLE, CAMP, GUARD, JAR, WEB, STARTERS, freeOn, AB_LV, RECALL, BUILDS, buildOn,
+  findPath, stepTo, nearestFree, moveEnd, DASH_SPD, LIGHT, LIGHT_ROLE, CAMP, GUARD, ROLE_PW, PW_LV, UNDER, JAR, WEB, STARTERS, freeOn, AB_LV, RECALL, BUILDS, buildOn,
 } from '../../public/games/beacon/rules.js';
 import { randomAv } from '../../public/avatar.js';
 import { cleanSeats } from '../seats.js';
@@ -130,9 +130,9 @@ function spawnCamp(G, ci, now, pack = '') {
 // the wild pet that guards lamp i while nobody holds it
 const guardable = (G, i) => { const q = G.map.glades[i]; return q.k !== 'home' && q.k !== 'heart' && !G.map.towers.some(t => t.g === i); };
 function spawnGuard(G, i, now) {
-  const q = G.map.glades[i], g = 1 + CAMP.grow * Math.max(0, (now - G.playAt) / 60000), a = i * 2.4, x = q.x + Math.cos(a) * 2.1, z = q.z + Math.sin(a) * 2.1, hp = Math.round(CAMP.hp * GUARD.hp * g);
+  const q = G.map.glades[i], g = 1 + CAMP.grow * Math.max(0, (now - G.playAt) / 60000), a = i * 2.4, x = q.x + Math.cos(a) * 2.1, z = q.z + Math.sin(a) * 2.1, tr = GUARD.tier[q.k] || 1, hp = Math.round(CAMP.hp * GUARD.hp * tr * g);
   G.E = G.E.filter(e => !(e.guard && e.g === i));
-  addE(G, { k: 'c', team: 'n', sp: G.map.camps[i % G.map.camps.length].sp, buff: '', side: '', cg: -1 - i, g: i, guard: 1, sz: 1, share: GUARD.hp, x, z, hx: x, hz: z, hp, max: hp, r: CAMP_R[1], range: 2.6, dmg: Math.round(CAMP.dmg * GUARD.dmg * g), rate: CAMP.rate, cd: rnd() * .6, aggro: 0, dead: 0, face: a });
+  addE(G, { k: 'c', team: 'n', sp: G.map.camps[i % G.map.camps.length].sp, buff: '', side: '', cg: -1 - i, g: i, guard: 1, sz: tr > 2 ? 3 : tr > 1.2 ? 2 : 1, share: GUARD.hp * tr, x, z, hx: x, hz: z, hp, max: hp, r: CAMP_R[tr > 2 ? 3 : tr > 1.2 ? 2 : 1], range: 2.6, dmg: Math.round(CAMP.dmg * GUARD.dmg * Math.sqrt(tr) * g), rate: CAMP.rate, cd: rnd() * .6, aggro: 0, dead: 0, face: a });
   G.gl[i].gw = 0; G.dirty = true;
 }
 const wake = (G, c, id) => { for (const o of G.E) if (o.k === 'c' && o.cg === c.cg && !(o.dead > 0)) o.aggro = id; };
@@ -232,7 +232,7 @@ function canLight(G, i, t, anyway = false) { // anyway: as if its guard were gon
   return G.map.adj[i].some(j => G.gl[j].own === t && G.gl[j].conn);
 }
 // a Beacon can be snuffed by team t once t lights a glade next to that home, or in the storm once both its Lookouts fell
-function snuffOpen(G, t) { const h = G.map.glades.findIndex(g => g.k === 'home' && g.t === other(t)); return G.map.adj[h].some(j => G.gl[j].own === t && G.gl[j].conn) || (G.stormed && !G.E.some(e => e.k === 't' && e.team !== t && e.hp > 0)); }
+function snuffOpen(G, t) { if ((G.last - G.playAt) / 1000 < MATCH.snuffFrom) return false; const h = G.map.glades.findIndex(g => g.k === 'home' && g.t === other(t)); return G.map.adj[h].some(j => G.gl[j].own === t && G.gl[j].conn) || (G.stormed && !G.E.some(e => e.k === 't' && e.team !== t && e.hp > 0)); }
 function lightStep(G, dt, now) {
   const M = G.map, GL = M.glades;
   // standing Lookouts keep their glades lit
@@ -249,7 +249,7 @@ function lightStep(G, dt, now) {
     if (g.hold > 0) g.hold -= dt;
     if (t && (g.own === t ? !guarded(G, i) : canLight(G, i, t)) && !(g.own && g.own !== t && g.hold > 0)) {
       const sg = t === 'b' ? 1 : -1, before = g.p, taking = g.p * sg < 0 ? (t === 'b' ? db : dr) : 1;
-      g.p = Math.max(-1, Math.min(1, g.p + sg * LIGHT.rate * taking * support(G, i, t) * Math.min(2.5, .6 + .4 * n + (n > 1 ? .5 * (n - 1) : 0)) * dt));
+      g.p = Math.max(-1, Math.min(1, g.p + sg * LIGHT.rate * taking * support(G, i, t) * (G.lit[t] + UNDER.gap <= G.lit[other(t)] ? UNDER.rate : 1) * Math.min(2.5, .6 + .4 * n + (n > 1 ? .5 * (n - 1) : 0)) * dt));
       if (g.own && g.own !== t && Math.sign(g.p) !== Math.sign(before) && before !== 0) { pushEv(G, { t: 'gd', g: i, tm: g.own, x: q.x, z: q.z }); g.own = ''; G.dirty = true; }
       if (!g.own && Math.abs(g.p) >= 1) { g.own = t; g.hold = LIGHT.hold; G.dirty = true; pushEv(G, { t: 'gl', g: i, tm: t, x: q.x, z: q.z });
         for (const e of G.E) if (e.k === 'h' && e.team === t && alive(e) && Math.hypot(e.x - q.x, e.z - q.z) <= q.r) { G.stats[e.s].lit = (G.stats[e.s].lit || 0) + 1; give(G, e, ECON.glade, q.x, q.z); } }
@@ -313,7 +313,7 @@ function hit(G, src, dst, dmg, c = 0, now = Date.now()) {
   if (src && src.k === 'c' && dst.k === 'h') mult *= LIGHT_ROLE[HEROES[dst.hero].role].campHit || 1;
   if (src && src.k === 'm' && src.drum > 0) mult *= BUILDS.drum.dmg;
   if (sh) {
-    if (src.pw) mult *= 1 + heroSt(src, 'glow');
+    if (src.pw) mult *= 1 + heroSt(src, 'glow') + (ROLE_PW[HEROES[src.hero].role] || 0) + PW_LV * ((src.lv || 1) - 1);
     if ((dst.k === 'c' || dst.k === 'w') && heroSt(src, 'jung')) mult *= 1.3;
     if (dst.k === 'c' || dst.k === 'w') mult *= LIGHT_ROLE[HEROES[src.hero].role].camp || 1;
     if (src.buffs.nimbus > 0) mult *= 1.15;
@@ -365,8 +365,9 @@ function kill(G, src, dst, now) {
     pushEv(G, { t: 'tw', b: dst.id, tm: dst.team, x: dst.x, z: dst.z });
   } else if (dst.guard) {
     dst.dead = 1e9; dst.aggro = 0; G.gl[dst.g].gw = 0;
-    if (src && src.k === 'h') give(G, src, Math.max(1, Math.round(ECON.camp * GUARD.ac)), dst.x, dst.z);
-    giveXp(G, dst, GUARD.xp);
+    const rw = 1 + ((GUARD.tier[G.map.glades[dst.g].k] || 1) - 1) * .4; // a tougher guard is worth more, but less than its hearts
+    if (src && src.k === 'h') give(G, src, Math.max(1, Math.round(ECON.camp * GUARD.ac * rw)), dst.x, dst.z);
+    giveXp(G, dst, Math.round(GUARD.xp * rw));
     pushEv(G, { t: 'camp', b: dst.id, x: dst.x, z: dst.z, by: 0 });
   } else if (dst.k === 'c') {
     dst.dead = 1e9; dst.aggro = 0; // the pack comes back together, a while after its last one falls
@@ -378,7 +379,7 @@ function kill(G, src, dst, now) {
       if (heroSt(src, 'jung')) heal(src, 50);
       src.buffs.jar = JAR.life; pushEv(G, { t: 'jar', to: src.s, b: src.id });
     }
-    giveXp(G, dst, Math.round(50 * dst.share));
+    giveXp(G, dst, Math.round(30 * dst.share));
     pushEv(G, { t: 'camp', b: dst.id, x: dst.x, z: dst.z, by: last ? src?.id || 0 : 0 });
   } else if (dst.k === 'w') {
     dst.dead = WEB.whaleBack;
@@ -510,11 +511,11 @@ export function cast(G, a, k, tx, tz, now = Date.now()) {
   if (spec.heal || spec.shield) { // friends in the circle (own: only the caster)
     for (const e of G.E) if (e.k === 'h' && e.team === a.team && alive(e) && (spec.own ? e === a : Math.hypot(e.x - cx, e.z - cz) < rad + e.r)) {
       if (spec.heal) {
-        const n = heal(e, spec.heal * (1 + heroSt(a, 'heal') + heroSt(a, 'glow')));
+        const n = heal(e, spec.heal * (1 + heroSt(a, 'heal') + heroSt(a, 'glow') + PW_LV * ((a.lv || 1) - 1)));
         if (heroSt(a, 'sticky')) { e.absorb = Math.max(e.absorb || 0, 50); e.absorbT = 3; }
         if (n > 0) pushEv(G, { t: 'heal', b: e.id, v: Math.round(n) });
       }
-      if (spec.shield) { e.absorb = Math.max(e.absorb || 0, spec.shield); e.absorbT = 4; pushEv(G, { t: 'fx', k: 'wall', b: e.id }); }
+      if (spec.shield) { e.absorb = Math.max(e.absorb || 0, Math.round(spec.shield * (1 + PW_LV * ((a.lv || 1) - 1)))); e.absorbT = 4; pushEv(G, { t: 'fx', k: 'wall', b: e.id }); }
     }
   } else if (kind === 'ultS') {
     for (const e of G.E) if (e.k === 'h' && e.team === a.team && alive(e) && dist(e, a) < rad) { e.absorb = Math.max(e.absorb || 0, 120); e.absorbT = 4; heal(e, 70); pushEv(G, { t: 'fx', k: 'wall', b: e.id }); }
@@ -589,6 +590,7 @@ export function fast(G, now = Date.now()) {
 function play(G, now, dt) {
   const M = G.map, t = (now - G.playAt) / 1000;
   if (now >= G.waveAt) { G.waveAt = now + WAVE.every * 1000; spawnWave(G); }
+  if (!G.snOk && t >= MATCH.snuffFrom) { G.snOk = true; pushEv(G, { t: 'open' }); G.dirty = true; }
   if (!G.stormed && t >= MATCH.storm) { G.stormed = true; pushEv(G, { t: 'storm' }); G.dirty = true; }
   // in the storm the Lookouts crumble a little every second, so a stuck match still ends (Kuba: Lighthouses weaken in the storm)
   if (G.stormed && now >= (G.decayAt || 0)) { G.decayAt = now + 1000; for (const e of G.E) if (e.k === 't' && e.hp > 0) { e.hp -= WEB.decay; G.dirty = true; if (e.hp <= 0) kill(G, null, e, now); } }
@@ -935,7 +937,7 @@ function evSeen(G, e, s, team) {
   if (e.to != null) return e.to === s;
   if (e.tm && (e.t === 'ping')) return !team || e.tm === team;
   if ((e.t === 'gl' || e.t === 'gd') && e.tm === team) return true; // your own lamps lit or lost, even in the mist
-  if (!team || e.x == null || ['ko', 'tw', 'whale', 'end', 'storm', 'wave', 'go', 'load', 'pick', 'lk', 'sw', 'gd', 'sn', 'out'].includes(e.t)) return true;
+  if (!team || e.x == null || ['ko', 'tw', 'whale', 'end', 'storm', 'open', 'wave', 'go', 'load', 'pick', 'lk', 'sw', 'gd', 'sn', 'out'].includes(e.t)) return true;
   return visAt(G, team, e.x, e.z) || (e.x2 != null && visAt(G, team, e.x2, e.z2));
 }
 
