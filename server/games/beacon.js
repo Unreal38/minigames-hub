@@ -12,7 +12,7 @@
 //
 // Stages: teams (pick a side, ready) -> pick (30 s blind pet pick) -> load (both teams shown) -> play -> end.
 import {
-  Q, SIZES, PICK_MS, PICK_TURN, pickTeams, TEAM_MS, LOAD_MS, MATCH, ECON, WAVE, PACKS, PACK_KEYS, CAMP_R, RESPAWN, MAX_LV, XP_NEED, VR, HOME_R, BEATS, HEROES, HERO_KEYS, AB, CDS, MOVES, abOf, ITEMS,
+  Q, SIZES, PICK_MS, PICK_TURN, pickTeams, TEAM_MS, LOAD_MS, MATCH, ECON, WAVE, PACKS, PACK_KEYS, CAMP_R, RESPAWN, MAX_LV, XP_NEED, VR, HOME_R, BEATS, HEROES, HERO_KEYS, AB, CDS, cdOf, MOVES, abOf, ITEMS,
   STARTER, BAG, SEEDS_MAX, WARDS_MAX, SELL, BELL, BUFF_S, stat, costFor, bagAfter, mapOf, grassAt, blocked, los, sight,
   findPath, stepTo, nearestFree, moveEnd, DASH_SPD, LIGHT, LIGHT_ROLE, CAMP, GUARD, ROLE_PW, PW_LV, UNDER, JAR, WEB, STARTERS, freeOn, AB_LV, RECALL, BUILDS, buildOn,
 } from '../../public/games/beacon/rules.js';
@@ -450,6 +450,10 @@ function firstOnLine(G, a, dx, dz, len, w) {
   }
   return best;
 }
+function onLine(G, a, dx, dz, len, w) { // every foe on the line (walls don't stop a wave)
+  return G.E.filter(e => { if (!alive(e) || !foe(a, e) || !targetable(G, e) || !seen(G, e, a.team)) return false;
+    const vx = e.x - a.x, vz = e.z - a.z, t = vx * dx + vz * dz; return t >= 0 && t <= len + e.r && Math.abs(vx * dz - vz * dx) <= w / 2 + e.r; });
+}
 function push(G, e, dx, dz, d) { if (e.k === 't' || e.k === 'B' || e.k === 'w') return; const p = { x: e.x, z: e.z }; for (let k = 0; k < 12; k++) if (!stepTo(G.map, p, dx, dz, d / 12)) break; e.x = p.x; e.z = p.z; if (e.k === 'h') e.snap++; }
 // Fly home: stand still for RECALL seconds and float back to the home pad
 function startHome(G, e, now) {
@@ -473,7 +477,7 @@ export function cast(G, a, k, tx, tz, now = Date.now()) {
   let dx = tx - a.x, dz = tz - a.z; const dl = Math.hypot(dx, dz);
   if (dl < .05) { dx = Math.sin(a.face); dz = Math.cos(a.face); } else { dx /= dl; dz /= dl; }
   const reach = Math.min(spec.r, dl || spec.r), px = a.x + dx * reach, pz = a.z + dz * reach;
-  a['cd' + k] = CDS[k] * (1 - Math.min(.4, heroSt(a, 'haste')));
+  a['cd' + k] = cdOf(a.hero, k) * (1 - Math.min(.4, heroSt(a, 'haste')));
   a.face = Math.atan2(dx, dz); a.reveal = 1.5;
   if (heroSt(a, 'moonlit')) a.moonReady = true;
   if (heroSt(a, 'static')) a.staticT = 4;
@@ -488,6 +492,11 @@ export function cast(G, a, k, tx, tz, now = Date.now()) {
     ev.x2 = end.x; ev.z2 = end.z; ev.ms = Math.round(dur * 1000);
     if (kind === 'blink') { a.x = end.x; a.z = end.z; a.dash = null; }
     pushEv(G, ev); a.pw = false; G.dirty = true; return true;
+  }
+  if (spec.t === 'line' && spec.pierce) { // a wave: everything on the line takes it and is shoved along
+    ev.x2 = a.x + dx * spec.r; ev.z2 = a.z + dz * spec.r; pushEv(G, ev);
+    for (const tg of onLine(G, a, dx, dz, spec.r, spec.w)) { hit(G, a, tg, spec.dmg, 1, now); if (!alive(tg)) continue; if (spec.knock) push(G, tg, dx, dz, spec.knock); afflict(tg, spec, a); }
+    a.pw = false; G.dirty = true; return true;
   }
   if (spec.t === 'line') { // the first foe on the line takes it
     const tg = firstOnLine(G, a, dx, dz, spec.r, spec.w);
@@ -524,17 +533,9 @@ export function cast(G, a, k, tx, tz, now = Date.now()) {
   if (!spec.dmg) { a.pw = false; G.dirty = true; return true; }
   for (const e of G.E.slice()) {
     if (!alive(e) || !foe(a, e) || !targetable(G, e) || !seen(G, e, a.team) || Math.hypot(e.x - cx, e.z - cz) > rad + e.r) continue;
-    if (k === 'r') {
-      hit(G, a, e, spec.dmg, 1, now); if (!alive(e)) continue;
-      if (T.el === 'Tide') { const ex = e.x - cx, ez = e.z - cz, el = Math.hypot(ex, ez) || 1; push(G, e, ex / el, ez / el, 3); }
-      if (T.el === 'Leaf') e.rooted = 2;
-      if (T.el === 'Ember') e.burn = 3, e.burnBy = a.id;
-      if (T.el === 'Spark') e.slow = Math.max(e.slow || 0, 1.5);
-    } else {
-      hit(G, a, e, spec.dmg, 1, now); if (!alive(e)) continue;
-      if (spec.knock) { const ex = e.x - cx, ez = e.z - cz, el = Math.hypot(ex, ez) || 1; push(G, e, ex / el, ez / el, spec.knock); }
-      afflict(e, spec, a);
-    }
+    hit(G, a, e, spec.dmg, 1, now); if (!alive(e)) continue;
+    if (spec.knock) { const ex = e.x - cx, ez = e.z - cz, el = Math.hypot(ex, ez) || 1; push(G, e, ex / el, ez / el, spec.knock); }
+    afflict(e, spec, a);
   }
   a.pw = false; G.dirty = true; return true;
 }
@@ -753,7 +754,7 @@ function botCast(G, e, now) {
   const hurt = near(6, o => o.k === 'h' && o.team === e.team && o.hp < o.max * .6);
   for (const k of ['r', 'e', 'q']) {
     if (e['cd' + k] > 0) continue; const kind = abOf(e.hero, k), spec = AB[kind];
-    if (spec.heal || spec.shield) { // help a hurt friend (or yourself); a shield also wants a foe in sight
+    if ((spec.heal || spec.shield) && !spec.dmg) { // help a hurt friend (or yourself); a shield also wants a foe in sight
       const who = spec.own ? null : hurt.sort((p, q) => p.hp / p.max - q.hp / q.max)[0];
       if ((who || e.hp < e.max * .5) && (spec.heal || heroes.length)) { const at = spec.t === 'point' && who ? who : e; cast(G, e, k, at.x, at.z, now); return; } continue; }
     if (spec.zoom) { if (heroes.length && (e.hp < e.max * .35 || heroes.some(h => dist(h, e) > T.range + 1))) { cast(G, e, k, e.x, e.z, now); return; } continue; }
@@ -913,7 +914,7 @@ export function view(G, s) {
       out.e.push([e.id, KC[e.k], e.team, qn(e.x), qn(e.z), Math.max(0, Math.round(e.hp)), e.max, Math.round(e.face * 100), f, a, b]);
     }
     if (me) out.my = { id: me.id, ac: me.ac, items: me.items, seeds: me.seeds, charm: me.charm, lv: me.lv, xp: Math.round(me.xp), down: Math.max(0, me.down), snap: me.snap,
-      cd: [me.cdq, me.cde, me.cdr, me.cdd].map(v => Math.round(v * 10) / 10), cdm: ['q', 'e', 'r'].map(k => Math.round(CDS[k] * (1 - Math.min(.4, heroSt(me, 'haste'))) * 10) / 10),
+      cd: [me.cdq, me.cde, me.cdr, me.cdd].map(v => Math.round(v * 10) / 10), cdm: ['q', 'e', 'r'].map(k => Math.round(cdOf(me.hero, k) * (1 - Math.min(.4, heroSt(me, 'haste'))) * 10) / 10),
       buffs: Object.fromEntries(Object.entries(me.buffs).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round(v)])), rooted: me.rooted > 0 ? 1 : 0, slow: me.slow > 0 ? 1 : 0, fx: Object.fromEntries(Object.entries({ root: me.rooted, slow: me.slow, burn: me.burn, cut: me.cutT, shield: me.absorb > 0 ? (me.absorbT || 1) : 0 }).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.ceil(v)])),
       spd: Math.round(heroSpeed({ ...me, rooted: 0 }) * 100) / 100, reach: Math.round(reachOf(me) * 10) / 10, home: atHome(G, me) ? 1 : 0, fly: me.homeAt ? Math.max(0, me.homeAt - now) : 0, dash: me.dash ? [qn(me.dash.tx), qn(me.dash.tz)] : null };
     // the glades (everyone sees the whole map of light): [light -50..50, owner 0/1 blue/2 red, joined to home, who stands there, who can light it 1 blue 2 red, seconds it can't be taken yet, a wild pet guards it]
