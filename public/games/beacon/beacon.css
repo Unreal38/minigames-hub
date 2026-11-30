@@ -689,3 +689,10 @@ body.night .bc .bc-ab.bc-sm { color: var(--on-paper); }
 .bc .bc-badge.rec { background: var(--lantern); color: var(--ink); }
 .bc .bc-pc:has(.bc-badge.rec) { box-shadow: 0 0 0 4px var(--lantern); }
 .bc .bc-score .bc-slamp { font-size: 15px; line-height: 1; }
+
+/* knockout summary and the give-up vote */
+.bc .bc-recap { margin: 2px 0; display: flex; flex-wrap: wrap; gap: 4px 10px; justify-content: center; align-items: baseline; font-size: 13px; color: var(--on-paper); }
+.bc .bc-recap em { font-style: normal; color: var(--soft-tx); } .bc .bc-recap span { font-family: inherit; font-size: 13px; font-weight: 600; color: var(--bad-tx); } .bc .bc-recap span b { font-family: inherit; font-size: 13px; color: var(--on-paper); }
+.bc .bc-down { pointer-events: auto; } .bc .bc-ggb { margin-top: 4px; }
+.bc .bc-gg { position: absolute; left: 0; right: 0; top: 118px; margin: 0 auto; width: max-content; max-width: calc(92vw / var(--vz, 1)); display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 14px; background: var(--paper); color: var(--on-paper); border: 3px solid var(--ink); border-radius: 16px; box-shadow: 0 3px 0 #23401c55; font-weight: 700; font-size: 14px; pointer-events: auto; z-index: 3; }
+.bc .bc-gg[hidden] { display: none; }

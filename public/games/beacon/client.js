@@ -84,8 +84,8 @@ const TIPS = [['Hit a baby pet just as it faints for acorns.', 'Dobij małego zw
   ['Walk home to heal and shop (B).', 'Wróć do domu, żeby się wyleczyć i coś kupić (B).'], ['Lookouts hit hard. Let your parade walk in first.', 'Wieże biją mocno. Niech parada wejdzie pierwsza.'],
   ['Every element beats one other: Tide > Ember > Leaf > Stone > Spark > Tide.', 'Każdy żywioł bije jeden inny: Fala > Żar > Liść > Kamień > Iskra > Fala.'], ['Stand by a lantern post to light its glade. It must touch your light.', 'Stań przy latarni, żeby rozświetlić polanę. Musi stykać się z waszym światłem.'],
   ['Wild pets move in wherever a lamp goes dark. Beat the guard, then stand by the post.', 'Dzikie zwierzaki wprowadzają się tam, gdzie latarnia zgaśnie. Pokonaj strażnika, potem stań przy latarni.'],
-  ['A Beacon burns too bright to snuff before 8:00. Use the time to grow and spread your light.', 'Przed 8:00 Latarnia świeci zbyt jasno, by ją zgasić. Wykorzystaj ten czas na rozwój i światło.'],
-  ['A team 3 lamps behind lights lamps faster, so never give up on a comeback.', 'Drużyna, która ma o 3 latarnie mniej, zapala je szybciej: zawsze da się odrobić straty.'],
+  ['A Beacon burns too bright to snuff before 10:00. Use the time to grow and spread your light.', 'Przed 10:00 Latarnia świeci zbyt jasno, by ją zgasić. Wykorzystaj ten czas na rozwój i światło.'],
+  ['A team 3 lamps behind lights faster, levels faster and floats home sooner. A comeback is always on.', 'Drużyna, która ma o 3 latarnie mniej, szybciej zapala, szybciej awansuje i szybciej wraca do gry. Zawsze da się odrobić straty.'],
   ['Lit glades pay your whole team acorns and heal you when you rest in them.', 'Rozświetlone polany dają drużynie żołędzie i leczą, gdy w nich odpoczywasz.'],
   ['Cut their chain of light: glades cut off from home slowly go dark.', 'Przetnij ich łańcuch światła: polany odcięte od domu powoli gasną.'],
   ['Beat a wild camp for a firefly jar: step into a lamp you can light and it lights at once.', 'Pokonaj dziki obóz, a dostaniesz słoik ze świetlikami: wejdź z nim do latarni, a od razu się zapali.'],
@@ -161,6 +161,7 @@ export function mount(app, ctx) {
       <ol class="bc-feed" id="bc-feed" aria-live="polite"></ol>
       <div class="bc-coach" id="bc-coach" hidden></div>
       <div class="bc-down" id="bc-down" hidden></div>
+      <div class="bc-gg" id="bc-gg" hidden></div>
       <div class="bc-fly" id="bc-fly" hidden></div>
       <div class="bc-lamp" id="bc-lamp" hidden></div>
       <div class="bc-pings" id="bc-pings" hidden>${[['go', L('Go!', 'Naprzód!')], ['care', L('Careful', 'Uwaga')], ['help', L('Help', 'Pomocy')]].map(([k, n], i) => `<button type="button" class="bc-pg ${k}" data-a="ping" data-k="${k}" title="${L('Signal your team on the map', 'Sygnał dla drużyny na mapie')} (${i + 1})">${n}</button>`).join('')}</div>
@@ -514,12 +515,25 @@ export function mount(app, ctx) {
     const el = $('bc-down'), r = myRow(), down = inPlay() && playing() && r && (r[8] & 1) && my;
     if (!down) { if (!el.hidden) el.hidden = true; return; }
     const left = Math.max(0, my.down - sinceRecv() / 1000);
-    setHtml(el, `<b>${L('Dizzy!', 'Zakręciło ci się w głowie!')}</b><span>${L(`Back home in ${Math.ceil(left)}`, `Powrót do domu za ${Math.ceil(left)}`)}</span><small>${L('You can shop while you wait (B).', 'Możesz w tym czasie zrobić zakupy (B).')}</small>`);
+    // what knocked you out, biggest first
+    const who = k => k[0] === 'h' ? nameOf(+k.slice(1)) : ln({ t: ['Lookout', 'Wieża'], B: ['Beacon', 'Latarnia'], m: ['Parade pets', 'Parada'], c: ['Wild pets', 'Dzikie zwierzaki'], w: ['Nimbowhale', 'Chmurowal'], x: ['Fire', 'Ogień'] }[k] || ['Other', 'Inne']);
+    const rec = recap?.length ? `<p class="bc-recap"><em>${L('Knocked out by', 'Znokautowali cię')}</em>${recap.map(([k, v]) => `<span><b>${who(k)}</b> ${v}</span>`).join('')}</p>` : '';
+    const gg = S.t >= MATCH.ggFrom * 1000 && !S.gg?.[0]?.length ? `<button type="button" class="btn small bc-ggb" data-a="gg">${L('Give up the match?', 'Poddać mecz?')}</button>` : '';
+    setHtml(el, `<b>${L('Dizzy!', 'Zakręciło ci się w głowie!')}</b><span>${L(`Back home in ${Math.ceil(left)}`, `Powrót do domu za ${Math.ceil(left)}`)}</span>${rec}<small>${L('You can shop while you wait (B).', 'Możesz w tym czasie zrobić zakupy (B).')}</small>${gg}`);
+    if (el.hidden) el.hidden = false;
+  }
+  // a give-up vote: everyone on the team who is here has to agree
+  let recap = null;
+  function renderGg() {
+    const el = $('bc-gg'), V = inPlay() && playing() ? S.gg : null;
+    if (!V?.[0]?.length) { if (!el.hidden) el.hidden = true; return; }
+    const mine = V[0].includes(S.me), names = V[0].map(nameOf).join(', ');
+    setHtml(el, `<span>${names} ${V[0].length > 1 ? L('want to give up', 'chcą się poddać') : L('wants to give up', 'chce się poddać')} <b>${V[0].length}/${V[1]}</b></span><button type="button" class="btn small" data-a="${mine ? 'ggno' : 'gg'}">${mine ? L('Take it back', 'Cofnij') : L('Agree', 'Zgoda')}</button>`);
     if (el.hidden) el.hidden = false;
   }
   function render() {
     if (!S || !info) return;
-    renderTop(); buildTags(); renderMates(); renderDock(); renderPre(); renderBanner();
+    renderTop(); buildTags(); renderMates(); renderDock(); renderPre(); renderBanner(); renderGg();
     if (!$('bc-shop').hidden) renderShop();
     const mini = $('bc-mini'); mini.hidden = !inPlay(); $('bc-pings').hidden = !inPlay() || S.me < 0;
     root.classList.toggle('watching', S.me < 0);
@@ -630,13 +644,14 @@ export function mount(app, ctx) {
     if (tab === 'big') return ROLES.map(r => [r, by('big').filter(k => ITEMS[k].a === r)]).concat([['Any', by('big').filter(k => !ITEMS[k].a || !ROLES.includes(ITEMS[k].a))]]).filter(([, l]) => l.length);
     if (tab === 'woods') return [[null, [...by('jungle'), ...by('seed')]]];
     const start = STARTER[role] || [], mine = by('big').filter(k => ITEMS[k].a === role && !start.includes(k));
-    return [[L('Your starter path', 'Twoja ścieżka na start'), start], [L(`More for a ${ln(ROLE_N[role] || ROLE_N.Any)}`, `Więcej dla roli: ${ln(ROLE_N[role] || ROLE_N.Any)}`), mine]].filter(([, l]) => l.length);
+    const pol = (my?.items || []).filter(k => ITEMS[k].t === 'big' && ITEMS[k + '2']).map(k => k + '2');
+    return [[L('Your starter path', 'Twoja ścieżka na start'), start], [L('Polish what you own ★', 'Wypoleruj to, co masz ★'), pol], [L(`More for a ${ln(ROLE_N[role] || ROLE_N.Any)}`, `Więcej dla roli: ${ln(ROLE_N[role] || ROLE_N.Any)}`), mine]].filter(([, l]) => l.length);
   }
   function renderShop() {
     if (!my) return; const el = $('bc-shop'), home = !!(my.home || my.down > 0), sug = suggested(), hero = myHero(), role = hero ? HEROES[hero].role : '';
     if (!shopSel || !ITEMS[shopSel]) shopSel = sug || (STARTER[role] || [])[0] || 'snack';
-    const state = k => { const I2 = ITEMS[k], c = costFor(my.items, k), bag = bagAfter(my.items, k), owned = my.items.includes(k) && I2.t !== 'basic';
-      const why = owned ? L('You have it', 'Masz to') : !home ? L('Walk home to buy', 'Wróć do domu, żeby kupić') : my.ac < c ? L(`${c - my.ac} more acorns`, `Brakuje ${c - my.ac} żołędzi`) : (I2.t === 'seed' ? my.seeds >= SEEDS_MAX : !bag) ? (I2.t === 'seed' ? L('Seed pouch full', 'Pełny woreczek nasion') : L('Bag full: sell something', 'Pełna torba: coś sprzedaj')) : '';
+    const state = k => { const I2 = ITEMS[k], c = costFor(my.items, k), bag = bagAfter(my.items, k), owned = (my.items.includes(k) || my.items.includes(k + '2')) && I2.t !== 'basic';
+      const why = owned ? L('You have it', 'Masz to') : I2.base && !my.items.includes(I2.base) ? L(`Buy ${ln(ITEMS[I2.base].n)} first`, `Najpierw kup: ${ln(ITEMS[I2.base].n)}`) : !home ? L('Walk home to buy', 'Wróć do domu, żeby kupić') : my.ac < c ? L(`${c - my.ac} more acorns`, `Brakuje ${c - my.ac} żołędzi`) : (I2.t === 'seed' ? my.seeds >= SEEDS_MAX : !bag) ? (I2.t === 'seed' ? L('Seed pouch full', 'Pełny woreczek nasion') : L('Bag full: sell something', 'Pełna torba: coś sprzedaj')) : '';
       return { c, owned, can: !why, why, rich: my.ac >= c }; };
     const tile = k => { const I2 = ITEMS[k], st = state(k);
       return `<button type="button" class="bc-tile${k === shopSel ? ' sel' : ''}${st.owned ? ' own' : ''}${st.rich ? '' : ' poor'}${k === sug ? ' sug' : ''}" data-a="ssel" data-k="${k}" aria-label="${esc(ln(I2.n))}" title="${esc(ln(I2.n))}">
@@ -645,7 +660,7 @@ export function mount(app, ctx) {
     const groups = `<div class="bc-grps">${shopList(shopTab, role).map(([h, list]) => `<div class="bc-grp">${h ? `<h4>${esc(h === 'Any' ? L('For everyone', 'Dla każdego') : ROLE_N[h] ? ln(ROLE_N[h]) : h)}</h4>` : ''}<div class="bc-tiles">${list.map(tile).join('')}</div></div>`).join('')}</div>`;
     const S2 = ITEMS[shopSel], st = state(shopSel), into = intoOf(shopSel);
     const part = k => `<button type="button" class="bc-part${my.items.includes(k) ? ' have' : ''}" data-a="ssel" data-k="${k}">${icon(k)}<span>${esc(ln(ITEMS[k].n))}</span>${my.items.includes(k) ? '<i>✓</i>' : `<small>${I.acorn}${ITEMS[k].cost}</small>`}</button>`;
-    const det = `<div class="bc-sdet"><div class="bc-dhead">${icon(shopSel, 'bc-svg bc-dbig')}<div><b>${esc(ln(S2.n))}</b><small>${S2.t === 'big' ? (S2.a && ROLE_N[S2.a] ? L(`Big item · best for a ${ln(ROLE_N[S2.a])}`, `Duży przedmiot · najlepszy dla roli: ${ln(ROLE_N[S2.a])}`) : L('Big item', 'Duży przedmiot')) : S2.t === 'basic' ? L('Basic item', 'Podstawowy przedmiot') : L('Woods and vision', 'Las i widoczność')}</small></div></div>
+    const det = `<div class="bc-sdet"><div class="bc-dhead">${icon(shopSel, 'bc-svg bc-dbig')}<div><b>${esc(ln(S2.n))}</b><small>${S2.t === 'star' ? L('Polished: its numbers grow by half, the trick stays', 'Wypolerowany: liczby rosną o połowę, sztuczka zostaje') : S2.t === 'big' ? (S2.a && ROLE_N[S2.a] ? L(`Big item · best for a ${ln(ROLE_N[S2.a])}`, `Duży przedmiot · najlepszy dla roli: ${ln(ROLE_N[S2.a])}`) : L('Big item', 'Duży przedmiot')) : S2.t === 'basic' ? L('Basic item', 'Podstawowy przedmiot') : L('Woods and vision', 'Las i widoczność')}</small></div></div>
       ${Object.keys(S2.st).length ? `<div class="bc-dstats">${statLine(S2)}</div>` : ''}
       ${S2.tr || S2.d ? `<p class="bc-dtrick">${S2.tr ? `<b>${L('Trick', 'Sztuczka')}:</b> ` : ''}${esc(ln(S2.tr || S2.d))}</p>` : ''}
       ${S2.from ? `<div class="bc-dtree"><small>${L('Built from (parts you own lower the price)', 'Składa się z (posiadane części obniżają cenę)')}</small><div>${S2.from.map(part).join('<span class="bc-plus">+</span>')}</div></div>` : ''}
@@ -858,6 +873,9 @@ export function mount(app, ctx) {
     if (t === 'heal') { const p = at(e.b); const r = R(e.b); if (p && r && r[2] === myTeam) { pop(p.x, p.z, top(e.b), '+' + e.v, 'heal'); if (mineB) snd.heal(); } return; }
     if (t === 'ac') { if (e.to !== S.me) return; pop(e.x, e.z, 1.4, `${I.acorn}+${e.v}`, 'acorn', 1100, 1.8, -48); snd.acorn(); if (e.lh) guideMark('last'); return; }
     if (t === 'lv') { if (mineB) { big(L(`Level ${e.lv}!`, `Poziom ${e.lv}!`), L('+60 hearts, +2 bite', '+60 serc, +2 gryzu'), 1400, '#ffd34d'); sfx.set(); } return; }
+    if (t === 'recap') { recap = e.r; return; }
+    if (t === 'ggEnd') { feed(`<span class="bc-fn">${e.tm === myTeam ? L('Your team gave up', 'Twoja drużyna się poddała') : L('The other team gave up', 'Rywale się poddali')}</span>`, e.tm === myTeam ? 'bad' : 'good'); return; }
+    if (t === 'gg') { if (e.s !== S.me) sfx.warn(); return; }
     if (t === 'ko') {
       const b = R(e.b), a = R(e.a);
       feed(`${a ? heroLabel(a) : `<span class="bc-fn">${L('A Lookout', 'Wieża')}</span>`}<i>${I.star}</i>${heroLabel(b)}`, b && b[2] === myTeam ? 'bad' : 'good');
@@ -1047,6 +1065,7 @@ export function mount(app, ctx) {
     else if (a === 'stab') { shopTab = b.dataset.k; sfx.click(); renderShop(); }
     else if (a === 'charm') { ctx.act({ t: 'buy', k: 'charm', el: b.dataset.el }); pickElOpen = false; renderShop(); snd.acorn(); sfx.set(); }
     else if (a === 'item') { if (!(my?.home || my?.down > 0)) { ctx.toast(L('Walk home to sell', 'Wróć do domu, żeby sprzedać')); return; } const i = +b.dataset.i, k = my.items[i]; if (!k) return; if (b.classList.contains('sure')) { ctx.act({ t: 'sell', i }); sfx.pop(); } else { root.querySelectorAll('.bc-it.sure').forEach(x => x.classList.remove('sure')); b.classList.add('sure'); ctx.toast(L(`Click again to sell ${ln(ITEMS[k].n)} for ${Math.round(ITEMS[k].cost * .7)}`, `Kliknij jeszcze raz, by sprzedać: ${ln(ITEMS[k].n)} za ${Math.round(ITEMS[k].cost * .7)}`)); } }
+    else if (a === 'gg' || a === 'ggno') { ctx.act({ t: 'gg', v: a === 'gg' }); sfx.click(); }
     else if (a === 'guide') { guideOn = !guideOn; LS.set('bc_guide', guideOn ? 'on' : 'off'); gTat = 0; drawCoach(); }
     else if (a === 'team') { sfx.click(); ctx.act({ t: 'team', v: b.dataset.v }); }
     else if (a === 'ready') { sfx.click(); ctx.act({ t: 'ready', v: !S.ready?.[S.me] }); }

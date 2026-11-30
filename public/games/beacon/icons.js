@@ -92,7 +92,8 @@ ART.ultS = ART.r_Stone;
 
 export const ICON_KEYS = Object.keys(ART);
 export function icon(key, cls = 'bc-svg') {
-  const a = ART[key] || ART.burst;
+  const base = !ART[key] && key.endsWith('2') ? ART[key.slice(0, -1)] : null; // a polished item: the item with a star
+  const a = base ? base + '<path d="M38 1.5l2.7 5.7 6.2.8-4.6 4.2 1.3 6.1-5.6-3.1-5.6 3.1 1.3-6.1-4.6-4.2 6.2-.8z" fill="#ffd34d" stroke="#3a2418" stroke-width="2.2" stroke-linejoin="round"/>' : ART[key] || ART.burst;
   return `<svg class="${cls}" viewBox="0 0 48 48" aria-hidden="true" focusable="false">${a}</svg>`;
 }
 // R power key for a hero's element

@@ -1,7 +1,7 @@
 // Beacon Brawl test: options, teams and seats, the teams and pick stages (hidden enemy picks, one pet per team),
 // moves the server refuses, fog in the view, and whole bot matches on a fake clock that must end with a winner.
 import * as bc from '../server/games/beacon.js';
-import { HEROES, HERO_KEYS, MATCH, PICK_MS, LOAD_MS, Q, STARTERS, freeOn, RECALL, ROLES, AB, PN, powerName, MOVES, PACKS, GUARD, abOf, cdOf } from '../public/games/beacon/rules.js';
+import { HEROES, HERO_KEYS, MATCH, PICK_MS, LOAD_MS, Q, STARTERS, freeOn, RECALL, ROLES, AB, PN, powerName, MOVES, PACKS, GUARD, abOf, cdOf, ITEMS, POLISH } from '../public/games/beacon/rules.js';
 import { icon } from '../public/games/beacon/icons.js';
 import { dayOf } from '../server/day.js';
 import { SPECIES } from '../public/games/farm/data.js';
@@ -274,6 +274,30 @@ const toPlay = G => { for (let t = 0; t < PICK_MS + 60000 && G.stage !== 'play';
     if (el === 'Leaf' && (!(foes[0].rooted > 0) || !(pal.hp > 1000))) fail('the Leaf thicket should hold foes and heal friends');
     if (el === 'Spark' && (!(foes[0].slow > 0) || !(me.buffs.zoom > 0))) fail('the Spark storm should slow foes and speed you up');
   }
+}
+
+// ----- polished items, the knockout summary and giving up -----
+{
+  const G = bc.create(ppl(2), { seats: 6 }); bc.act(G, 0, { t: 'ready' }); bc.act(G, 1, { t: 'ready' });
+  for (let k = 0; k < 4000 && G.stage !== 'play'; k++) { now += 50; bc.fast(G, now); if (G.stage === 'pick') { bc.act(G, 0, { t: 'lock', v: 'sproutle' }); bc.act(G, 1, { t: 'lock', v: 'tricerock' }); } }
+  if (G.stage !== 'play') fail('two people never reached play');
+  const me = G.heroOf[0], t = G.tm[0], mate = G.tm[1] === t;
+  me.ac = 1000;
+  if (bc.act(G, 0, { t: 'buy', k: 'shell2' })) fail('polished an item that is not in the bag');
+  if (!bc.act(G, 0, { t: 'buy', k: 'shell' })) fail('could not buy a big item at home');
+  const hp1 = me.max, ac1 = me.ac; if (!bc.act(G, 0, { t: 'buy', k: 'shell2' })) fail('could not polish a big item');
+  if (ac1 - me.ac !== POLISH || me.items.includes('shell') || !me.items.includes('shell2') || !(me.max > hp1)) fail('polishing costs POLISH, swaps the item and grows its numbers');
+  if (ITEMS.charm2) fail('the Element Charm is not polished');
+  // knocked out: the summary names who did it
+  const foe = G.E.find(e => e.k === 'h' && e.team !== t); me.hp = 5; G.evSent = {};
+  foe.x = me.x + 1; foe.z = me.z; bc._hit(G, foe, me, 50, 0, now);
+  const rc = bc.view(G, 0).ev.find(e => e.t === 'recap'); if (!rc || rc.r[0][0] !== 'h' + foe.s) fail('a knocked-out pet should get a summary of who hit it');
+  // giving up: not before MATCH.ggFrom, and every person on the team has to agree
+  if (bc.act(G, 0, { t: 'gg', v: true })) fail('gave up before MATCH.ggFrom');
+  G.playAt -= MATCH.ggFrom * 1000;
+  if (!bc.act(G, 0, { t: 'gg', v: true })) fail('could not vote to give up');
+  if (mate) { if (G.ph === 'end') fail('one vote of two should not end the match'); if (bc.view(G, 1).gg?.[1] !== 2) fail('the team should see the vote'); bc.act(G, 1, { t: 'gg', v: true }); }
+  if (G.ph !== 'end' || G.res.win === t) fail('a team that all agreed to give up should lose');
 }
 
 // ----- whole bot matches: must end with a winner before the hard cap, quickly enough per tick -----
