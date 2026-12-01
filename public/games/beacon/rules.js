@@ -6,6 +6,7 @@
 export const Q = 10;                    // positions travel as whole tenths of a metre
 export const TICK = 50;                 // fast() runs every 50 ms
 export const SIZES = [3, 5];            // 3v3 on two lanes, 5v5 on three
+export const BIG = false;               // 5v5 switched off for now (Kuba, 2026-12-01): hosts can only make 3v3. The 5v5 map and code stay; set true to offer 10 seats again
 export const PICK_MS = 30000, TEAM_MS = 45000, LOAD_MS = 2200;
 // Snake pick (Kuba, 2026-11-29, like LoL): teams take turns, Blue 1, Red 2, Blue 2, ... Red 1; locked heroes show to
 // everyone at once (hovers stay hidden from the other team). PICK_TURN ms a pick.

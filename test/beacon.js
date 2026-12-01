@@ -19,7 +19,7 @@ const toPlay = G => { for (let t = 0; t < PICK_MS + 60000 && G.stage !== 'play';
   const o = bc.cleanOpts({ seats: 7, bots: 'mean' });
   if (o.seats !== 6 || o.bots !== 'chill') fail('bad options not cleaned ' + JSON.stringify(o));
   const g = bc.cleanOpts({ seats: 10, bots: 'sharp' });
-  if (g.seats !== 10 || g.bots !== 'sharp') fail('good options lost');
+  if (g.seats !== 6 || g.bots !== 'sharp') fail('5v5 is switched off for now: 10 seats must fall back to 6');
   for (const k of HERO_KEYS) if (!SPECIES[k]) fail('hero is not a Pet Farm pet: ' + k);
   // Kuba's rule (2026-11-29): every Pet Farm pet is a Beacon hero. A new species needs a row in rules.js LIBRARY (and LIB_EL).
   const kits = new Map();
@@ -50,8 +50,10 @@ const toPlay = G => { for (let t = 0; t < PICK_MS + 60000 && G.stage !== 'play';
   if (H.stage !== 'teams') fail('friends start in the teams stage');
   const blue = [0, 1, 2, 3].filter(i => H.tm[i] === 'b').length;
   if (blue !== 2) fail('people should spread over both teams, blue has ' + blue);
-  const big = bc.create(ppl(7), { seats: 6 });
-  if (big.seats.length !== 10 || big.size !== 5) fail('7 people need the 5v5 table');
+  const big = bc.create(ppl(7), { seats: 10 });
+  if (big.seats.length !== 6 || big.size !== 3 || big.seats.some(x => x.bot)) fail('5v5 is switched off for now: a table is always 3v3');
+  const five = bc.create(ppl(7), { test5: true });
+  if (five.seats.length !== 10 || five.size !== 5) fail('the 5v5 code should still work for the tests');
   // switch team: swaps with a bot on the other side
   const s = 0, other = H.tm[s] === 'b' ? 'r' : 'b';
   if (!bc.act(H, s, { t: 'team', v: other }) || H.tm[s] !== other) fail('team switch refused');
@@ -334,7 +336,7 @@ const toPlay = G => { for (let t = 0; t < PICK_MS + 60000 && G.stage !== 'play';
 
 // ----- whole bot matches: must end with a winner before the hard cap, quickly enough per tick -----
 for (const [seats, bots] of [[6, 'chill'], [6, 'sharp'], [10, 'chill']]) {
-  const G = bc.create(ppl(1), { seats, bots });
+  const G = bc.create(ppl(1), { seats, bots, test5: seats === 10 });
   bc.setAway(G, 0, true);
   toPlay(G);
   const t0 = process.hrtime.bigint(); let ticks = 0;
