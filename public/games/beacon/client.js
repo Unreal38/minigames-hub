@@ -227,17 +227,19 @@ export function mount(app, ctx) {
 
   // ---------- your own walking, every frame ----------
   // ---------- free camera (Kuba, 2026-11-30): Y or the top-bar button lets the view leave your pet; arrows, the screen
-  // edges, a middle-button drag (a finger drag on phones) move it; Space or the button brings it back ----------
+  // edges, a middle-button drag (a finger drag on phones) move it; a tap on Space looks at your pet and holding it follows the pet
+  // (the free camera stays on); Y or the button turns it off ----------
   const cam = { free: false, x: 0, z: 0, keys: new Set(), drag: null };
   function camFree(on) {
     cam.free = on; if (on) { cam.x = me.x; cam.z = me.z; } cam.keys.clear(); cam.drag = null;
     scene?.lookAt(on ? cam.x : null, cam.z); root.classList.toggle('camfree', on);
     renderAbs();
-    if (on) ctx.toast(touch ? L('Free camera: drag to look around. Tap the button again to follow your pet.', 'Wolna kamera: przeciągnij, żeby się rozejrzeć. Stuknij przycisk ponownie, żeby śledzić zwierzaka.') : L('Free camera: arrows, screen edges or a middle-button drag. Space or Y returns to your pet.', 'Wolna kamera: strzałki, krawędzie ekranu albo przeciąganie środkowym przyciskiem. Spacja lub Y wraca do zwierzaka.'));
+    if (on) ctx.toast(touch ? L('Free camera: drag to look around. Tap the button again to follow your pet.', 'Wolna kamera: przeciągnij, żeby się rozejrzeć. Stuknij przycisk ponownie, żeby śledzić zwierzaka.') : L('Free camera: arrows, screen edges or a middle-button drag. Space looks at your pet (hold it to follow). Y turns it off.', 'Wolna kamera: strzałki, krawędzie ekranu albo przeciąganie środkowym przyciskiem. Spacja pokazuje zwierzaka (przytrzymaj, żeby za nim podążać). Y ją wyłącza.'));
   }
   function camMove(dx, dz) { if (!M) return; const lim = M.S - 2; cam.x = Math.max(-lim, Math.min(lim, cam.x + dx)); cam.z = Math.max(-lim, Math.min(lim, cam.z + dz)); scene?.lookAt(cam.x, cam.z); }
   function camStep(dt) {
     if (cam.free && !inPlay()) { camFree(false); return; } if (!cam.free) return; let dx = 0, dz = 0;
+    if (cam.keys.has(' ')) { camMove(me.x - cam.x, me.z - cam.z); return; } // Space held: the view follows your pet
     if (cam.keys.has('arrowleft')) dx--; if (cam.keys.has('arrowright')) dx++; if (cam.keys.has('arrowup')) dz--; if (cam.keys.has('arrowdown')) dz++;
     if (!touch && pointer.in && !cam.drag && document.hasFocus()) { const r = canvas.getBoundingClientRect(), E = 14; if (pointer.x < E) dx--; else if (pointer.x > r.width - E) dx++; if (pointer.y < E) dz--; else if (pointer.y > r.height - E) dz++; }
     if (dx || dz) { const k = 34 * dt / Math.hypot(dx, dz); camMove(dx * k, dz * k); }
@@ -1012,7 +1014,7 @@ export function mount(app, ctx) {
     if (S?.stage === 'pick' && k === 'enter') { const b = root.querySelector('[data-a="lock"]:not([disabled])'); if (b) { b.click(); e.preventDefault(); } return; }
     if (!inPlay() || S.me < 0) return;
     if (k === 'y') { camFree(!cam.free); e.preventDefault(); return; }
-    if (k === ' ' && cam.free) { camFree(false); e.preventDefault(); return; }
+    if (k === ' ' && cam.free) { cam.keys.add(' '); camMove(me.x - cam.x, me.z - cam.z); e.preventDefault(); return; } // tap: back to your pet; hold: stay on it; the free camera stays on (Kuba)
     if (cam.free && k.startsWith('arrow')) { cam.keys.add(k); e.preventDefault(); return; }
     if (k === 'b') { openShop(); e.preventDefault(); return; }
     if (k === 'escape') { if (armed) disarm(); else if (!$('bc-shop').hidden) openShop(false); return; }
