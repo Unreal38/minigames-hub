@@ -336,10 +336,10 @@ const ISLE3 = {
     ['Q1', 'HEART'], ['Q2', 'HEART'], ['W1', 'C1'], ['W2', 'C2']],
   // groves (blue half): camp, spot, buff, and the two roads its trails run out to (each trail meets its road at the nearest point)
   groves: [['acornip', -32, 7, '', [['W1', 'Q1'], ['L1', 'N']]], ['acornip', -7, 32, '', [['W2', 'Q2'], ['L2', 'N']]],
-    ['fluffcoon', -29, -15, 'cozy', [['W1', 'C1'], ['Q1', 'HEART']]], ['buzzlet', 15, 29, 'buzz', [['W2', 'C2'], ['Q2', 'HEART']]]],
+    ['fluffcoon', -31, -14.5, 'cozy', [['W1', 'C1'], ['Q1', 'HEART']]], ['buzzlet', 14.5, 31, 'buzz', [['W2', 'C2'], ['Q2', 'HEART']]]],
 };
 // woods knobs (3v3): how far the woods keep from road and trail middles (road 3.4 = a 6.8 m corridor), glades, groves and homes
-export const WOODS = { road: 3.4, trail: 1.6, glade: 2.5, heart: 10.5, grove: 5, groveBuff: 5.5, home: 12, river: 8.5, yard: 3.4, lane: 1.7, grass: 7.5, pillarR: 8.5 };
+export const WOODS = { road: 3.4, trail: 1.6, glade: 2.5, heart: 10.5, grove: 5, groveBuff: 5.5, home: 12, river: 8.5, shut: { near: 20, r: 4, ring: 2.4, river: 8, road: 2.6, door: 1.3, grass: 4.6 }, yard: 3.4, lane: 1.7, grass: 7.5, pillarR: 8.5 };
 const MAPS = {};
 
 export function mapOf(size) {
@@ -410,9 +410,10 @@ function isle3() {
     return { x: +(A.x + ax * t).toFixed(2), z: +(A.z + az * t).toFixed(2) }; };
   for (const [sp, x, z, buff, doors] of L.groves) for (const side of ['b', 'r']) {
     const s = side === 'b' ? 1 : -1, g = { x: x * s, z: z * s, side, r: buff ? W.groveBuff : W.grove };
+    if (Math.abs(x - z) < W.shut.near) { g.shut = 1; g.r = W.shut.r; } // a grove by the river: smaller, and closed all the way round (below)
     g.trails = doors.map(([a, b]) => side === 'b' ? at(a, b, g.x, g.z) : at(red(a), red(b), g.x, g.z));
     M.groves.push(g); M.camps.push({ sp, x: g.x, z: g.z, buff, side });
-    for (const t of g.trails) { const dx = t.x - g.x, dz = t.z - g.z, d = Math.hypot(dx, dz); M.grass.push({ x: +(g.x + dx / d * W.grass).toFixed(2), z: +(g.z + dz / d * W.grass).toFixed(2), w: 3.4, d: 3.4 }); }
+    for (const t of g.trails) { const dx = t.x - g.x, dz = t.z - g.z, d = Math.hypot(dx, dz); const gd = g.shut ? g.r + W.shut.ring / 2 : W.grass, gw = g.shut ? W.shut.grass : 3.4; M.grass.push({ x: +(g.x + dx / d * gd).toFixed(2), z: +(g.z + dz / d * gd).toFixed(2), w: gw, d: gw }); }
   }
   const trailD = (x, z) => { let b = 1e9; for (const g of M.groves) for (const t of g.trails) b = Math.min(b, segDist(x, z, g, t)); return b; };
   // rock pillars round the Heart, in the gaps between its roads
@@ -429,10 +430,21 @@ function isle3() {
     if (M.builds.some(b => Math.hypot(b.x - x, b.z - z) < W.yard || segDist(x, z, b, M.glades[b.g]) < W.lane)) continue;
     M.wood.push([x, z]);
   }
+  // the groves by the river are closed all the way round (Kuba: those camps are reached only through the tall grass, not from the
+  // river): a ring of trees, open only where the two trails leave. The river bank and a road pass close by, so the ring may
+  // stand a little nearer to both than other trees do.
+  const ring = new Set();
+  { const has = new Set(M.wood.map(([x, z]) => x + ',' + z));
+    for (const g of M.groves) { if (!g.shut) continue; const R = g.r + W.shut.ring;
+      for (let x = Math.floor(g.x - R) - .5; x < g.x + R + 1; x++) for (let z = Math.floor(g.z - R) - .5; z < g.z + R + 1; z++) {
+        const d = Math.hypot(g.x - x, g.z - z), k = x + ',' + z;
+        if (has.has(k) || d < g.r || d >= R || !inIsle(M, x, z) || Math.abs(x - z) < W.shut.river || nearLane(M, x, z) < W.shut.road) continue;
+        if (g.trails.some(t => segDist(x, z, g, t) < W.shut.door) || M.glades.some(q => Math.hypot(q.x - x, q.z - z) < q.r + 1)) continue;
+        has.add(k); ring.add(k); M.wood.push([x, z]); } } }
   // no slivers: a tree spot with fewer than three wooded neighbours is dropped, so the woods have clean edges and what
   // looks like a gap is a gap
   for (let pass = 0; pass < 2; pass++) { const has = new Set(M.wood.map(([x, z]) => x + ',' + z));
-    M.wood = M.wood.filter(([x, z]) => { let n = 0; for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) if ((dx || dz) && has.has((x + dx) + ',' + (z + dz))) n++; return n >= 3; }); }
+    M.wood = M.wood.filter(([x, z]) => { let n = 0; for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) if ((dx || dz) && has.has((x + dx) + ',' + (z + dz))) n++; return n >= 3 || ring.has(x + ',' + z); }); }
   return finish(M);
 }
 // where each lamp structure stands: just outside its glade, in the direction furthest from every road (and on dry land),
