@@ -1,4 +1,4 @@
-// Beacon Brawl: Light the isle. A 3v3 or 5v5 battle on a misty bay isle. Everyone plays a Pet Farm pet. The isle is
+// Beacon Brawl: Light the isle. A 3v3 (5v5 is switched off for now, rules.js BIG) battle on a misty bay isle. Everyone plays a Pet Farm pet. The isle is
 // split into glades with a lantern post each: stand by a post to light it in your team's colour (it must touch your light),
 // lit glades pay acorns, heal and show foes, and a glade cut off from home dims. Lookouts keep their glade lit until they
 // fall. When your light reaches the glade next to their home, stand at their Beacon to snuff it and win.
@@ -12,7 +12,7 @@
 //
 // Stages: teams (pick a side, ready) -> pick (30 s blind pet pick) -> load (both teams shown) -> play -> end.
 import {
-  Q, SIZES, PICK_MS, PICK_TURN, pickTeams, TEAM_MS, LOAD_MS, MATCH, ECON, WAVE, PACKS, PACK_KEYS, CAMP_R, RESPAWN, MAX_LV, XP_NEED, VR, HOME_R, BEATS, HEROES, HERO_KEYS, AB, CDS, cdOf, elsOf, hitEls, matchup, MOVES, abOf, ITEMS,
+  Q, SIZES, BIG, PICK_MS, PICK_TURN, pickTeams, TEAM_MS, LOAD_MS, MATCH, ECON, WAVE, PACKS, PACK_KEYS, CAMP_R, RESPAWN, MAX_LV, XP_NEED, VR, HOME_R, BEATS, HEROES, HERO_KEYS, AB, CDS, cdOf, elsOf, hitEls, matchup, MOVES, abOf, ITEMS,
   STARTER, BUILD, BAG, SEEDS_MAX, WARDS_MAX, SELL, BELL, BUFF_S, stat, costFor, bagAfter, mapOf, grassAt, blocked, los, sight,
   findPath, stepTo, nearestFree, moveEnd, DASH_SPD, LIGHT, LIGHT_ROLE, CAMP, GUARD, ROLE_PW, PW_LV, UNDER, JAR, WEB, STARTERS, freeOn, AB_LV, RECALL, BUILDS, buildOn,
 } from '../../public/games/beacon/rules.js';
@@ -21,7 +21,7 @@ import { cleanSeats } from '../seats.js';
 import { weatherAt } from '../../public/weather.js';
 import { dayOf } from '../day.js';
 
-export const meta = { id: 'beacon', name: 'Beacon Brawl', minPlayers: 1, maxPlayers: 10, seats: { only: [6, 10], def: 6 }, joinAt: 'game', farmPets: true }; // farmPets: each player's Pet Farm species (server.js)
+export const meta = { id: 'beacon', name: 'Beacon Brawl', minPlayers: 1, maxPlayers: BIG ? 10 : 6, seats: { only: BIG ? [6, 10] : [6], def: 6 }, joinAt: 'game', farmPets: true }; // farmPets: each player's Pet Farm species (server.js)
 
 const BOT_NAMES = ['Noodle', 'Pudding', 'Sprout', 'Mochi', 'Toffee', 'Clover', 'Waffle', 'Pip', 'Biscuit', 'Maple', 'Pebble', 'Muffin'];
 const BOT_COLS = ['#ff8fab', '#ffb547', '#7ed3b2', '#9aa8ff', '#e8a0e0', '#7fd1e8', '#ff7a59', '#c8e66b', '#ffd34d', '#b59cff'];
@@ -36,10 +36,11 @@ export function cleanOpts(o = {}) {
 
 const rnd = Math.random;
 export function create(players, optsIn = {}) {
-  const opts = cleanOpts(optsIn), total = Math.max(opts.seats, players.length > 6 ? 10 : 6), size = total / 2;
+  // test5: only the tests can still ask for the switched-off 5v5 table (table options are cleaned before they get here)
+  const opts = cleanOpts(optsIn), total = BIG ? Math.max(opts.seats, players.length > 6 ? 10 : 6) : optsIn.test5 ? 10 : 6, size = total / 2;
   const used = new Set(players.map(p => p.name));
   const names = BOT_NAMES.filter(n => !used.has(n)).sort(() => rnd() - .5);
-  const seats = players.slice(0, meta.maxPlayers).map(p => ({ id: p.id, name: p.name, color: p.color, av: p.av, bot: false, human: true, farm: p.farm && typeof p.farm === 'object' ? p.farm : null }));
+  const seats = players.slice(0, total).map(p => ({ id: p.id, name: p.name, color: p.color, av: p.av, bot: false, human: true, farm: p.farm && typeof p.farm === 'object' ? p.farm : null }));
   const taken = new Set(seats.map(s => String(s.color || '').toLowerCase()));
   const cols = [...BOT_COLS.filter(c => !taken.has(c)), ...BOT_COLS];
   let bi = 0;
