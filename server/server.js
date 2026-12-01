@@ -1018,7 +1018,12 @@ function handle(c, m) {
       if (g === 'ar-b' || g === 'ar-p') return sees(c, ARENA) ? send(c, { t: 'rankings', ...arena.board(g.slice(3), pid) }) : undefined;
       if (g !== 'overall' && g !== 'hay' && g !== 'pop' && g !== 'mj' && g !== 'tour' && !isGame(g)) return;
       if (!sees(c, g)) return;
-      return send(c, { t: 'rankings', ...store.leaderboard(g, pid) });
+      return send(c, { t: 'rankings', ...store.leaderboard(g, pid, !!m.fr) });
+    }
+    case 'rkbest': { // the Rankings screen's "Your best places": every board this player can see
+      const pid = store.profileOf(c.token)?.pid; if (!pid) return;
+      const games = ['overall', 'hay', 'pop', 'mj', ...Object.keys(GAMES)].filter(g => sees(c, g));
+      return send(c, { t: 'rkbest', best: store.bestPlaces(pid, games) });
     }
     case 'aq': return m.on === false ? (aqDrop(c, false), send(c, { t: 'aq', on: false })) : aqJoin(c);
     case 'create': {

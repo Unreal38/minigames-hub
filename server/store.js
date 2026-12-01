@@ -786,8 +786,17 @@ function boardRows(game) {
   return board[game] = rows;
 }
 // The top of one leaderboard for the hub, plus the asker's own place when they are further down.
-export function leaderboard(game, pid) {
-  const rows = boardRows(game), strip = ({ pid: id, ...r }, i) => ({ ...r, pos: i + 1, me: id === pid });
+// With friends set, only the asker's friends and the asker are on the board, in their own order (the Friends filter).
+export function leaderboard(game, pid, friends = false) {
+  let rows = boardRows(game);
+  if (friends) { const mine = new Set([pid, ...(profiles.get(pid)?.friends || [])]); rows = rows.filter(r => mine.has(r.pid)); }
+  const strip = ({ pid: id, ...r }, i) => ({ ...r, pos: i + 1, me: id === pid });
   const at = rows.findIndex(r => r.pid === pid);
-  return { game, total: rows.length, rows: rows.slice(0, TOP).map(strip), mine: at >= TOP ? strip(rows[at], at) : null };
+  return { game, ...(friends ? { fr: 1 } : {}), total: rows.length, rows: rows.slice(0, TOP).map(strip), mine: at >= TOP ? strip(rows[at], at) : null };
+}
+// The asker's best places across the given boards (the Rankings screen's "Your best places"): the top few, best first.
+export function bestPlaces(pid, games, n = 3) {
+  const out = [];
+  for (const g of games) { const rows = boardRows(g), at = rows.findIndex(r => r.pid === pid); if (at >= 0) out.push({ game: g, pos: at + 1, total: rows.length }); }
+  return out.sort((a, b) => a.pos - b.pos || b.total - a.total).slice(0, n);
 }

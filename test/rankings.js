@@ -13,7 +13,7 @@ const prof = (pid, name, byGame, extra = {}) => ({ pid, user: null, name, color:
 const profiles = {
   acc: prof('acc', 'Kuba', { hotpot: { games: 10, wins: 6, best: 90 }, marbles: { games: 5, wins: 2, best: 30, net: 40 } }, { user: 'kuba', xp: 900, games: 15, wins: 8 }),
   dup: prof('dup', 'kuba', { hotpot: { games: 3, wins: 3, best: 90 } }, { xp: 200, games: 3, wins: 3 }),
-  mia: prof('mia', 'Mia', { hotpot: { games: 4, wins: 2, best: 60 }, marbles: { games: 9, wins: 2, best: 30, net: 90 } }, { xp: 500, games: 13, wins: 8 }),
+  mia: prof('mia', 'Mia', { hotpot: { games: 4, wins: 2, best: 60 }, marbles: { games: 9, wins: 2, best: 30, net: 90 } }, { xp: 500, games: 13, wins: 8, friends: ['acc'] }),
   low: prof('low', 'Last', { ladders: { games: 1, wins: 0, best: 0 } }, { xp: 15, games: 1 }),
 };
 for (let i = 0; i < 30; i++) profiles['f' + i] = prof('f' + i, 'Filler ' + i, { ladders: { games: 2, wins: 1, best: 20 } }, { xp: 50 + i, games: 2, wins: 1 });
@@ -27,7 +27,7 @@ function open(token) {
   p.ready = new Promise(res => {
     const ws = p.ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws`);
     ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', token, name: token === 'miatoken00000000aa' ? 'Mia' : 'Last', color: '#ff8fab' }));
-    ws.onmessage = e => { const m = JSON.parse(e.data); if (m.t === 'welcome') res(); if (m.t === 'rankings') p.boards[m.game] = m; };
+    ws.onmessage = e => { const m = JSON.parse(e.data); if (m.t === 'welcome') res(); if (m.t === 'rankings') p.boards[m.game + (m.fr ? ':f' : '')] = m; if (m.t === 'rkbest') p.best = m.best; };
   });
   p.ask = async game => { delete p.boards[game]; p.ws.send(JSON.stringify({ t: 'rankings', game })); const t0 = Date.now(); while (!p.boards[game]) { await wait(20); if (Date.now() - t0 > 4000) fail('no board ' + game); } return p.boards[game]; };
   return p;
@@ -47,6 +47,15 @@ const ld = await low.ask('ladders');
 if (ld.rows.length !== 25 || ld.total !== 31 || !ld.mine || ld.mine.pos !== 31 || !ld.mine.me) fail('your place below the top ' + JSON.stringify({ n: ld.rows.length, total: ld.total, mine: ld.mine }));
 const fm = await low.ask('farm');
 if (!Array.isArray(fm.rows)) fail('farm board');
+// the Friends filter: only the asker and their friends, placed among themselves
+mia.ws.send(JSON.stringify({ t: 'rankings', game: 'hotpot', fr: 1 })); await wait(300);
+const fh = mia.boards['hotpot:f'];
+if (!fh || fh.rows.map(r => r.name).join() !== 'Kuba,Mia' || fh.total !== 2 || fh.rows[1].pos !== 2 || !fh.rows[1].me) fail('friends board ' + JSON.stringify(fh));
+mia.ws.send(JSON.stringify({ t: 'rankings', game: 'ladders', fr: 1 })); await wait(300);
+if (mia.boards['ladders:f']?.rows.length !== 0) fail('friends board without the asker or friends on it');
+// "Your best places" on the Rankings screen: best place first, only boards the player is on
+mia.ws.send(JSON.stringify({ t: 'rkbest' })); await wait(300);
+if (!mia.best || mia.best[0]?.game !== 'marbles' || mia.best[0].pos !== 1 || mia.best.length !== 3 || mia.best.some(b => b.game === 'ladders')) fail('best places ' + JSON.stringify(mia.best));
 low.ws.send(JSON.stringify({ t: 'rankings', game: 'nope' })); await wait(200);
 if (low.boards.nope) fail('unknown game answered');
 
