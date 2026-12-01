@@ -129,10 +129,10 @@ function spawnCamp(G, ci, now, pack = '') {
 }
 // the wild pet that guards lamp i while nobody holds it
 const guardable = (G, i) => { const q = G.map.glades[i]; return q.k !== 'home' && q.k !== 'heart' && !G.map.towers.some(t => t.g === i); };
-function spawnGuard(G, i, now) {
-  const q = G.map.glades[i], g = 1 + CAMP.grow * Math.max(0, (now - G.playAt) / 60000), a = i * 2.4, x = q.x + Math.cos(a) * 2.1, z = q.z + Math.sin(a) * 2.1, tr = GUARD.tier[q.k] || 1, hp = Math.round(CAMP.hp * GUARD.hp * tr * g);
+function spawnGuard(G, i, now, team = 'n') { // team 'n': the wild pet at a dark lamp; 'b' / 'r': the friendly pet that settles on a lamp its team lit
+  const q = G.map.glades[i], g = 1 + CAMP.grow * Math.max(0, (now - G.playAt) / 60000), a = i * 2.4, x = q.x + Math.cos(a) * 2.1, z = q.z + Math.sin(a) * 2.1, tr = GUARD.tier[q.k] || 1, hp = Math.round(CAMP.hp * GUARD.hp * tr * g * (team === 'n' ? 1 : GUARD.own));
   G.E = G.E.filter(e => !(e.guard && e.g === i));
-  addE(G, { k: 'c', team: 'n', sp: G.map.camps[i % G.map.camps.length].sp, buff: '', side: '', cg: -1 - i, g: i, guard: 1, sz: tr > 2 ? 3 : tr > 1.2 ? 2 : 1, share: GUARD.hp * tr, x, z, hx: x, hz: z, hp, max: hp, r: CAMP_R[tr > 2 ? 3 : tr > 1.2 ? 2 : 1], range: 2.6, dmg: Math.round(CAMP.dmg * GUARD.dmg * Math.sqrt(tr) * g), rate: CAMP.rate, cd: rnd() * .6, aggro: 0, dead: 0, face: a });
+  addE(G, { k: 'c', team, sp: G.map.camps[i % G.map.camps.length].sp, buff: '', side: '', cg: -1 - i, g: i, guard: 1, sz: tr > 2 ? 3 : tr > 1.2 ? 2 : 1, share: GUARD.hp * tr, x, z, hx: x, hz: z, hp, max: hp, r: CAMP_R[tr > 2 ? 3 : tr > 1.2 ? 2 : 1], range: 2.6, dmg: Math.round(CAMP.dmg * GUARD.dmg * Math.sqrt(tr) * g), rate: CAMP.rate, cd: rnd() * .6, aggro: 0, dead: 0, face: a });
   G.gl[i].gw = 0; G.dirty = true;
 }
 const wake = (G, c, id) => { for (const o of G.E) if (o.k === 'c' && o.cg === c.cg && !(o.dead > 0)) o.aggro = id; };
@@ -202,7 +202,7 @@ function updVis(G) {
   }
 }
 // one glade as the view sends it: [light -50..50, owner, joined, who stands there, who can light it, hold, guarded]
-function glRow(G, i) { const g = G.gl[i]; return [Math.round(g.p * 50), g.own === 'b' ? 1 : g.own === 'r' ? 2 : 0, g.conn, g.who, G.map.glades[i].k === 'home' ? 0 : (g.own !== 'b' && canLight(G, i, 'b') ? 1 : 0) | (g.own !== 'r' && canLight(G, i, 'r') ? 2 : 0), g.own && g.hold > 0 ? Math.ceil(g.hold) : 0, guarded(G, i) ? 1 : 0]; }
+function glRow(G, i) { const g = G.gl[i]; return [Math.round(g.p * 50), g.own === 'b' ? 1 : g.own === 'r' ? 2 : 0, g.conn, g.who, G.map.glades[i].k === 'home' ? 0 : (g.own !== 'b' && canLight(G, i, 'b') ? 1 : 0) | (g.own !== 'r' && canLight(G, i, 'r') ? 2 : 0), g.own && g.hold > 0 ? Math.ceil(g.hold) : 0, guardFlag(G, i)]; }
 // what team t knows of glade i: the live row while it can see the lamp (or holds it), else the last row it saw
 function glMemo(G, t, i, row) { const q = G.map.glades[i], mem = (G.glMem = G.glMem || { b: [], r: [] })[t];
   if (q.k === 'home' || G.gl[i].own === t || visAt(G, t, q.x, q.z) || !mem[i]) { mem[i] = row; return row; }
@@ -221,14 +221,16 @@ const other = t => t === 'b' ? 'r' : 'b';
 // the lit glade of team t that (x, z) stands in, or -1
 function gladeAt(G, x, z, t) { const M = G.map; if (!G.gl) return -1; for (let i = 0; i < M.glades.length; i++) { const q = M.glades[i]; if (G.gl[i].own === t && Math.hypot(x - q.x, z - q.z) < Math.max(q.r, LIGHT.vis)) return i; } return -1; }
 // can team t light glade i? it must touch a glade that is t's and joined to home, and no standing enemy Lookout holds it
-const guarded = (G, i) => G.E.some(c => (c.k === 'c' || c.k === 'w') && c.g === i && c.hp > 0 && !(c.dead > 0));
+// a lamp is guarded against team t while a pet that is not t's own stands on it (a wild pet, the Nimbowhale, or the other team's guard)
+const guarded = (G, i, t) => G.E.some(c => (c.k === 'c' || c.k === 'w') && c.g === i && c.hp > 0 && !(c.dead > 0) && c.team !== t);
+const guardFlag = (G, i) => { const c = G.E.find(c => (c.k === 'c' || c.k === 'w') && c.g === i && c.hp > 0 && !(c.dead > 0)); return !c ? 0 : c.team === 'b' ? 2 : c.team === 'r' ? 3 : 1; };
 // support: a lamp lights faster for the team whose lit lamps surround it, slower for the team reaching in (Kuba: no one-lamp ping-pong)
 function support(G, i, t) {
   let us = 0, them = 0; for (const j of G.map.adj[i]) { if (G.map.glades[j].k === 'home') continue; /* homes don't count, so the glade at a home can still fall */ const o = G.gl[j].conn ? G.gl[j].own : ''; if (o === t) us++; else if (o) them++; }
   return Math.max(LIGHT.supLo, Math.min(LIGHT.supHi, 1 + LIGHT.sup * (us - them)));
 }
 function canLight(G, i, t, anyway = false) { // anyway: as if its guard were gone (where parades and bots should head)
-  const g = G.gl[i]; if (G.map.glades[i].k === 'home' || (!anyway && guarded(G, i))) return false;
+  const g = G.gl[i]; if (G.map.glades[i].k === 'home' || (!anyway && guarded(G, i, t))) return false;
   if (G.E.some(e => e.k === 't' && e.hp > 0 && e.team !== t && e.g === i)) return false;
   return G.map.adj[i].some(j => G.gl[j].own === t && G.gl[j].conn);
 }
@@ -248,7 +250,7 @@ function lightStep(G, dt, now) {
     g.who = nb > 0 && nr > 0 ? 3 : nb > 0 ? 1 : nr > 0 ? 2 : 0;
     const t = nb > 0 && !nr ? 'b' : nr > 0 && !nb ? 'r' : '', n = Math.max(nb, nr);
     if (g.hold > 0) g.hold -= dt;
-    if (t && (g.own === t ? !guarded(G, i) : canLight(G, i, t)) && !(g.own && g.own !== t && g.hold > 0)) {
+    if (t && (g.own === t ? !guarded(G, i, t) : canLight(G, i, t)) && !(g.own && g.own !== t && g.hold > 0)) {
       const sg = t === 'b' ? 1 : -1, before = g.p, taking = g.p * sg < 0 ? (t === 'b' ? db : dr) : 1;
       g.p = Math.max(-1, Math.min(1, g.p + sg * LIGHT.rate * taking * support(G, i, t) * (under(G, t) ? UNDER.rate : 1) * Math.min(2.5, .6 + .4 * n + (n > 1 ? .5 * (n - 1) : 0)) * dt));
       if (g.own && g.own !== t && Math.sign(g.p) !== Math.sign(before) && before !== 0) { pushEv(G, { t: 'gd', g: i, tm: g.own, x: q.x, z: q.z }); g.own = ''; G.dirty = true; }
@@ -548,7 +550,7 @@ export function cast(G, a, k, tx, tz, now = Date.now()) {
 function ringBell(G, a, now) {
   if (!alive(a) || !a.items.includes('basket') || a.cdd > 0) return false;
   let best = null, bd = 1e9;
-  for (const e of G.E) { if (!alive(e) || !(e.k === 'c' || e.k === 'w' || (e.k === 'm' && e.team !== a.team)) || !seen(G, e, a.team)) continue; const d = dist(e, a) - e.r; if (d < BELL.r && d < bd) { bd = d; best = e; } }
+  for (const e of G.E) { if (!alive(e) || !(e.k === 'c' || e.k === 'w' || (e.k === 'm' && e.team !== a.team)) || e.team === a.team || !seen(G, e, a.team)) continue; const d = dist(e, a) - e.r; if (d < BELL.r && d < bd) { bd = d; best = e; } }
   if (!best) return false;
   a.cdd = BELL.cd; pushEv(G, { t: 'bell', a: a.id, b: best.id, x: best.x, z: best.z });
   best.hp -= BELL.dmg; pushEv(G, { t: 'hit', a: a.id, b: best.id, d: BELL.dmg, c: 2, x: best.x, z: best.z });
@@ -624,7 +626,15 @@ function play(G, now, dt) {
   G.E = G.E.filter(e => !((e.k === 'm' || e.k === 'd') && e.hp <= 0));
   G.camps.forEach((c, ci) => { if (c.dead > 0 && (c.dead -= dt) <= 0) spawnCamp(G, ci, now); });
   // a lamp left dark gets its guard back
-  G.gl.forEach((g, i) => { if (g.own || !guardable(G, i) || guarded(G, i)) { g.gw = 0; return; } if ((g.gw = (g.gw || 0) + dt) >= GUARD.back) spawnGuard(G, i, now); });
+  // lamp guards (Kuba): a lamp a team lights gets one friendly pet that defends it; the other team has to beat it before it can dim
+  // the lamp. A dark lamp gets its wild pet back only after standing dark for a while with no pet near, so it never returns
+  // in the middle of a capture.
+  G.gl.forEach((g, i) => { if (!guardable(G, i)) return; const q = G.map.glades[i];
+    if (G.E.some(e => e.guard && e.g === i && e.team !== 'n' && e.team !== g.own)) { G.E = G.E.filter(e => !(e.guard && e.g === i && e.team !== 'n' && e.team !== g.own)); G.dirty = true; }
+    if (g.own) { g.gw = 0; if (g.tg !== g.own) { g.tg = g.own; spawnGuard(G, i, now, g.own); } return; }
+    g.tg = '';
+    if (guarded(G, i) || G.E.some(e => e.k === 'h' && alive(e) && Math.hypot(e.x - q.x, e.z - q.z) < GUARD.clear)) { g.gw = 0; return; }
+    if ((g.gw = (g.gw || 0) + dt) >= GUARD.back) spawnGuard(G, i, now); });
   // projectiles land
   for (let i = G.shots.length - 1; i >= 0; i--) { const s = G.shots[i]; if (now < s.at) continue; G.shots.splice(i, 1);
     const a = byId(G, s.a), b = byId(G, s.b); if (!b || !alive(b)) continue;
@@ -688,6 +698,7 @@ function minionMove(G, e, dt, now) {
 function campStep(G, e, dt, now) {
   if (e.dead > 0) return;
   let ag = e.aggro ? byId(G, e.aggro) : null;
+  if (!ag && e.team !== 'n') { let bd = 6.5; for (const o of G.E) { if ((o.k !== 'h' && o.k !== 'm') || o.team === e.team || !alive(o)) continue; const d = Math.hypot(o.x - e.hx, o.z - e.hz); if (d < bd) { bd = d; ag = o; } } e.aggro = ag ? ag.id : 0; } // a team's guard goes for whoever steps onto its lamp
   if (ag && (!alive(ag) || Math.hypot(ag.x - e.hx, ag.z - e.hz) > 11)) { e.aggro = 0; ag = null; }
   if (ag) { e.face = Math.atan2(ag.x - e.x, ag.z - e.z); if (dist(e, ag) - ag.r > e.range) { const dx = ag.x - e.x, dz = ag.z - e.z, d = Math.hypot(dx, dz) || 1; stepTo(G.map, e, dx / d, dz / d, 3 * dt); } else attackOn(G, e, ag, now); }
   else { if (!(e.guard && now - (e.hitAt || 0) < 4000)) e.hp = Math.min(e.max, e.hp + 40 * e.share * dt); const dx = e.hx - e.x, dz = e.hz - e.z, d = Math.hypot(dx, dz); if (d > .3) stepTo(G.map, e, dx / d, dz / d, 3 * dt); }
@@ -848,7 +859,7 @@ function jungle(G, e, dt, now) {
     if (bi >= 0) { const q = G.map.glades[bi]; return walkTo(G, e, q.x, q.z, dt); } }
   const gi = gladeChore(G, e, 13); if (gi >= 0) { const q = G.map.glades[gi]; return walkTo(G, e, q.x, q.z + 1, dt); }
   // wild camps: our side's first, theirs when close
-  let best = null, bd = 1e9; for (const c of G.E) if (c.k === 'c' && alive(c)) { const d = dist(c, e) + (c.side === e.team ? 0 : 12); if (d < bd) { bd = d; best = c; } }
+  let best = null, bd = 1e9; for (const c of G.E) if (c.k === 'c' && alive(c) && c.team === 'n') { const d = dist(c, e) + (c.side === e.team ? 0 : 12); if (d < bd) { bd = d; best = c; } }
   if (best) { if (inReach(G, e, best)) { attackOn(G, e, best, now); return false; } return walkTo(G, e, best.x, best.z, dt); }
   // camps are down: light what we can, else join the frontier
   const far = gladeChore(G, e, 60); if (far >= 0) { const q = G.map.glades[far]; return walkTo(G, e, q.x, q.z + 1, dt); }

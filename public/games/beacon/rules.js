@@ -260,7 +260,8 @@ export const JAR = { life: 45, shield: 30 };
 // Kuba (2026-11-30): a wild pet guards every lamp nobody holds (not the Heart, not a Lookout's lamp); it must be bopped before the lamp can be lit, and comes back after `back` seconds of the lamp standing dark
 // tier: lamps further from home have tougher guards. back: a lamp that goes dark gets its guard back after 3 s, so every
 // lamp that changes hands means beating a wild pet first (the isle was fully lit 90 s in and the guards never came back)
-export const GUARD = { hp: .5, dmg: .4, back: 3, ac: .5, xp: 25, tier: { near: .7, wing: 1.5, mid: 2.5, bay: 3 } };
+// own: a team's own guard has this share of a wild guard's hearts. back / clear: the wild pet returns after `back` seconds dark with no pet within `clear` metres
+export const GUARD = { hp: .5, dmg: .4, back: 20, clear: 13, own: .7, ac: .5, xp: 25, tier: { near: .7, wing: 1.5, mid: 2.5, bay: 3 } };
 // Role tuning from bot matches (2026-11-30): Sharpshooters got 8 knockouts a match against 3, Guardians and Casters won 38%.
 export const ROLE_PW = { Caster: .12, Helper: .15 }; // extra power damage and healing
 export const PW_LV = .05;                        // powers (damage, heals, shields) grow this much per match level

@@ -482,7 +482,7 @@ export function createScene(canvas, opts = {}) {
       G2.patch.material.opacity = own ? (conn ? .26 : .12 + .08 * Math.sin(T * 6)) * dim : a * .2;
       const myBit = myTeam === 'b' ? 1 : 2, canMe = (st[4] || 0) & myBit, hold = st[5] || 0, mineOwn = own === myBit;
       // where to go next: glades you can light pulse white, glades out of your reach stay faint
-      const guard = st[6]; // a wild pet sits on this lamp: beat it first
+      const guard = st[6] === 1; // a wild pet sits on this lamp: beat it first (2 / 3: a team's own guard, drawn in its colours)
       G2.edge.material.color.set(guard ? '#ffb547' : own ? col : canMe ? '#ffffff' : '#d8d2c4');
       G2.edge.material.opacity = guard ? .8 : own ? .85 * (.4 + .6 * dim) : canMe ? .55 + .4 * Math.sin(T * 4 + i) : .12;
       G2.edge.scale.setScalar(canMe && !own ? 1 + .03 * Math.sin(T * 4 + i) : 1);
@@ -626,6 +626,9 @@ export function createScene(canvas, opts = {}) {
     } else if (k === 'c') {
       // a camp pet: little, middle or big by the pack it came in; a buff keeper is one of a kind (taller, crowned, glowing in its buff's colour)
       const sp = SPS[a] || 'acornip', buff = b % 10, sz = b / 10 | 0, H = buff ? 2 : [.7, 1.05, 1.7][sz] || 1.15; e.body = liteOf(sp, sz ? 2 : 0, H); e.H = H; e.R = buff ? 1.2 : [.55, .85, 1.2][sz] || 1.2;
+      if (team !== 'n') { // a team's lamp guard wears its scarf and stands on its colour
+        const sc = new THREE.Mesh(scarfGeo, flat(TEAM_COL[team])); sc.position.y = H * .46; sc.scale.setScalar(1.25 * H / .9); e.body.add(sc); e.scarf = sc;
+        e.ring = new THREE.Mesh(blobGeo, ringMat(TEAM_COL[team])); e.ring.scale.setScalar(e.R * .7); e.ring.position.y = GY.ring; e.ring.renderOrder = 2; e.g.add(e.ring); }
       if (buff) { const col = buff === 1 ? '#ff9fd0' : '#ffd34d';
         e.ring = new THREE.Mesh(ringGeo, ringMat(col)); e.ring.scale.setScalar(1.7); e.ring.position.y = GY.ring; e.g.add(e.ring);
         const aura = new THREE.Mesh(blobGeo, ringMat(col)); aura.material = aura.material.clone(); aura.material.opacity = .28; aura.scale.setScalar(2.1); aura.position.y = GY.hover; aura.renderOrder = 2; e.g.add(aura);
