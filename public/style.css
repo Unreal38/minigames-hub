@@ -2879,8 +2879,17 @@ body.night .aqdots i { border-color: #fff; }
   .scrtabs button[aria-current] { background: var(--lantern); color: #3b2219; box-shadow: inset 0 0 0 2.5px var(--ink); }
   .scrtabs button:focus-visible { outline: 3px solid var(--mint); outline-offset: 2px; }
 }
-@media (min-width: 1400px) { .top.hubtop .scrtabs { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); } }
-@media (min-width: 1100px) and (max-width: 1299px) { .scrtabs button { padding: 7px 12px; font-size: 16px; } }
+/* The switch sits in the middle column of a three-column bar: each side column is at least as wide as what it holds, so
+   the switch is centred when there is room and slides aside (never over the coins) when the bar is crowded, e.g. at a
+   big browser zoom. The right-hand buttons sit in .topr, which is only a wrapper on narrower screens. */
+.topr { display: contents; }
+@media (min-width: 1100px) {
+  .top.hubtop { display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); column-gap: 14px; }
+  .top.hubtop .brand { justify-self: start; }
+  .top.hubtop .topr { display: flex; align-items: center; justify-content: flex-end; gap: 14px; flex-wrap: nowrap; }
+  .top.hubtop .scrtabs { margin-inline: 0; min-width: max-content; } .top.hubtop .scrtabs button { flex: none; }
+}
+@media (min-width: 1100px) and (max-width: 1299px) { .scrtabs button { padding: 7px 12px; font-size: 16px; } .top.hubtop .scrtabs button span { display: none; } .top.hubtop .topr { gap: 10px; } .top.hubtop { column-gap: 10px; } .top.hubtop .srvclock > span { display: none; } .top.hubtop .srvclock { padding: 0 10px; } }
 /* What's new */
 #news .sidehead { flex-wrap: wrap; } #news .sidehead h2 { white-space: nowrap; margin-right: auto; }
 #news .newscard { background: var(--pan, var(--paper)); color: var(--tx, var(--on-paper)); border: 3px solid var(--ink); border-radius: 22px; box-shadow: 0 6px 0 var(--ink); padding: 4px 14px; display: flex; flex-direction: column; }
@@ -2927,7 +2936,7 @@ body.night .newsi p { color: var(--body-tx); }
 .rks-g { display: flex; flex-direction: column; gap: 6px; background: var(--pan, var(--paper)); color: var(--tx, var(--on-paper)); border: 3px solid var(--ink); border-radius: 20px; box-shadow: 0 5px 0 var(--ink); padding: 12px; }
 .rks-g small { font-family: var(--fd); font-weight: 700; font-size: 12.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted2, var(--soft-tx)); padding: 0 4px 2px; }
 .rks-btns { display: flex; flex-direction: column; gap: 3px; }
-.rks-g:last-child .rks-btns { max-height: min(52vh, 520px); overflow-y: auto; scrollbar-width: thin; overscroll-behavior: contain; }
+.rks-g:last-child .rks-btns { max-height: min(52vh, 520px); overflow-y: auto; scrollbar-width: thin; overscroll-behavior: contain; -webkit-mask-image: linear-gradient(#000 calc(100% - 22px), #0000); mask-image: linear-gradient(#000 calc(100% - 22px), #0000); }
 .rkpick { text-align: left; font-family: var(--fd); font-weight: 600; font-size: 15.5px; border: 2.5px solid transparent; border-radius: 12px; padding: 6px 12px; background: none; color: inherit; cursor: pointer; overflow-wrap: anywhere; }
 .rkpick:hover { background: var(--chip, var(--card)); border-color: var(--edge, var(--card-edge)); }
 .rkpick[aria-current] { background: var(--lantern); border-color: var(--ink); color: #3b2219; }
@@ -2969,4 +2978,16 @@ body.night .newsi p { color: var(--body-tx); }
   .rks-main { padding: 14px; border-radius: 22px; } #rkscreen .rks-head h2, body.sky:not(.in-game) #rkscreen .rks-head h2 { font-size: 24px; }
   .rkpod { gap: 8px; } .rkp { padding: 16px 6px 10px; border-radius: 16px; } .rkp > b { font-size: 15px; } .rkp > span { font-size: 12.5px; }
   .rkp .avatar { width: 54px !important; height: 54px !important; } .rkp.p1 .avatar { width: 66px !important; height: 66px !important; }
+}
+@media (min-width: 1100px) {
+  .rks-side { max-height: calc(100vh - 130px); padding-bottom: 84px; box-sizing: border-box; }
+  .rks-side > .rks-list { display: flex; flex-direction: column; gap: 14px; min-height: 0; flex: 1; }
+  .rks-list > .rks-g:last-child { min-height: 0; flex: 1; } .rks-list > .rks-g:last-child .rks-btns { max-height: none; flex: 1; min-height: 120px; }
+}
+.rks-me .rk li { grid-template-columns: 26px 36px minmax(0, 1fr); grid-template-areas: "pos av who" "pos av main" "pos av sub"; row-gap: 2px; }
+.rks-me .rk .main, .rks-me .rk .sub { justify-self: start; text-align: left; }
+.rks-me .rk .who > span { flex-wrap: wrap; }
+/* the left column stops above the chat button: it stays in view and scrolls on its own, so nothing hides under the button */
+@media (min-width: 1100px) {
+  .hubside.left { position: sticky; top: 12px; align-self: start; max-height: calc(100vh - 196px); overflow-y: auto; padding: 20px 6px 14px; margin-inline: -6px; scrollbar-width: thin; overscroll-behavior: contain; -webkit-mask-image: linear-gradient(#000 calc(100% - 22px), #0000); mask-image: linear-gradient(#000 calc(100% - 22px), #0000); }
 }
