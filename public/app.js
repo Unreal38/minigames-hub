@@ -1149,7 +1149,7 @@ const SOLO = {
       <li><b>Four in a line</b> leaves a <b>Zoomer</b> (arrows): when it pops, it dashes along its whole row or column.</li>
       <li>An <b>L or a T</b> leaves a <b>Pouncer</b> (ring): when it pops, it clears the 3 × 3 patch around it.</li>
       <li><b>Five in a line</b> leaves a <b>Treat Bowl</b>: swap it with any pet and every pet of that kind comes running. Swapping two of these specials with each other does something bigger.</li>
-      <li><b>Hay bales</b> cannot be moved. A match right next to one breaks it, and so does anything that pops through it. A bale in a wooden frame takes two hits.</li>
+      <li><b>Hay bales</b> stay where they are: they cannot be moved and pets drop past them. A match right next to one breaks it, and so does anything that pops through it. A bale in a wooden frame takes two hits.</li>
       <li>Finish with moves to spare for <b>up to 3 stars</b>. A cleared level pays <b>3 coins + 1 per star</b>, up to 40 coins a day. After that you can keep climbing levels for the rankings.</li>
       <li>Out of moves? The level stays the same and you get a fresh shelf. Keys: arrows to move, <b>Enter</b> to pick up a pet, then an arrow to swap it.</li>
     </ol>`,

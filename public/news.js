@@ -14,6 +14,9 @@
 //
 // key: what the line is about (merge rule above). d: the day (Warsaw) of the latest change. ico: one emoji.
 export const NEWS = [
+  { key: 'pop', g: 'pop', d: '2026-12-01', ico: '🐾',
+    pl: { t: 'Pet Pop', x: 'Bele siana stoją teraz w miejscu i są rozłożone po środku półki, zamiast osuwać się na dół. Poziomy z belami w ramach dają też trochę więcej ruchów.' },
+    en: { t: 'Pet Pop', x: 'Hay bales now stay put and are spread over the middle of the shelf instead of sinking to the bottom. Levels with framed bales also give a few more moves.' } },
   { key: 'hub', d: '2026-12-01', ico: '🏝️',
     pl: { t: 'Nowa strona główna', x: 'Czat otwiera się w okienku w lewym dolnym rogu, Rankingi mają własny ekran, a tutaj zobaczysz, co nowego na stronie.' },
     en: { t: 'New main page', x: 'The chat opens in a pop-up in the bottom-left corner, Rankings have their own screen, and this panel shows what’s new on the site.' } },
