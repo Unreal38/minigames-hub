@@ -1732,7 +1732,9 @@ const arenaOn = () => !!st.hide && !st.hide.has('arena');
 const testTag = id => testing(id) ? `<span class="gtest" title="${L('Hidden: only hosts and invited players see this game', 'Ukryta: tę grę widzą tylko gospodarze i zaproszeni gracze')}">🔒 ${L('Testing', 'Testy')}</span>` : '';
 function setHidden(m) {
   const key = [...(m.hide || [])].sort().join() + '|' + [...(m.test || [])].sort().join();
-  if (key === (st.hideKey ?? '|')) return; // nothing hidden is what the page starts with
+  // nothing hidden is what the page starts with, but the first answer still has to land: the Arena shows only once the server
+  // has said it is not hidden (with nothing hidden at all the list never arrived, so the Arena stayed away)
+  if (key === (st.hideKey ?? '|') && st.hide) return;
   st.hideKey = key; st.hide = new Set(m.hide || []); st.test = new Set(m.test || []);
   if (hid(st.rkTab) || (st.rkTab.startsWith('ar-') && !arenaOn())) st.rkTab = 'overall';
   if (st.view === 'hub') { renderHub(); if (wantGame) requestAnimationFrame(showWanted); }
