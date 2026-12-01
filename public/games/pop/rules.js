@@ -54,9 +54,9 @@ export function level(lv) {
   const type = lv === 1 ? 0 : lv === 2 ? 1 : (lv - 1) % 4;
   const goals = []; let bales = 0, strong = 0, moves = 20;
   if (type === 0) { goals.push({ k: 'pet', kind: order[0], n: 14 + Math.round(d * .35) }); moves = 20; }
-  else if (type === 1) { bales = Math.min(12, 7 + Math.round(d * .3)); strong = Math.max(0, Math.round((d - 8) * .2)); goals.push({ k: 'hay', n: bales }); moves = 24; }
+  else if (type === 1) { bales = Math.min(12, 7 + Math.round(d * .3)); strong = Math.max(0, Math.round((d - 8) * .2)); goals.push({ k: 'hay', n: bales }); moves = 24 + strong; }
   else if (type === 2) { const n = 10 + Math.round(d * .4); goals.push({ k: 'pet', kind: order[0], n }, { k: 'pet', kind: order[1], n }); moves = 24; }
-  else { bales = Math.min(9, 5 + Math.round(d * .18)); strong = Math.max(0, Math.round((d - 10) * .15)); goals.push({ k: 'pet', kind: order[0], n: 10 + Math.round(d * .3) }, { k: 'hay', n: bales }); moves = 26; }
+  else { bales = Math.min(9, 5 + Math.round(d * .18)); strong = Math.max(0, Math.round((d - 10) * .15)); goals.push({ k: 'pet', kind: order[0], n: 10 + Math.round(d * .3) }, { k: 'hay', n: bales }); moves = 26 + strong; }
   return { lv, kinds, moves, mask, goals, bales, strong };
 }
 
@@ -117,12 +117,38 @@ export function findGroups(b) {
 
 // ---------- dealing ----------
 const rint = (rnd, n) => rnd(n);
+// Hay bales stay where they are dealt (pets drop past them), so where they go decides how hard a level is. They are
+// spread over the middle of the shelf, never on the top or bottom row: one per row at a time where it fits, at most
+// two in a column and never two touching, and each one has at least two pets next to it, so a match can always
+// reach it. The strong ones go first.
+function placeBales(b, def, rnd) {
+  const open = i => i >= 0 && i < N && b[i] !== HOLE;
+  const free = i => {
+    if (b[i] !== EMPTY) return false;
+    const r = rowOf(i), c = colOf(i);
+    if (r < 1 || r > H - 2) return false;
+    let col = 0; for (let y = 0; y < H; y++) if (isBale(b[y * W + c])) col++;
+    if (col >= 2) return false;
+    let pets = 0;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const x = c + dx, y = r + dy; if (x < 0 || x >= W || y < 0 || y >= H) continue;
+      const j = y * W + x; if (isBale(b[j])) return false; if (open(j)) pets++;
+    }
+    return pets >= 2;
+  };
+  const used = Array(H).fill(0);
+  for (let k = 0; k < def.bales; k++) {
+    let spots = [];
+    for (let round = 0; round < 4 && !spots.length; round++) for (let i = 0; i < N; i++) if (free(i) && used[rowOf(i)] <= round) spots.push(i);
+    if (!spots.length) for (let i = W; i < N - W; i++) if (b[i] === EMPTY) spots.push(i); // a crowded shelf: anywhere in the middle
+    if (!spots.length) break;
+    const i = spots[rint(rnd, spots.length)]; b[i] = BALE + (k < def.strong ? 2 : 1); used[rowOf(i)]++;
+  }
+}
 export function deal(def, rnd = n => Math.floor(Math.random() * n)) {
   for (let tries = 0; ; tries++) {
     const b = def.mask.map(m => m ? EMPTY : HOLE);
-    // hay bales start in the lower rows, the strong ones first
-    const spots = []; for (let i = 2 * W; i < N; i++) if (b[i] === EMPTY) spots.push(i);
-    for (let k = 0; k < def.bales && spots.length; k++) { const j = rint(rnd, spots.length); b[spots[j]] = BALE + (k < def.strong ? 2 : 1); spots.splice(j, 1); }
+    placeBales(b, def, rnd);
     for (let i = 0; i < N; i++) {
       if (b[i] !== EMPTY) continue;
       for (let t = 0; t < 20; t++) { b[i] = rint(rnd, def.kinds) * 4; if (!lines(b, i)) break; }
@@ -132,13 +158,13 @@ export function deal(def, rnd = n => Math.floor(Math.random() * n)) {
 }
 
 // ---------- gravity ----------
-// Pets (and bales) drop to the lowest free cubby of their column, skipping gaps in the shelf; `add[c]` are the new
+// Pets drop to the lowest free cubby of their column, skipping gaps in the shelf and hay bales (bales never move); `add[c]` are the new
 // pets for column c, listed from the top cubby down. Returns the moves made, for the animation:
 //   falls: [from, to]   drops: [to, how many cubbies it fell, value]
 export function settle(b, add) {
   const falls = [], drops = [];
   for (let c = 0; c < W; c++) {
-    const rows = []; for (let r = 0; r < H; r++) if (b[r * W + c] !== HOLE) rows.push(r);
+    const rows = []; for (let r = 0; r < H; r++) if (b[r * W + c] !== HOLE && !isBale(b[r * W + c])) rows.push(r);
     let w = rows.length - 1;
     for (let k = rows.length - 1; k >= 0; k--) {
       const i = rows[k] * W + c; if (b[i] === EMPTY) continue;

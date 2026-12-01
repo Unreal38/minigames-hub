@@ -40,6 +40,12 @@ for (let lv = 1; lv <= 60; lv++) {
   if (b.length !== N || b.some((v, i) => (v === HOLE) !== !def.mask[i]) || b.includes(EMPTY)) fail('bad shelf at level ' + lv);
   if (findGroups(b).length || !findMove(b)) fail('a fresh shelf must have no lines yet and a swap to make');
   if (b.filter(v => v > BALE).length !== def.bales || b.filter(v => v === BALE + 2).length !== Math.min(def.strong, def.bales)) fail('bales wrong at level ' + lv);
+  { // bales are spread over the middle rows, never touching, at most two a column, and they never move
+    const at = b.flatMap((v, i) => v > BALE ? [i] : []);
+    if (at.some(i => i < W || i >= N - W)) fail('a bale on the top or bottom row at level ' + lv);
+    if (at.some(i => at.includes(i + W) || (i % W < W - 1 && at.includes(i + 1)))) fail('bales touching at level ' + lv);
+    for (let c = 0; c < W; c++) if (at.filter(i => i % W === c).length > 2) fail('three bales in a column at level ' + lv);
+  }
   for (let k = 0; k < 25; k++) {
     const m = findMove(b); if (!m) fail('stuck shelf');
     const out = play(b, m[0], m[1], def.kinds, rnd);
@@ -49,6 +55,7 @@ for (let lv = 1; lv <= 60; lv++) {
     if (!findMove(out.board)) fail('left without a swap');
     if (replay(b, m[0], m[1], out.steps).join() !== out.board.join()) fail('the steps do not rebuild the shelf (level ' + lv + ')');
     if (out.pts !== out.steps.reduce((s, st) => s + (st.pts || 0), 0)) fail('points do not add up');
+    for (let i = 0; i < N; i++) if (out.board[i] > BALE && !(b[i] > BALE)) fail('a bale moved (level ' + lv + ')');
     b = out.board;
   }
 }
