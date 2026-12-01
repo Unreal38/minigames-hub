@@ -28,6 +28,7 @@ import { morph } from './morph.js';
 import { gfx, gfxPick, setGfx, onGfxTip, SOFT } from './frames.js';
 import { PEEKS, peekPick, setPeek, setPeekHost, WX_PEEKS, wxPeekPick, setWxPeek, peekWeather, skyHour } from './seasonpeek.js';
 import { initNotice, onNotice, setStrip } from './notice.js';
+import { newsFor, isFresh } from './news.js';
 import { initTour, onTour, tourBanHtml, openTour, tourLobbyHtml, tourRefresh } from './tour.js';
 import { initAdmin, openAdmin, openModerate, openReport, onMod, onModMe, muteNote, openCount as modOpenCount, onHiddenAdmin } from './admin.js';
 import { L, PL, LANG, LOCALE, cnt, word, num, ord, setLang, onLangSwitch, picked } from './i18n.js';
@@ -1117,7 +1118,7 @@ const LS = {
 const st = {
   name: LS.get('ct_name', ''), color: LS.get('ct_color', COLORS[Math.random() * COLORS.length | 0]),
   av: (() => { try { const a = JSON.parse(LS.get('ct_av', 'null')); return a ? cleanAv(a) : randomAv(); } catch { return randomAv(); } })(),
-  rk: {}, rkTab: LS.get('ct_rk', 'overall'), atab: LS.get('ct_atab', 'b'),
+  rk: {}, rkTab: LS.get('ct_rk', 'overall'), rkFr: LS.get('ct_rkfr', '') === '1', rkBest: null, scr: 'hub', atab: LS.get('ct_atab', 'b'),
   hc: { log: null, max: 200, for: undefined }, // the hub's global chat
   tPage: 0, htab: 'games', gFilt: LS.get('ct_gf', 'all'), gSort: LS.get('ct_gs', 'hub'), // the open tables page, the phone's hub tab, the games filter
   token: LS.get('ct_token', ''), id: null, me: null, rooms: [], room: null, view: 'hub', game: null, gameLoading: null, lastState: null, farm: null,
@@ -1282,7 +1283,7 @@ function onMsg(m) {
     if (pendingJoin && st.name) { send({ t: 'join', code: pendingJoin }); pendingJoin = ''; history.replaceState(null, '', location.pathname); }
     st.farm?.reopen(); st.hay?.reopen(); st.pop?.reopen(); st.mj?.reopen(); st.plaza?.reopen(); // back after a dropped connection
     tellWhere(); setTimeout(resumeAfterUpdate, 300); // after a reload for an update (a table, if any, is back by then)
-    if (st.view === 'hub') { send({ t: 'rankings', game: st.rkTab }); send({ t: 'hubchat' }); send({ t: 'daily' }); send({ t: 'word' }); send({ t: 'wheel' }); }
+    if (st.view === 'hub') { askRankings(); send({ t: 'hubchat' }); send({ t: 'daily' }); send({ t: 'word' }); send({ t: 'wheel' }); }
   } else if (m.t === 'pets') {
     st.pets = m.pets || []; st.decor = m.decor || []; st.farmBrief = m.farm ? { ...m.farm, at: Date.now() } : null; st.onMe?.(); if (st.view === 'hub') { mountSkyHero(); paintToday(); paintArena(); }
   } else if (m.t === 'player') {
@@ -1363,7 +1364,9 @@ function onMsg(m) {
     if (!m.won) { st.wheelInfo = { ...m, at: Date.now() }; paintToday(); } // a fresh win reaches the tile when the wheel has stopped (spun below)
     st.wheel?.msg(m);
   } else if (m.t === 'rankings') {
-    st.rk[m.game] = m; if (m.game === st.rkTab) paintRankings();
+    const k = m.game + (m.fr ? ':f' : ''); st.rk[k] = m; if (k === rkKey()) paintRankings();
+  } else if (m.t === 'rkbest') {
+    st.rkBest = Array.isArray(m.best) ? m.best : []; paintRkMe();
   } else if (m.t === 'hubchat') {
     onHubChat(m);
   } else if (m.t === 'stats') {
@@ -1422,7 +1425,7 @@ function onMsg(m) {
     if (st.game) st.game.react(m); else floatAt(document.querySelector(`.seat[data-pid="${CSS.escape(String(m.id))}"]`), m.k);
     sfx.pop();
   } else if (m.t === 'rkstale') { // someone left the rankings (an account was deleted): fetch them again
-    st.rk = {}; if (st.view === 'hub') { send({ t: 'rankings', game: st.rkTab }); send({ t: 'daily' }); send({ t: 'word' }); send({ t: 'wheel' }); }
+    st.rk = {}; if (st.view === 'hub') { askRankings(); send({ t: 'daily' }); send({ t: 'word' }); send({ t: 'wheel' }); }
   } else if (m.t === 'chatlog') {
     chat.log = Array.isArray(m.log) ? m.log : []; chatPaint();
   } else if (m.t === 'chat') {
@@ -2308,8 +2311,9 @@ const acctBtn = () => { const fl = flairOf(st.me); return `<button type="button"
 const srvFmt = new Intl.DateTimeFormat(LOCALE, { timeZone: 'Europe/Warsaw', hour: '2-digit', minute: '2-digit', hour12: false });
 function srvTime() { return srvFmt.format(new Date()); }
 setInterval(() => { const t = srvTime(); for (const el of document.querySelectorAll('.srvclock b')) if (el.textContent !== t) el.textContent = t; }, 10_000);
-const topbar = () => `<header class="top">
+const topbar = () => `<header class="top${st.view === 'hub' ? ' hubtop' : ''}">
   <a class="brand" href="/" data-act="home">${siteLogo(42)}<span>Zatoka <b>Gier</b></span></a>
+  ${st.view === 'hub' ? scrTabsHtml() : ''}
   <button type="button" class="me coinbtn" data-act="shop" title="${L('Coins: spend them in the wardrobe', 'Monety: wydasz je w garderobie')}" aria-label="${L('Coins: open the shop', 'Monety: otwórz sklep')}">${coinIco}<span class="coinslot">${st.me ? st.me.coins : '…'}</span></button>
   ${acctBtn()}
   <button type="button" class="langbtn" data-act="lang" data-lang="${PL ? 'en' : 'pl'}" lang="${PL ? 'en' : 'pl'}" aria-label="${L('Zmień język na polski', 'Switch language to English')}" title="${L('Polski', 'English')}"><b>${PL ? 'PL' : 'EN'}</b><span aria-hidden="true">${PL ? 'EN' : 'PL'}</span></button>
@@ -2455,7 +2459,7 @@ function openArenaRanks(m) {
     <div class="row" style="margin-top:14px"><button type="button" class="btn" data-x="close">${L('Done', 'Gotowe')}</button><button type="button" class="btn w" data-board>${L('Season ranking', 'Ranking sezonu')}</button></div>`);
   sheet.el.addEventListener('click', e => {
     if (e.target.closest('[data-x]')) { sfx.click(); return sheet.close(); }
-    if (e.target.closest('[data-board]')) { sfx.click(); sheet.close(); st.rkTab = 'ar-' + m; LS.set('ct_rk', st.rkTab); send({ t: 'rankings', game: st.rkTab }); paintRankings(); openRankings(); }
+    if (e.target.closest('[data-board]')) { sfx.click(); sheet.close(); showRank('ar-' + m); }
   });
 }
 function arenaOpenHtml(m) {
@@ -2669,14 +2673,30 @@ $app.addEventListener('input', e => { if (e.target.id === 'gfind') filterGames()
 $app.addEventListener('change', e => { if (e.target.id === 'gsort') { st.gSort = e.target.value; LS.set('ct_gs', st.gSort); sortGames(); } });
 // Below this width the hub is one column with a tab bar at the bottom (Games, Tables, Chat, Rankings, You).
 const narrowMq = matchMedia('(max-width: 1099px)'), narrow = () => narrowMq.matches;
-narrowMq.addEventListener('change', () => { if (st.view === 'hub') { renderTables(); paintRankings(); } });
+narrowMq.addEventListener('change', () => { if (st.view === 'hub') { renderTables(); paintRankings(); if (narrow() && st.scr === 'rank' && st.htab !== 'rank') setHubTab('rank'); } });
 function setHubTab(tab) {
+  if (tab === 'chat') { closeAcct(); return setHcPop(!st.hcOpen); } // the chat is a pop-up over the page, not a page of its own
   if (tab === 'you') { openAcct(); document.querySelectorAll('.hubtabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === 'you')); return; }
-  closeAcct();
-  st.htab = ['games', 'tables', 'chat', 'rank'].includes(tab) ? tab : 'games';
+  closeAcct(); if (st.hcOpen && narrow()) setHcPop(false);
+  st.htab = ['games', 'tables', 'rank'].includes(tab) ? tab : 'games';
   const g = document.querySelector('.hubgrid'); if (g) g.dataset.tab = st.htab;
   document.querySelectorAll('.hubtabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === st.htab));
-  scrollTo(0, 0); if (st.htab === 'chat') hubScrollEnd();
+  setScr(st.htab === 'rank' ? 'rank' : 'hub');
+  scrollTo(0, 0);
+}
+// The two screens of the hub (Kuba, 2026-12-01): Games (everything else) and Rankings, switched in the middle of the top
+// bar. Phones switch them with the Rankings tab of the bottom bar instead.
+const scrTabsHtml = () => `<nav class="scrtabs" aria-label="${L('Screens', 'Ekrany')}">${[['hub', '🎮', L('Games', 'Gry')], ['rank', '🏆', L('Rankings', 'Rankingi')]].map(([id, ico, n]) => `<button type="button" data-act="scr" data-scr="${id}"${(st.scr || 'hub') === id ? ' aria-current="page"' : ''}><span aria-hidden="true">${ico}</span>${n}</button>`).join('')}</nav>`;
+function setScr(s) {
+  const was = st.scr; st.scr = s === 'rank' ? 'rank' : 'hub';
+  const g = document.querySelector('.hubgrid'); if (g) g.dataset.scr = st.scr;
+  document.querySelectorAll('.scrtabs button').forEach(b => { if (b.dataset.scr === st.scr) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  if (st.scr === 'rank' && was !== 'rank') { paintRankScreen(); askRankings(); send({ t: 'rkbest' }); }
+}
+function showRank(id) {
+  if (id) { st.rkTab = id; LS.set('ct_rk', id); }
+  if (narrow()) setHubTab('rank'); else { setScr('rank'); scrollTo(0, 0); }
+  paintRankScreen(); askRankings();
 }
 // The short line under the hero heading (shown on wide screens only). Outside renderHub, whose own cnt() counts games per filter.
 const heroSub = () => L(`${cnt(hubGames().length, 'game')} for you and your friends. Host a table and share its code, or join your friends.`, `${cnt(hubGames().length, '', '', 'gra', 'gry', 'gier')} dla ciebie i znajomych. Załóż stół i podaj kod albo dołącz do znajomych.`);
@@ -2686,7 +2706,7 @@ function renderHub() {
   const cnt = c => c === 'all' ? cards.length : cards.filter(g => g[3].split(' ').includes(c)).length;
   const tab = (id, ico, label, extra = '') => `<button type="button" data-act="htab" data-tab="${id}" aria-selected="${id === st.htab}"><span aria-hidden="true">${ico}</span>${label}${extra}</button>`;
   $app.innerHTML = `${topbar()}
-  <main class="wrap hubgrid" data-tab="${st.htab}">
+  <main class="wrap hubgrid" data-tab="${st.htab}" data-scr="${st.scr || 'hub'}">
     <section class="hero">
       <div>
         <h1>${L('What are we playing today?', 'W co dziś gramy?')}</h1>
@@ -2706,7 +2726,6 @@ function renderHub() {
     <div class="hubmid">
     <section id="games">
       <div id="tourban-slot">${tourBanHtml()}</div>
-      ${arenaOn() ? `<div class="hubduo-c"><div class="hubduo">${partyBanHtml()}${arenaBanHtml()}</div></div>` : partyBanHtml()}
       <div class="ghead">
         <h2>${L('Games', 'Gry')}</h2>
         <div class="gfilt" role="group" aria-label="${L('Kind of game', 'Rodzaj gry')}">${HUB_CATS.map(([id, n]) => `<button type="button" data-act="gfilt" data-cat="${id}" aria-pressed="${id === st.gFilt}">${n} <i>${cnt(id)}</i></button>`).join('')}</div>
@@ -2718,43 +2737,33 @@ function renderHub() {
       <div class="empty" id="gnone" hidden>${L('No game with that name. Try another word, or pick “All”.', 'Nie ma gry o takiej nazwie. Spróbuj innego słowa albo wybierz „Wszystkie”.')}</div>
     </section>
     </div>
-    <aside class="hubside left" aria-label="${L('Open tables and chat', 'Otwarte stoły i czat')}">
+    <aside class="hubside left" aria-label="${L('Open tables and news', 'Otwarte stoły i nowości')}">
       <section id="tables">
         <div class="sidehead"><h2>${L('Open tables', 'Otwarte stoły')}</h2><span class="tcount" id="tables-count"></span></div>
         <div class="tables" id="tables-list"></div>
         <div class="tpager" id="tables-pager"></div>
         <button type="button" class="btn sm w tall" id="tables-all-btn" data-act="tables" hidden></button>
       </section>
-      <section id="hubchat">
-        <div class="sidehead"><h2>${L('Chat', 'Czat')}</h2><button type="button" class="plazalink" data-act="plaza">${L('Join in the plaza', 'Dołącz na placu')} ›</button></div>
-        <div class="hccard">
-          <div class="hclog" id="hc-log" role="log" aria-live="polite">${hubLogHtml()}</div>
-          <div class="hcfoot" id="hc-foot">${hubFootHtml()}</div>
-        </div>
-      </section>
+      ${newsHtml()}
     </aside>
-    <aside class="hubside right" aria-label="${L('Today and rankings', 'Dziś i rankingi')}">
+    <aside class="hubside right" aria-label="${L('Today, party mode and Arena', 'Dziś, tryb imprezowy i Arena')}">
       <section id="season" aria-label="${L('Season', 'Sezon')}">${seasonHtml()}</section>
       <section id="weather" aria-label="${L('Weather', 'Pogoda')}" aria-live="polite">${weatherHtml()}</section>
       <section id="today">
         <div class="sidehead"><h2>${L('Today', 'Dziś')}</h2><span class="tcount tdcount${todayCount().startsWith('✓') ? ' alldone' : ''}" id="today-count">${todayCount()}</span></div>
         <div class="today" id="today-list">${todayHtml()}</div>
       </section>
-      <section id="rankings">
-        <div class="sidehead"><h2>${L('Rankings', 'Rankingi')}</h2><button type="button" class="plazalink" data-tour="hist">🏆 ${L('Tournaments', 'Turnieje')} ›</button></div>
-        <div class="rkcard">
-          <select id="rk-sel" class="field rksel" aria-label="${L('Rankings for', 'Ranking gry')}">${rkTabs().map(([id, n]) => `<option value="${id}"${id === st.rkTab ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>
-          <div id="rk-body">${rankingsHtml(narrow())}</div>
-        </div>
-      </section>
+      ${partyBanHtml()}${arenaOn() ? arenaBanHtml() : ''}
     </aside>
+    ${rkScreenHtml()}
   </main>
+  ${hcPopHtml()}
   <footer>${L("Made for friends. Coins are only for fun: they buy avatar items, nothing else. Poker chips are pretend. Hot Pot is a fan-made game inspired by Palia's Hotpot minigame.", 'Zrobione dla znajomych. Monety są tylko dla zabawy: kupisz za nie rzeczy dla awatara i nic więcej. Żetony w pokerze są na niby. Gorący kociołek to fanowska gra inspirowana minigrą Hotpot z Palii.')}<br>${L('Enjoying it?', 'Podoba ci się?')} ${kofiLink()} · <a class="plink" href="${L('/en/games', '/gry')}">${L('All games and rules', 'Wszystkie gry i zasady')}</a> · <a class="plink" href="/privacy">${L('Privacy', 'Prywatność')}</a></footer>
-  <nav class="hubtabs" aria-label="${L('Hub sections', 'Sekcje strony')}">${tab('games', '🎮', L('Games', 'Gry'), `<i class="tdot" id="tabs-todo"${Object.keys(todayLeft()).length ? '' : ' hidden'}></i>`)}${tab('tables', '🪑', L('Tables', 'Stoły'), '<i class="tcount" id="tabs-count"></i>')}${tab('chat', '💬', L('Chat', 'Czat'))}${tab('rank', '🏆', L('Rankings', 'Rankingi'))}${tab('you', '👤', L('You', 'Ty'))}</nav>`;
+  <nav class="hubtabs" aria-label="${L('Hub sections', 'Sekcje strony')}">${tab('games', '🎮', L('Games', 'Gry'), `<i class="tdot" id="tabs-todo"${Object.keys(todayLeft()).length ? '' : ' hidden'}></i>`)}${tab('tables', '🪑', L('Tables', 'Stoły'), '<i class="tcount" id="tabs-count"></i>')}${tab('chat', '💬', L('Chat', 'Czat'), `<i class="hctabn" id="tabs-chat"${st.hcUnread ? '' : ' hidden'}>${hcBadgeN()}</i>`)}${tab('rank', '🏆', L('Rankings', 'Rankingi'))}${tab('you', '👤', L('You', 'Ty'))}</nav>`;
   renderTables(); sortGames(); filterGames();
   document.body.classList.add('sky');
   mountSkyHero();
-  send({ t: 'rankings', game: st.rkTab });
+  askRankings(); if (st.scr === 'rank') send({ t: 'rkbest' });
   send({ t: 'hubchat' }); hubScrollEnd();
   send({ t: 'daily' }); send({ t: 'word' }); send({ t: 'wheel' }); send({ t: 'plaza', a: { k: 'peek' } }); // the plaza's peek brings its marker
   if (st.me?.user) send({ t: 'pets' }); // also brings the farm's news for the Today column
@@ -2762,7 +2771,7 @@ function renderHub() {
 }
 $app.addEventListener('change', e => {
   if (e.target.id !== 'rk-sel') return;
-  st.rkTab = e.target.value; LS.set('ct_rk', st.rkTab); paintRankings(); send({ t: 'rankings', game: st.rkTab });
+  st.rkTab = e.target.value; LS.set('ct_rk', st.rkTab); paintRankings(); askRankings();
 });
 
 // ---------- global rankings ----------
@@ -2801,7 +2810,7 @@ function rkRow(game, r) {
 const RK_SHORT = 5; // rows on the hub; "See all" opens the whole board
 function rankingsHtml(all = false) {
   if (!rkTabs().some(([id]) => id === st.rkTab)) st.rkTab = 'overall';
-  const g = st.rkTab, d = st.rk[g];
+  const g = st.rkTab, d = st.rk[rkKey()];
   if (!d) return `<p class="rknote">${L('Loading…', 'Wczytywanie…')}</p>`;
   const rows = all ? d.rows : d.rows.slice(0, RK_SHORT), mine = d.mine || (!all && d.rows.slice(RK_SHORT).find(r => r.me));
   const note = `<p class="rknote">${g.startsWith('ar-') ? L(`Season rating, ${seasonLabel(d.season || st.me?.ar?.s || '', false)}. It starts again when the season ends; the best tier you reached stays on your profile.`, `Ranking sezonu: ${seasonLabel(d.season || st.me?.ar?.s || '', true)}. Po sezonie zaczyna się od nowa, a najwyższa zdobyta ranga zostaje na twoim profilu.`) : RK_NOTE[g] || RK_NOTE.default}${all && d.total > d.rows.length ? L(` Top ${d.rows.length} of ${num(d.total)} players.`, ` Najlepsze ${d.rows.length} z ${num(d.total)} graczy.`) : ''}</p>`;
@@ -2823,10 +2832,116 @@ function openRankings() {
   });
 }
 function paintRankings() {
-  const el = document.getElementById('rk-body'); if (el) el.innerHTML = rankingsHtml(narrow());
   const all = document.getElementById('rk-all'); if (all) all.innerHTML = rankingsHtml(true);
-  const sel = document.getElementById('rk-sel'); if (sel) sel.value = st.rkTab;
+  paintRankScreen();
 }
+
+// ---------- the Rankings screen (Kuba, 2026-12-01) ----------
+// Its own screen, opened from the top bar's middle switch (phones: the Rankings tab): every board on the left, the
+// chosen board in the middle with a podium for the top three, and your own place and best places on the right.
+// The Friends filter asks the server for the same board with only your friends on it (not for Pet Farm and the Arena).
+const rkFrOk = () => !!st.me?.user && !['farm', 'ar-b', 'ar-p'].includes(st.rkTab);
+const rkKey = () => st.rkTab + (rkFrOk() && st.rkFr ? ':f' : '');
+const askRankings = () => send({ t: 'rankings', game: st.rkTab, ...(rkFrOk() && st.rkFr ? { fr: 1 } : {}) });
+const rkName = id => RK_TABS.find(([x]) => x === id)?.[1] || id;
+function rkListHtml() {
+  const tabs = rkTabs(), btn = ([id, n]) => `<button type="button" class="rkpick" data-act="rkpick" data-rk="${id}"${id === st.rkTab ? ' aria-current="true"' : ''}>${esc(n)}</button>`;
+  const main = tabs.filter(([id]) => ['overall', 'tour', 'farm'].includes(id)), ar = tabs.filter(([id]) => id.startsWith('ar-')), games = tabs.filter(t => !main.includes(t) && !ar.includes(t));
+  const grp = (label, list, extra = '') => list.length ? `<div class="rks-g"><small>${label}</small>${extra}<div class="rks-btns">${list.map(btn).join('')}</div></div>` : '';
+  return grp(L('Main', 'Główne'), main)
+    + grp(`Arena · ${esc(seasonLabel(st.me?.ar?.s || '', PL) || L('season', 'sezon'))}`, ar)
+    + grp(L('Games', 'Gry'), games, `<input id="rkfind" class="field rkfind" type="search" placeholder="${L('Find a game', 'Szukaj gry')}" aria-label="${L('Find a game ranking', 'Szukaj rankingu gry')}" autocomplete="off" spellcheck="false">`);
+}
+const rkPod = (g, r) => `<div class="rkp p${r.pos}${r.me ? ' you' : ''}"${prof(r)}><i class="rkpn">${r.pos}</i>${avatarHtml(r.color, r.av, r.pos === 1 ? 92 : 72, frameCls(r.fl))}<b>${nameHtml(r.name, r.fl)}${r.me ? ` <em>(${L('you', 'ty')})</em>` : ''}</b><span>${rkStat(g, r)[0]}</span></div>`;
+function rkBoardHtml() {
+  if (!rkTabs().some(([id]) => id === st.rkTab)) st.rkTab = 'overall';
+  const g = st.rkTab, d = st.rk[rkKey()], fr = rkFrOk() && st.rkFr;
+  if (!d) return `<p class="rknote">${L('Loading…', 'Wczytywanie…')}</p>`;
+  const note = `<p class="rknote">${g.startsWith('ar-') ? L(`Season rating, ${seasonLabel(d.season || st.me?.ar?.s || '', false)}. It starts again when the season ends; the best tier you reached stays on your profile.`, `Ranking sezonu: ${seasonLabel(d.season || st.me?.ar?.s || '', true)}. Po sezonie zaczyna się od nowa, a najwyższa zdobyta ranga zostaje na twoim profilu.`) : RK_NOTE[g] || RK_NOTE.default}${fr ? L(' Only you and your friends.', ' Tylko ty i twoi znajomi.') : ''}${d.total > d.rows.length ? L(` Top ${d.rows.length} of ${num(d.total)} players.`, ` Najlepsze ${d.rows.length} z ${num(d.total)} graczy.`) : ''}</p>`;
+  if (!d.rows.length) return note + `<div class="empty">${fr ? L('None of your friends is on this board yet. Play a game together!', 'Nikt z twoich znajomych nie ma jeszcze miejsca w tym rankingu. Zagrajcie razem!') : g === 'tour' ? L('No tournaments finished yet. Sign up for the next one!', 'Żaden turniej jeszcze się nie skończył. Zapisz się na najbliższy!') : g === 'farm' ? L('No farms with pets yet. Visit your farm to be the first!', 'Nie ma jeszcze farm ze zwierzakami. Zajrzyj na swoją farmę i zajmij pierwsze miejsce!') : L('Nobody has finished a game here yet. Play one to take first place!', 'Nikt jeszcze nie skończył tu gry. Zagraj i zajmij pierwsze miejsce!')}</div>`;
+  const pod = d.rows.length >= 3 ? d.rows.slice(0, 3) : [], rest = d.rows.slice(pod.length);
+  return (pod.length ? `<div class="rkpod">${[pod[1], pod[0], pod[2]].map(r => rkPod(g, r)).join('')}</div>` : '') + note
+    + (rest.length || d.mine ? `<ol class="rk">${rest.map(r => rkRow(g, r)).join('')}${d.mine ? `<li class="gap" aria-hidden="true">…</li>${rkRow(g, d.mine)}` : ''}</ol>` : '');
+}
+function rkMeHtml() {
+  const g = st.rkTab, d = st.rk[rkKey()], me = d && (d.rows.find(r => r.me) || d.mine);
+  let tip = '';
+  if (me && g === 'overall' && me.pos > 3 && d.rows[2]) tip = L(`${num(d.rows[2].xp - me.xp)} XP more puts you on the podium. Wins against people earn the most.`, `Do podium brakuje ci ${num(d.rows[2].xp - me.xp)} XP. Najwięcej dają wygrane z innymi ludźmi.`);
+  else if (me && me.pos <= 3) tip = L('You’re on the podium!', 'Jesteś na podium!');
+  const hint = g === 'tour' ? L('Play in a tournament to join this ranking.', 'Zagraj w turnieju, żeby trafić do tego rankingu.') : g === 'farm' ? L('Raise a pet on your farm to join this ladder.', 'Wychowaj zwierzaka na swojej farmie, żeby dołączyć do tej drabinki.') : L('Finish a game to get on this board.', 'Dokończ grę, żeby trafić do tego rankingu.');
+  const best = (st.rkBest || []).filter(b => rkTabs().some(([id]) => id === b.game));
+  return `<h2>${L('You', 'Ty')}</h2>
+    <div class="rks-card">${me ? `<ol class="rk">${rkRow(g, me)}</ol>${tip ? `<p>${tip}</p>` : ''}` : `<p>${d ? hint : L('Loading…', 'Wczytywanie…')}</p>`}</div>
+    ${best.length ? `<div class="rks-card"><h3>${L('Your best places', 'Twoje najlepsze miejsca')}</h3><ul class="rks-best">${best.map(b => `<li><button type="button" data-act="rkpick" data-rk="${b.game}"><b>${b.pos}.</b><span>${esc(rkName(b.game))}</span><small>${L(`of ${num(b.total)}`, `z ${num(b.total)}`)}</small></button></li>`).join('')}</ul></div>` : ''}
+    <button type="button" class="btn w tall" data-tour="hist">🏆 ${L('Tournament history', 'Historia turniejów')}</button>`;
+}
+const rkFrHtml = () => rkFrOk() ? `<div class="rkfr" role="group" aria-label="${L('Who is on the board', 'Kto jest w rankingu')}"><button type="button" data-act="rkfr" data-fr="0" aria-pressed="${!st.rkFr}">${L('Everyone', 'Wszyscy')}</button><button type="button" data-act="rkfr" data-fr="1" aria-pressed="${!!st.rkFr}">${L('Friends', 'Znajomi')}</button></div>` : '';
+const rkScreenHtml = () => `<section id="rkscreen" aria-label="${L('Rankings', 'Rankingi')}">
+    <aside class="rks-side"><h2>${L('Rankings', 'Rankingi')}</h2>
+      <select id="rk-sel" class="field rksel" aria-label="${L('Rankings for', 'Ranking gry')}">${rkTabs().map(([id, n]) => `<option value="${id}"${id === st.rkTab ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>
+      <div class="rks-list" id="rk-list">${rkListHtml()}</div></aside>
+    <div class="rks-main"><div class="rks-head"><h2 id="rk-title">${esc(rkName(st.rkTab))}</h2><div id="rk-fr">${rkFrHtml()}</div></div><div id="rk-body">${rkBoardHtml()}</div></div>
+    <aside class="rks-me" id="rk-me">${rkMeHtml()}</aside>
+  </section>`;
+function paintRkMe() { const el = document.getElementById('rk-me'); if (el) el.innerHTML = rkMeHtml(); }
+function paintRankScreen() {
+  const body = document.getElementById('rk-body'); if (!body) return;
+  body.innerHTML = rkBoardHtml();
+  const t = document.getElementById('rk-title'); if (t) t.textContent = rkName(st.rkTab);
+  const fr = document.getElementById('rk-fr'); if (fr) fr.innerHTML = rkFrHtml();
+  const sel = document.getElementById('rk-sel'); if (sel) sel.value = st.rkTab;
+  document.querySelectorAll('#rk-list .rkpick').forEach(b => { if (b.dataset.rk === st.rkTab) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
+  paintRkMe();
+}
+$app.addEventListener('input', e => {
+  if (e.target.id !== 'rkfind') return;
+  const q = e.target.value.trim().toLocaleLowerCase(LOCALE);
+  e.target.closest('.rks-g')?.querySelectorAll('.rkpick').forEach(b => { b.hidden = !!q && !b.textContent.toLocaleLowerCase(LOCALE).includes(q); });
+});
+
+// ---------- What's new (Co nowego) ----------
+// The hub's news panel under Open tables. The lines ship with the code in public/news.js (its header has the rule for
+// when a change gets a line), so nobody has to type them on the site.
+const NEWS_SHORT = 4;
+const newsDate = d => new Date(d + 'T12:00:00Z').toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', timeZone: 'Europe/Warsaw' });
+const newsItem = n => { const x = (PL ? n.pl : n.en) || n.pl || n.en; return `<article class="newsi"><span class="newsico" aria-hidden="true">${n.ico || '✨'}</span><div><div class="newsh"><b>${esc(x.t)}</b><time datetime="${n.d}">${newsDate(n.d)}</time>${isFresh(n) ? `<em>${L('New', 'Nowe')}</em>` : ''}</div><p>${esc(x.x)}</p></div></article>`; };
+function newsHtml() {
+  const list = newsFor(hid); if (!list.length) return '';
+  return `<section id="news" aria-label="${L('What’s new', 'Co nowego')}"><div class="sidehead"><h2>${L('What’s new', 'Co nowego')}</h2>${list.length > NEWS_SHORT ? `<button type="button" class="plazalink" data-act="news">${L('All changes', 'Wszystkie zmiany')} ›</button>` : ''}</div>
+    <div class="newscard">${list.slice(0, NEWS_SHORT).map(newsItem).join('')}</div></section>`;
+}
+function openNews() {
+  const sheet = modal(`<h2>${L('What’s new', 'Co nowego')}</h2><p class="rknote">${L('Changes from the last four weeks, newest first.', 'Zmiany z ostatnich czterech tygodni, od najnowszych.')}</p><div class="newscard newsall">${newsFor(hid).map(newsItem).join('')}</div><div class="row" style="margin-top:14px"><button type="button" class="btn" data-x="close">${L('Done', 'Gotowe')}</button></div>`);
+  sheet.el.querySelector('.sheet').classList.add('listsheet');
+  sheet.el.addEventListener('click', e => { if (e.target.closest('[data-x]')) { sfx.click(); sheet.close(); } });
+}
+
+// ---------- the chat pop-up (Kuba, 2026-11-30) ----------
+// The hub chat is a pop-up in the bottom-left corner, opened by a button with a count of lines that came in while it
+// was shut. Phones open it from the Chat tab as a sheet over the page. Open or shut is remembered on wide screens.
+st.hcOpen = LS.get('ct_hcopen', '') === '1' && !narrow(); st.hcUnread = 0;
+const hcBadgeN = () => st.hcUnread > 9 ? '9+' : String(st.hcUnread || '');
+const hcLive = () => st.stats ? `<i></i>${L(`${num(st.stats.online)} here now`, `${num(st.stats.online)} na stronie`)}` : '';
+const hcPopHtml = () => `<div class="hcpop" id="hcpop" role="dialog" aria-label="${L('Chat', 'Czat')}"${st.hcOpen ? '' : ' hidden'}>
+    <div class="hcphead"><h2>${L('Chat', 'Czat')}</h2><span class="hclive" id="hc-live">${hcLive()}</span><button type="button" class="plazalink" data-act="plaza">${L('Join in the plaza', 'Dołącz na placu')} ›</button><button type="button" class="hcx" data-act="hcpop" aria-label="${L('Close the chat', 'Zamknij czat')}" title="${L('Close', 'Zamknij')}">✕</button></div>
+    <div class="hccard"><div class="hclog" id="hc-log" role="log" aria-live="polite">${hubLogHtml()}</div><div class="hcfoot" id="hc-foot">${hubFootHtml()}</div></div>
+  </div>
+  <button type="button" class="hcfab${st.hcOpen ? ' on' : ''}" id="hcfab" data-act="hcpop" aria-expanded="${!!st.hcOpen}" aria-controls="hcpop"><span aria-hidden="true">💬</span>${L('Chat', 'Czat')}<i class="hcbadge" id="hc-badge"${st.hcUnread ? '' : ' hidden'}>${hcBadgeN()}</i></button>`;
+function paintHcBadge() {
+  for (const id of ['hc-badge', 'tabs-chat']) { const el = document.getElementById(id); if (el) { el.textContent = hcBadgeN(); el.hidden = !st.hcUnread; } }
+}
+function setHcPop(open) {
+  st.hcOpen = !!open; if (!narrow()) LS.set('ct_hcopen', st.hcOpen ? '1' : '');
+  const p = document.getElementById('hcpop'), f = document.getElementById('hcfab'); if (!p) return;
+  p.hidden = !st.hcOpen; f?.classList.toggle('on', st.hcOpen); f?.setAttribute('aria-expanded', st.hcOpen);
+  if (!st.hcOpen) hubEmoToggle(false);
+  if (st.hcOpen) { st.hcUnread = 0; paintHcBadge(); hubScrollEnd(); if (matchMedia('(pointer: fine)').matches) document.getElementById('hc-in')?.focus(); }
+  document.querySelectorAll('.hubtabs button').forEach(b => b.setAttribute('aria-selected', st.hcOpen && narrow() ? b.dataset.tab === 'chat' : b.dataset.tab === st.htab));
+}
+document.addEventListener('keydown', e => { // Escape shuts the chat, unless it is closing a window or the emote picker first
+  if (e.key !== 'Escape' || !st.hcOpen || st.view !== 'hub' || document.querySelector('.modal') || document.getElementById('hc-emo')?.hidden === false) return;
+  setHcPop(false); document.getElementById('hcfab')?.focus();
+}, true);
 
 // ---------- hub chat ----------
 // One site-wide room on the hub. Everyone can read it, accounts can write. The server cleans and rate limits every
@@ -2908,6 +3023,7 @@ function onHubChat(m) {
   const end = hubAtEnd() || m.msg.own, prev = hc.log.at(-1);
   hc.log.push(m.msg); if (hc.log.length > 120) hc.log.shift();
   if (m.msg.own) hc.pending = '';
+  else if (!st.hcOpen && st.view === 'hub') { st.hcUnread++; paintHcBadge(); }
   const el = $hcLog(); if (!el) return;
   if (hc.log.length === 1) el.innerHTML = '';
   el.insertAdjacentHTML('beforeend', hubLine(m.msg, prev));
@@ -2928,7 +3044,7 @@ function statsHtml() {
   return `${st.me?.admin ? `<button type="button" class="on whobtn" data-act="who" title="${L('See who’s here', 'Zobacz, kto jest na stronie')}">${on}</button>` : `<span class="on">${on}</span>`}<span><b>${num(s.visitors)}</b> ${L(`${s.visitors === 1 ? 'visitor' : 'visitors'} so far`, `${word(s.visitors, '', '', 'odwiedzający', 'odwiedzających', 'odwiedzających')} do tej pory`)}</span>`;
 }
 // Hosts (accounts in the server's ADMINS setting) can tap the live count to see who is on the site.
-function paintStats() { const el = document.getElementById('live-stats'); if (el) el.innerHTML = statsHtml(); }
+function paintStats() { const el = document.getElementById('live-stats'); if (el) el.innerHTML = statsHtml(); const lv = document.getElementById('hc-live'); if (lv) lv.innerHTML = hcLive(); }
 
 // Open tables: tables with a free seat in their waiting room come first. The hub's left column shows the first
 // few; "Show all" opens the whole list in its own panel, a page at a time. On phones the Tables tab is that list.
@@ -3933,6 +4049,11 @@ $app.addEventListener('click', e => {
   if (b.tagName === 'BUTTON') sfx.click();
   if (act === 'home') { if (st.room) send({ t: 'leave' }); else go('hub'); }
   else if (act === 'htab') setHubTab(b.dataset.tab);
+  else if (act === 'scr') { setScr(b.dataset.scr); scrollTo(0, 0); }
+  else if (act === 'hcpop') setHcPop(!st.hcOpen);
+  else if (act === 'news') openNews();
+  else if (act === 'rkpick') { st.rkTab = b.dataset.rk; LS.set('ct_rk', st.rkTab); if (st.scr !== 'rank') showRank(); else { paintRankScreen(); askRankings(); if (narrow()) scrollTo(0, 0); } }
+  else if (act === 'rkfr') { st.rkFr = b.dataset.fr === '1'; LS.set('ct_rkfr', st.rkFr ? '1' : ''); paintRankScreen(); askRankings(); }
   else if (act === 'atab') { st.atab = b.dataset.tab === 'p' ? 'p' : 'b'; LS.set('ct_atab', st.atab); sfx.click(); paintArena(); }
   else if (act === 'aranks') { sfx.click(); openArenaRanks(b.dataset.mode); }
   else if (act === 'away') { sfx.click(); arenaWay(b.dataset.mode, b.dataset.way); }
