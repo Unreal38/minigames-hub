@@ -242,8 +242,18 @@ const toPlay = G => { for (let t = 0; t < PICK_MS + 60000 && G.stage !== 'play';
   me.x = M.base[t].x; me.z = M.base[t].z; step(G, (GUARD.back + 2) * 1000);
   const gd = G.E.find(e => e.guard && e.g === i && !(e.dead > 0));
   if (!gd) fail('a lamp left dark should get its guard back after GUARD.back seconds');
+  { // the wild pet stays away while a pet is near the dark lamp (it used to come back in the middle of a capture)
+    noGuards(G); for (const g of G.gl) g.gw = 0; me.x = M.glades[i].x + 9; me.z = M.glades[i].z; me.moving = false; step(G, (GUARD.back + 3) * 1000);
+    if (G.E.some(e => e.guard && e.g === i && !(e.dead > 0))) fail('the wild guard should not return while a pet is near its lamp');
+    // a lamp a team lights gets that team's own guard; the other team cannot dim the lamp while it stands
+    G.gl[i].own = t; G.gl[i].p = sg; G.gl[i].hold = 0; step(G, 300);
+    const fg = G.E.find(e => e.guard && e.g === i && !(e.dead > 0));
+    if (!fg || fg.team !== t) fail('a lit lamp should get a guard of its own team');
+    G.gl[i].own = ''; G.gl[i].p = 0; step(G, 300);
+    if (G.E.some(e => e.guard && e.g === i && e.team !== 'n' && !(e.dead > 0))) fail('a dark lamp keeps no team guard');
+    me.x = M.base[t].x; me.z = M.base[t].z; noGuards(G); for (const g of G.gl) g.gw = 0; step(G, (GUARD.back + 2) * 1000); }
   const near = M.glades.findIndex(q => q.k === 'near'), gn = G.E.find(e => e.guard && e.g === near);
-  if (gn && gd.max <= gn.max) fail('a lamp further out should have a tougher guard than one by home');
+  if (gn && gn.team === 'n' && gd.max <= gn.max) fail('a lamp further out should have a tougher guard than one by home');
   // their home's neighbour is ours, we stand at their Beacon: nothing before snuffFrom, snuffing after it
   noGuards(G); const h = M.glades.findIndex(q => q.k === 'home' && q.t === o);
   for (const e of G.E) if (e.k === 't') e.hp = 0;

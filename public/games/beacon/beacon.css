@@ -94,7 +94,7 @@ body.night .bc .bc-fn.bc-tb { color: #8cc4ff; } body.night .bc .bc-fn.bc-tr { co
 .bc .bc-cdone { margin: 6px 0 0; color: var(--good-tx); font-weight: 700; }
 
 /* you are down */
-.bc .bc-down { position: absolute; left: 0; right: 0; top: 34%; margin: 0 auto; width: max-content; max-width: calc(90vw / var(--vz, 1)); display: flex; flex-direction: column; align-items: center; gap: 4px; background: var(--paper); color: var(--on-paper); border: 3px solid var(--ink); border-radius: 20px; padding: 10px 22px; box-shadow: 0 4px 0 #23401c55; text-align: center; pointer-events: none !important; }
+.bc .bc-down { position: absolute; left: 0; right: 0; top: 34%; margin: 0 auto; width: max-content; max-width: calc(90vw / var(--vz, 1)); display: flex; flex-direction: column; align-items: center; gap: 4px; background: var(--paper); color: var(--on-paper); border: 3px solid var(--ink); border-radius: 20px; padding: 10px 22px; box-shadow: 0 4px 0 #23401c55; text-align: center; }
 .bc .bc-down[hidden] { display: none; }
 .bc .bc-down b { font-family: var(--fd); font-size: 22px; } .bc .bc-down span { font-family: var(--fd); font-weight: 700; font-size: 18px; color: var(--acc-tx); } .bc .bc-down small { color: var(--soft-tx); }
 
