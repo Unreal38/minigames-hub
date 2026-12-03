@@ -1,5 +1,5 @@
 // Pet Pop: the rules (dealing, matching, powers, gravity, the steps a browser replays), then a real server:
-// account gate, swaps that do nothing, a level won and lost, the daily coin cap, the ranking, and the shelf
+// guests play too, swaps that do nothing, a level won and lost, the daily coin cap, the ranking, and the shelf
 // surviving a restart.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -133,7 +133,7 @@ const edit = async f => { // change the saved shelf while the server is down
 
 await boot();
 let a = player('Ana'); await a.ready;
-if ((await a.do({ t: 'open' })).need !== 'account') fail('guests must be asked for an account');
+if (!(await a.do({ t: 'open' })).s) fail('guests play too (no account needed)');
 a.send({ t: 'register', user: 'ana', pass: 'hunter22' }); await until(() => a.auth, 'register');
 let s = (await a.do({ t: 'open' })).s;
 if (!s || s.lv !== 1 || s.left !== level(1).moves || s.score !== 0 || s.over || s.b.length !== N || s.goals[0].have !== 0) fail('fresh shelf wrong ' + JSON.stringify(s));

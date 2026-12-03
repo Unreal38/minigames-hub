@@ -76,6 +76,7 @@ import * as notice from './notice.js';
 import * as plaza from './plaza.js';
 import * as modr from './mod.js';
 import * as hidden from './hidden.js';
+import * as funnel from './funnel.js';
 import * as arena from './arena.js';
 import * as tour from './tour.js';
 import { cosHas, COS } from '../public/cosmetics.js';
@@ -322,7 +323,7 @@ function scoreGame(r) {
     if (!seat.human || !seat.id) return;
     const c = r.players.map(t => clients.get(t)).find(x => x?.id === seat.id); if (!c) return;
     const p = store.profileOf(c.token); if (!p || paidPids.has(p.pid)) return;
-    paidPids.add(p.pid);
+    paidPids.add(p.pid); funnel.step(c.token, 'finished');
     const e = r.board[p.pid] ||= { pid: p.pid, name: c.name, color: c.color, av: c.av, games: 0, wins: 0, pts: 0 };
     Object.assign(e, { name: c.name, color: c.color, av: c.av, fl: store.flair(p), pt: store.tagOf(p) });
     e.games++; e.pts += Math.max(0, res[i].pts); if (res[i].win) e.wins++;
@@ -804,6 +805,8 @@ function holdTick(r, now) {
   return false;
 }
 
+// First-day funnel steps for the solo games: opening one is playing, a level that ends is finishing (server/funnel.js).
+function soloFunnel(c, r, m) { if (!r?.s) return; funnel.step(c.token, 'played'); if (r.s.over && m.a?.t !== 'open') funnel.step(c.token, 'finished'); }
 function startGame(r) {
   r.leftBy = null;
   r.again = new Set();
@@ -825,6 +828,7 @@ function startGame(r) {
     rk = { b: A, r: B, teams: ps.map(p => A.includes(p.pid) ? 'b' : 'r') };
   }
   const inGame = new Set(humans.map(c => c.id));
+  for (const c of humans) funnel.step(c.token, 'played');
   for (const t of r.players) {
     if (inGame.has(id(t))) { r.spect.delete(id(t)); r.sit.delete(id(t)); } else r.spect.add(id(t));
   }
@@ -1007,6 +1011,10 @@ function handle(c, m) {
     case 'hide': return hideMsg(c, m); // the hosts' Hidden games tab (server/hidden.js)
     case 'mod': return modMsg(c, m); // reports from players; the hosts' Reports tab (server/mod.js)
     case 'tour': return tourMsgIn(c, m); // tournaments: signing up, checking in, the hosts' Tournaments tab (server/tour.js)
+    case 'funnel': { // the hosts' First visits tab (server/funnel.js): daily totals only
+      if (!store.isAdmin(store.profileOf(c.token))) return;
+      return send(c, { t: 'funnel', days: funnel.view() });
+    }
     case 'who': { // the host's "Who's here" list: only accounts named in ADMINS get it
       if (!store.isAdmin(store.profileOf(c.token))) return;
       if (!allow('who:' + c.token, 30, 60_000)) return;
@@ -1147,7 +1155,7 @@ function handle(c, m) {
       if (!sees(c, 'mp')) return;
       const p = store.profileOf(c.token);
       if (m.test) daily.testHook(m.test, msg => send(c, msg));
-      return daily.handle(p, m, msg => send(c, msg), (text, grid) => {
+      return daily.handle(p, m, msg => { if (typeof m.guess === 'string') { funnel.step(c.token, 'played'); if (msg.solved || msg.over) funnel.step(c.token, 'finished'); } send(c, msg); }, (text, grid) => {
         const r = hubchat.post(p, c, c.sock?.ip || '?', text, grid);
         if (r.msg) { // most readers get the same line, turned into text once; the writer and the moderators get their own
         const plain = JSON.stringify({ t: 'hubchat', msg: hubchat.forReader(r.msg, null, false) });
@@ -1165,7 +1173,7 @@ function handle(c, m) {
       if (!sees(c, 'word')) return;
       const p = store.profileOf(c.token);
       if (m.test) word.testHook(m.test, msg => send(c, msg));
-      return word.handle(p, m, msg => send(c, msg), (text, grid) => {
+      return word.handle(p, m, msg => { if (typeof m.guess === 'string') { funnel.step(c.token, 'played'); if (msg.solved || msg.over) funnel.step(c.token, 'finished'); } send(c, msg); }, (text, grid) => {
         const r = hubchat.post(p, c, c.sock?.ip || '?', text, grid);
         if (r.msg) { // most readers get the same line, turned into text once; the writer and the moderators get their own
         const plain = JSON.stringify({ t: 'hubchat', msg: hubchat.forReader(r.msg, null, false) });
@@ -1224,7 +1232,7 @@ function handle(c, m) {
     case 'hay': { // Hay Hunch: the solo puzzle, kept on the profile like Pet Farm (no table)
       if (!allow('hay:' + c.token, 120, 10_000)) return send(c, { t: 'hay', err: 'Slow down a little.' });
       if (!sees(c, 'hay')) return send(c, { t: 'hay', err: HIDDEN_MSG });
-      const p = store.profileOf(c.token), r = hay.handle(p, m.a);
+      const p = store.profileOf(c.token), r = hay.handle(p, m.a); soloFunnel(c, r, m);
       const msg = { t: 'hay', ...r };
       for (const o of p?.user ? clientsOf(p.pid) : [c]) send(o, msg); // the same field on every screen of this account
       if (r.s?.over === 'clear' && m.a?.t === 'flip') for (const o of clientsOf(p.pid)) send(o, { t: 'me', me: store.me(p) });
@@ -1233,7 +1241,7 @@ function handle(c, m) {
     case 'pop': { // Pet Pop: the solo match puzzle, kept on the profile like Hay Hunch (no table)
       if (!allow('pop:' + c.token, 120, 10_000)) return send(c, { t: 'pop', err: 'Slow down a little.' });
       if (!sees(c, 'pop')) return send(c, { t: 'pop', err: HIDDEN_MSG });
-      const p = store.profileOf(c.token), r = pop.handle(p, m.a);
+      const p = store.profileOf(c.token), r = pop.handle(p, m.a); soloFunnel(c, r, m);
       const msg = { t: 'pop', ...r };
       for (const o of p?.user ? clientsOf(p.pid) : [c]) send(o, msg); // the same shelf on every screen of this account
       if (r.s?.over && r.steps) for (const o of clientsOf(p.pid)) send(o, { t: 'me', me: store.me(p) });
@@ -1242,7 +1250,7 @@ function handle(c, m) {
     case 'mj': { // Pet Mahjong (solo): the tile matching puzzle, kept on the profile like Pet Pop (no table)
       if (!allow('mj:' + c.token, 160, 10_000)) return send(c, { t: 'mj', err: 'Slow down a little.' });
       if (!sees(c, 'mj')) return send(c, { t: 'mj', err: HIDDEN_MSG });
-      const p = store.profileOf(c.token), r = mj.handle(p, m.a);
+      const p = store.profileOf(c.token), r = mj.handle(p, m.a); soloFunnel(c, r, m);
       const msg = { t: 'mj', ...r };
       for (const o of p?.user ? clientsOf(p.pid) : [c]) send(o, msg); // the same board on every screen of this account
       if (r.s?.over && (r.took || r.lost)) for (const o of clientsOf(p.pid)) send(o, { t: 'me', me: store.me(p) });
@@ -1299,7 +1307,7 @@ function auth(c, m) {
       if (m.t === 'login' || r.wrong) { note(kIp, AUTH_WIN); if (user) note(kUser, AUTH_WIN); }
       return send(c, { t: 'auth', op: m.t, err: r.err });
     }
-    const p = r.p;
+    const p = r.p; if (m.t === 'register') funnel.step(c.token, 'acct');
     if (m.t === 'register') { note('reg:' + ip, 3600_000); store.setLook(c.token, c); }
     if (m.t === 'delacct') { note('del:' + ip, 3600_000); console.log(`account ${r.user} deleted by its owner (${(r.out || []).length + 1} screens signed out)`); return send(c, { t: 'auth', ok: m.t }); }
     if (m.t === 'login' || m.t === 'recover') { c.name = p.name; c.color = p.color; if (p.av) c.av = p.av; }
@@ -1392,7 +1400,7 @@ const onSocket = sock => {
       else c.av = store.allowedAv(p, c.av);
       store.setLook(token, c);
       store.scheduleSave();
-      store.visit(token);
+      if (store.visit(token)) funnel.arrive(token, { ref: m.ref === 'search' ? 'search' : '', land: m.land === 'page' ? 'page' : 'home' }); // first-day counts only (server/funnel.js)
       send(c, { t: 'welcome', token, id: c.id, name: c.name, build: BUILD });
       send(c, noticeFor(c));
       c.sock.send(tourMsg());
@@ -1449,7 +1457,7 @@ daily.load(); word.load();
 wheel.load();
 notice.load();
 modr.load();
-hidden.load();
+hidden.load(); funnel.load();
 plaza.load();
 tour.load();
 setInterval(() => { try { tour.tick(); } catch (e) { console.error('tour tick error', e); } }, 1000);
@@ -1459,7 +1467,7 @@ setInterval(() => { try { tour.tick(); } catch (e) { console.error('tour tick er
 let stopping = false;
 const bye = (code = 0) => {
   if (stopping) return; stopping = true;
-  store.saveNow(true); farm.saveNow(true); hubchat.saveNow(); plaza.saveNow(); modr.saveNow(); tour.saveNow();
+  store.saveNow(true); farm.saveNow(true); hubchat.saveNow(); plaza.saveNow(); modr.saveNow(); tour.saveNow(); funnel.flush();
   let n = 0;
   for (const c of clients.values()) if (c.sock) { n++; try { c.sock.send({ t: 'bye' }); c.sock.close(1012); } catch {} }
   console.log(`stopping: saved, told ${n} screens to wait for the restart`);

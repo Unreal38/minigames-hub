@@ -81,14 +81,14 @@ function langView(p, lang, day) {
 }
 function view(p) {
   const day = dayOf(), base = { t: 'word', day, no: dayNo(day), next: untilNext(), len: LEN, tries: TRIES, reward: REWARD };
-  if (!p?.user) return { ...base, guest: true };
+  if (!p) return { ...base, guest: true };
   return { ...base, L: Object.fromEntries(LANGS.map(lang => [lang, langView(p, lang, day)])) };
 }
 const gridOf = (s, secret) => s.g.map(w => mark(w, secret));
 
 // Messages from the page: {} look, { lang, guess: word }, { lang, share: true }. chat(text, grid) posts to the hub chat.
 export function handle(p, m, reply, chat) {
-  if (!p?.user) return reply(view(p));
+  if (!p) return reply(view(p)); // guests play too; only sharing to the hub chat needs an account
   const lang = LANGS.includes(m.lang) ? m.lang : null;
   if (!lang) return reply(view(p));
   const day = dayOf(), s = stateOf(p, lang, day), secret = secretOf(day, lang);
@@ -116,6 +116,7 @@ export function handle(p, m, reply, chat) {
   }
   if (m.share) {
     if (!s.done) return reply({ ...view(p), lang, err: 'Finish today’s word first, then share.' });
+    if (!p.user) return reply({ ...view(p), lang, err: 'Sharing to the chat needs an account.', needAcct: true });
     if (s.shared) return reply({ ...view(p), lang, err: 'You already shared today’s result.' });
     const err = chat(`📜 Word in a Bottle #${dayNo(day)} (${lang.toUpperCase()}): ${s.won ? s.g.length : 'X'}/${TRIES}${s.won && s.streak > 1 ? ` · 🔥 ${s.streak} days in a row` : ''}`, gridOf(s, secret));
     if (err) return reply({ ...view(p), lang, err });

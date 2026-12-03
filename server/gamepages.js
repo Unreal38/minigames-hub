@@ -17,6 +17,8 @@ export const slug = s => String(s).toLowerCase().replace(/[ąćęłńóśźż]/g
   .replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const dash = ([a, b]) => a === b ? `${a}` : `${a}–${b}`;
 const range = seats => (seats.match(/\d+/g) || []).map(Number);
+// Short games with bots, offered beside a game that needs friends (same idea as the hub's Play now button).
+const QUICK = ['wojna', 'hotpot', 'marbles', 'kart', 'stack', 'ttt'];
 const SOLO_CAT = ['Every day (on your own)', 'Na co dzień (w pojedynkę)'];
 
 // Every game with both languages' texts. Read again only when app.js changed (readRegistry caches).
@@ -28,7 +30,7 @@ function everyGame(reg) {
   if (built.reg === reg) return built.list;
   const list = reg.games.map(g => {
     const x = GAMES_PL[g.id] || {}, [lo, hi = lo] = range(g.seats);
-    return { id: g.id, solo: false, cat: g.cat, lo, hi, coop: /co-?op/i.test(g.seats), mins: g.mins,
+    return { id: g.id, solo: false, cat: g.cat, lo, hi, coop: /co-?op/i.test(g.seats), mins: g.mins, min: g.min || 0, // min: people needed (no bots)
       en: { name: g.name, pitch: g.pitch, howto: g.howto, rules: g.rules, seats: g.seats },
       pl: { name: x.name || g.name, pitch: x.pitch || g.pitch, howto: x.howto || g.howto, rules: x.rules || g.rules, seats: SEATS_PL(g.seats) } };
   });
@@ -54,6 +56,8 @@ const picImg = (g, name, small) => hasPic(g.id)
   ? `<img src="/gamepics/${g.id}${small ? '-s' : ''}.jpg" width="${small ? 480 : 1200}" height="${small ? 252 : 630}" alt="${esc(name)}"${small ? ' loading="lazy" decoding="async"' : ' fetchpriority="high"'}>` : '';
 // A few extra lines for games people search for by another name.
 const EXTRA = {
+  poker: ['Played with pretend chips only: no real money, no deposits and nothing to win or lose but bragging rights.',
+    'Gra tylko na żetony na niby: bez prawdziwych pieniędzy, bez wpłat, do wygrania jest tylko satysfakcja.'],
   hotpot: ['A free fan-made browser version inspired by the Hotpot card minigame from Palia: play it with friends or bots, nothing to download.',
     'Darmowa fanowska wersja w przeglądarce, inspirowana karcianą minigrą Hotpot z Palii: zagraj ze znajomymi albo z botami, bez pobierania.'],
 };
@@ -123,7 +127,15 @@ export function gamePage(g, lang, list = allGames()) {
   const title = cut(`${x.name}: ${g.solo ? T('play online for free', 'graj online za darmo') : T('play online with friends for free', 'zagraj online ze znajomymi za darmo')} | Zatoka Gier`, 70);
   const desc = cut(`${x.pitch} ${g.solo ? '' : `${T('Players', 'Gracze')}: ${dash([g.lo, g.hi])}. `}${T('Free in your browser, no ads.', 'Za darmo w przeglądarce, bez reklam.')}`, 160);
   const same = list.filter(o => o !== g && o.cat === g.cat).slice(0, 8);
-  const play = g.solo ? T('Play now', 'Graj teraz') : T('Host a table', 'Załóż stół');
+  // The button starts the game at once: solo games open, table games start with bots in the empty seats. A game
+  // without bots (min: people it needs) opens its waiting room and says so, with games to play right away beside it.
+  const quick = g.min ? list.filter(o => QUICK.includes(o.id)).slice(0, 3) : [];
+  const cta = g.solo
+    ? `<p class="cta"><a class="btn" href="/?graj=${g.id}">${T('Play now', 'Graj teraz')}</a> <span>${T('Free, nothing to install, no sign-up needed. A free account keeps your progress on every device.', 'Za darmo, bez instalowania i bez rejestracji. Darmowe konto zapisze postępy na każdym urządzeniu.')}</span></p>`
+    : g.min
+      ? `<p class="cta"><a class="btn" href="/?gra=${g.id}&amp;stol=1">${T('Host a table', 'Załóż stół')}</a> <span>${T(`This game has no bots: it needs at least ${g.min} people. Host a table and send your friends the link.`, `W tej grze nie ma botów: potrzeba co najmniej ${g.min} osób. Załóż stół i wyślij znajomym link.`)}</span></p>
+${quick.length ? `<p class="alt">${T('On your own right now? These start at once, with bots:', 'Jesteś teraz sam? Te gry zaczniesz od razu, z botami:')} ${quick.map(o => `<a href="/?graj=${o.id}">${esc(o[lang].name)}</a>`).join(' · ')}</p>` : ''}`
+      : `<p class="cta"><a class="btn" href="/?graj=${g.id}">${T('Play now with bots', 'Zagraj teraz z botami')}</a> <a class="btn ghost" href="/?gra=${g.id}&amp;stol=1">${T('Host a table for friends', 'Załóż stół dla znajomych')}</a> <span>${T('Starts at once: bots take the empty seats. Nothing to install, no sign-up needed.', 'Startuje od razu: wolne miejsca zajmują boty. Bez instalowania i bez rejestracji.')}</span></p>`;
   const body = `<nav class="crumbs" aria-label="${T('You are here', 'Jesteś tutaj')}"><a href="${homeUrl(lang)}">Zatoka Gier</a> › <a href="${listUrl(lang)}">${T('Games', 'Gry')}</a> › <span>${esc(x.name)}</span></nav>
 <article>
 <div class="art">${picImg(g, x.name)}</div>
@@ -131,7 +143,7 @@ export function gamePage(g, lang, list = allGames()) {
 <p class="lead">${esc(x.pitch)}</p>
 ${EXTRA[g.id] ? `<p>${esc(EXTRA[g.id][pl ? 1 : 0])}</p>` : ''}
 ${facts(g, pl)}
-<p class="cta"><a class="btn" href="/?gra=${g.id}">${play}</a> <span>${g.solo ? T('Nothing to install. A free account keeps your progress.', 'Bez instalowania. Darmowe konto zapisuje postępy.') : T('Tables are public: friends and anyone online can join, and bots fill empty seats.', 'Stoły są publiczne: dosiąść się mogą znajomi i każdy, kto jest online.')}</span></p>
+${cta}
 ${x.howto ? `<h2>${T('How to win', 'Jak wygrać')}</h2>\n<p>${x.howto}</p>` : ''}
 ${x.rules ? `<h2>${T('Rules', 'Zasady')}</h2>\n<div class="rules">${x.rules}</div>` : ''}
 </article>

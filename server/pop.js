@@ -44,7 +44,7 @@ function record(p, { lv, pts, win, coins, xp }) {
 
 // a = { t: 'open' | 'swap' | 'next', a, b }. Returns { s: view, steps?, sw? } or { err } or { need }.
 export function handle(p, a) {
-  if (!p?.user) return { need: 'account' };
+  if (!p) return { need: 'account' }; // guests play too (their progress lives on this browser's guest profile and moves into an account when they sign up)
   const h = stateOf(p), g = h.g, t = a?.t;
   if (t === 'open') return { s: view(p) };
   if (t === 'next') { // after a shelf is over: the next level, or the same one again

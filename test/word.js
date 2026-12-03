@@ -57,7 +57,7 @@ if ((await ana.ask({ t: 'register', user: 'ana', pass: 'apple123' })).ok !== 're
 if ((await bo.ask({ t: 'register', user: 'bob', pass: 'apple123' })).ok !== 'register') fail('register bo');
 
 let v = await guest.word({ lang: 'pl', guess: 'robot' });
-if (!v.guest || v.L || v.no !== 7) fail('guest view ' + JSON.stringify(v).slice(0, 200));
+if (v.guest || !v.L || v.no !== 7) fail('guests play too: guest view ' + JSON.stringify(v).slice(0, 200));
 
 const sec = await ana.answer();
 if (!isWord('pl', sec.pl) || !isWord('en', sec.en)) fail('no secret');

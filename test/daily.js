@@ -1,4 +1,4 @@
-// Mystery Pet (the daily guess-the-pet puzzle): guests are asked for an account, clues add up, the answer stays on
+// Mystery Pet (the daily guess-the-pet puzzle): guests play too, clues add up, the answer stays on
 // the server until a hint is due, solving pays once, streaks count day by day, the result posts to the hub chat
 // once, and both the day's answer and a player's progress survive a restart.
 import { spawn } from 'node:child_process';
@@ -47,11 +47,11 @@ const ana = await player('Ana').connect(), bo = await player('Bo').connect();
 if ((await ana.ask({ t: 'register', user: 'ana', pass: 'apple123' })).ok !== 'register') fail('register ana');
 if ((await bo.ask({ t: 'register', user: 'bob', pass: 'apple123' })).ok !== 'register') fail('register bo');
 
-// 1. Guests see the puzzle number and the board, and nothing else.
+// 1. Guests play too (no account needed); only sharing to the chat asks for one.
 let g = await guest.daily();
-if (!g.guest || g.day !== '2026-11-30' || g.no !== 9 || g.secret !== undefined || g.guesses) fail('guest view ' + JSON.stringify(g).slice(0, 200));
+if (g.guest || g.day !== '2026-11-30' || g.no !== 9 || g.secret != null || !Array.isArray(g.guesses) || g.guesses.length) fail('guest view ' + JSON.stringify(g).slice(0, 200));
 g = await guest.daily({ guess: 'mossbun' });
-if (!g.guest || g.guesses) fail('a guest could guess');
+if (g.guesses?.length !== 1) fail('a guest could not guess ' + JSON.stringify(g).slice(0, 200));
 if (g.next < 29 * 60_000 || g.next > 31 * 60_000) fail('countdown to Warsaw midnight: ' + g.next);
 console.log('guest ok');
 

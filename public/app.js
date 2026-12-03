@@ -30,7 +30,7 @@ import { PEEKS, peekPick, setPeek, setPeekHost, WX_PEEKS, wxPeekPick, setWxPeek,
 import { initNotice, onNotice, setStrip } from './notice.js';
 import { newsFor, isFresh } from './news.js';
 import { initTour, onTour, tourBanHtml, openTour, tourLobbyHtml, tourRefresh } from './tour.js';
-import { initAdmin, openAdmin, openModerate, openReport, onMod, onModMe, muteNote, openCount as modOpenCount, onHiddenAdmin } from './admin.js';
+import { initAdmin, openAdmin, openModerate, openReport, onMod, onModMe, muteNote, openCount as modOpenCount, onHiddenAdmin, onFunnel } from './admin.js';
 import { L, PL, LANG, LOCALE, cnt, word, num, ord, setLang, onLangSwitch, picked } from './i18n.js';
 import { WEATHER, weatherAt, weatherNext, wxIcon, isNight as wxNight, skyPhase, WX_LOOK, sunHour } from './weather.js';
 import { avatarHtml, cleanAv, randomAv, OPT, AV_KEYS, AV_COLOR_KEYS, AV_TABS, priceOf, packOf, packIds, needsOwning, wearable, lockedIn, OUTFITS, SEASON, SEASONS, seasonOn, seasonNow, seasonOf, onSale } from './avatar.js';
@@ -1115,6 +1115,9 @@ const LS = {
   get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch {} },
 };
+// A first visit gets a random name and look at once and goes straight to the games (the welcome window used to come
+// first, and strangers from search left before playing). The hub's welcome strip offers the look and the log in.
+const FIRST_VISIT = !LS.get('ct_name', '');
 const st = {
   name: LS.get('ct_name', ''), color: LS.get('ct_color', COLORS[Math.random() * COLORS.length | 0]),
   av: (() => { try { const a = JSON.parse(LS.get('ct_av', 'null')); return a ? cleanAv(a) : randomAv(); } catch { return randomAv(); } })(),
@@ -1123,6 +1126,7 @@ const st = {
   tPage: 0, htab: 'games', gFilt: LS.get('ct_gf', 'all'), gSort: LS.get('ct_gs', 'hub'), // the open tables page, the phone's hub tab, the games filter
   token: LS.get('ct_token', ''), id: null, me: null, rooms: [], room: null, view: 'hub', game: null, gameLoading: null, lastState: null, farm: null,
 };
+if (FIRST_VISIT) { LS.set('ct_hi', '0'); st.name = randomName(PL); LS.set('ct_name', st.name); LS.set('ct_color', st.color); LS.set('ct_av', JSON.stringify(st.av)); }
 // Solo games with no table: they open straight from the hub (like Pet Farm) and keep their progress on the account.
 const SOLO = {
   hay: {
@@ -1182,10 +1186,21 @@ export function toast(html, bad = false, ms = 2900) {
   if (same) { clearTimeout(same._t); same._t = setTimeout(() => same.remove(), ms); return; }
   const el = document.createElement('div'); el.dataset.html = html;
   el.className = 'toast' + (bad ? ' bad' : '');
-  el.innerHTML = html;
+  el.innerHTML = html; if (ms !== 2900) el.style.animationDuration = `${ms - 100}ms`; // a longer note stays visible as long as it is kept
   box.append(el);
   el._t = setTimeout(() => el.remove(), ms);
 }
+// Guests play the solo games and daily puzzles too. The first time one finishes something, a note says an account
+// keeps it on every device (once per visit, so it never nags).
+let nudged = false;
+function guestNudge(m) {
+  if (nudged || st.me?.user || !st.me) return;
+  const done = ((m.t === 'hay' || m.t === 'pop' || m.t === 'mj') && m.s?.over) || (m.t === 'daily' && m.solved) || (m.t === 'word' && m.over);
+  if (!done) return;
+  nudged = true;
+  setTimeout(() => toast(`${L('Nice! A free account keeps your coins, levels and streaks on every device.', 'Brawo! Darmowe konto zapisze monety, poziomy i serie na każdym urządzeniu.')} <button type="button" class="btn sm" data-acc="register">${L('Create an account', 'Załóż konto')}</button>`, false, 9000), 2500);
+}
+document.getElementById('toasts').addEventListener('click', e => { if (e.target.closest('[data-acc]')) { e.target.closest('.toast')?.remove(); openAccount('register'); } });
 
 // ---------- network ----------
 // One live connection per browser token. Tabs share the token through localStorage, so a second tab
@@ -1233,7 +1248,7 @@ function connect() {
   if (replaced || (ws && ws.readyState <= 1)) return;
   const s = ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
   s.onopen = () => {
-    s.send(JSON.stringify({ t: 'hello', token: st.token, name: st.name || 'Guest', color: st.color, av: st.av, dev: devId(), curt: 1 }));
+    s.send(JSON.stringify({ t: 'hello', token: st.token, name: st.name || 'Guest', color: st.color, av: st.av, dev: devId(), curt: 1, ...ARRIVED }));
   };
   s.onmessage = e => {
     if (s !== ws) return;
@@ -1245,7 +1260,7 @@ function connect() {
       waitLine(null);
       if (m.build && st.build && m.build !== st.build) return reloadForUpdate();
       st.build = m.build || st.build; restarting = 0; connBar(null); clearTimeout(stableT); stableT = setTimeout(() => { retry = 0; }, 10_000); }
-    onMsg(m);
+    onMsg(m); guestNudge(m);
   };
   s.onclose = e => {
     if (s !== ws) return;
@@ -1283,6 +1298,7 @@ function onMsg(m) {
     if (pendingJoin && st.name) { send({ t: 'join', code: pendingJoin }); pendingJoin = ''; history.replaceState(null, '', location.pathname); }
     st.farm?.reopen(); st.hay?.reopen(); st.pop?.reopen(); st.mj?.reopen(); st.plaza?.reopen(); // back after a dropped connection
     tellWhere(); setTimeout(resumeAfterUpdate, 300); // after a reload for an update (a table, if any, is back by then)
+    if (wantPlay) setTimeout(playWanted, 500); // a game page's Play now (after a seat kept from before, if any, is back)
     if (st.view === 'hub') { askRankings(); send({ t: 'hubchat' }); send({ t: 'daily' }); send({ t: 'word' }); send({ t: 'wheel' }); }
   } else if (m.t === 'pets') {
     st.pets = m.pets || []; st.decor = m.decor || []; st.farmBrief = m.farm ? { ...m.farm, at: Date.now() } : null; st.onMe?.(); if (st.view === 'hub') { mountSkyHero(); paintToday(); paintArena(); }
@@ -1290,6 +1306,8 @@ function onMsg(m) {
     openPlayer(m.p);
   } else if (m.t === 'hide') {
     setHidden(m);
+  } else if (m.t === 'funnel') {
+    onFunnel(m);
   } else if (m.t === 'hidden') {
     onHiddenAdmin(m);
   } else if (m.t === 'me') {
@@ -1806,7 +1824,7 @@ function todayHtml() {
   const back = toMid > 0 ? ` · ${L(`new coins in ${leftText(toMid)}`, `nowe monety za ${leftText(toMid)}`)}` : '';
   const paid = fresh ? 0 : me?.hay?.paid || 0;
   // Short enough for the compact tiles: what is left to earn today, or when the coins come back.
-  const coinsLeft = (paidNow, cap) => !me?.user ? needAcct : paidNow >= cap ? L(`All coins earned${back}`, `Monety zdobyte${back}`) : L(`${cap - paidNow} coins left today`, `Jeszcze ${cnt(cap - paidNow, '', '', 'moneta', 'monety', 'monet')} dziś`);
+  const coinsLeft = (paidNow, cap) => !me ? '' : paidNow >= cap ? L(`All coins earned${back}`, `Monety zdobyte${back}`) : L(`${cap - paidNow} coins left today`, `Jeszcze ${cnt(cap - paidNow, '', '', 'moneta', 'monety', 'monet')} dziś`);
   const hay = coinsLeft(paid, HAY_DAILY);
   const popPaid = fresh ? 0 : me?.pop?.paid || 0;
   const popText = coinsLeft(popPaid, POP_DAILY);
@@ -1966,8 +1984,49 @@ function openWheel() {
 // /?t=<id> comes from a tournament's Discord post: the tournament page opens as soon as the list is in.
 let wantTour = (() => { try { const t = new URLSearchParams(location.search).get('t') || ''; return /^\w{1,24}$/.test(t) ? t : ''; } catch { return ''; } })();
 if (wantTour) history.replaceState(null, '', location.pathname + location.hash);
+// How this page was reached, for the hosts' first-visit counts (server/funnel.js keeps daily totals only): from a search
+// engine (directly, or through a game page that passed it on as z=s), and whether a game page sent it here.
+const ARRIVED = (() => { try {
+  const q = new URLSearchParams(location.search), h = document.referrer ? new URL(document.referrer).hostname : '';
+  const search = q.get('z') === 's' || /(^|\.)(google|bing|duckduckgo|yahoo|yandex|ecosia|brave|qwant|startpage|seznam|baidu)\./.test(h);
+  return { ref: search ? 'search' : '', land: q.get('graj') || q.get('gra') ? 'page' : 'home' };
+} catch { return {}; } })();
 let wantGame = (() => { try { return new URLSearchParams(location.search).get('gra') || ''; } catch { return ''; } })();
-if (wantGame) history.replaceState(null, '', location.pathname + location.hash);
+// /?graj=<id> (a game page's Play now) starts that game at once: a table game with bots in the empty seats, a solo
+// game opens. /?gra=<id>&stol=1 (Host a table for friends) opens that game's waiting room. Both run once connected.
+let wantPlay = (() => { try { const q = new URLSearchParams(location.search); return q.get('graj') || (q.get('stol') && q.get('gra')) || ''; } catch { return ''; } })(), wantHost = false;
+try { wantHost = !!new URLSearchParams(location.search).get('stol'); } catch {}
+if (wantPlay) wantGame = '';
+if (wantGame || wantPlay) history.replaceState(null, '', location.pathname + location.hash);
+const SOLO_ACT = { mp: () => openDaily(), word: () => openWord(), hay: () => openHay(), pop: () => openPop(), mj: () => openMj(), farm: () => openFarm() };
+function playWanted() {
+  const id = wantPlay; if (!id || !/^\w+$/.test(id) || st.room || st.view !== 'hub') return;
+  wantPlay = '';
+  if (SOLO_ACT[id]) return SOLO_ACT[id]();
+  if (!GAMES[id]) return;
+  LS.set('ct_hi', '1');
+  if (wantHost || GAMES[id].min) return send({ t: 'create', game: id, opts: GAMES[id].host }); // no bots: the waiting room, to invite friends
+  send({ t: 'create', game: id, priv: true, solo: true, opts: GAMES[id].solo });
+}
+// The hub's Play now button: a short game with bots, started at once (the 🎲 picks another one).
+const QUICK = ['wojna', 'hotpot', 'marbles', 'kart', 'stack', 'ttt'];
+let quickId = '';
+const quickList = () => QUICK.filter(id => GAMES[id] && hubGames().some(g => g[0] === id));
+function quickPick(other = false) {
+  const l = quickList(); if (!l.length) return '';
+  if (!quickId || !l.includes(quickId) || other) { const pool = l.length > 1 ? l.filter(id => id !== quickId) : l; quickId = pool[Math.random() * pool.length | 0]; }
+  return quickId;
+}
+function quickHtml() {
+  const id = quickPick(); if (!id) return '';
+  const m = GAMES[id].mins;
+  return `<div class="quickplay" id="quickplay"><button type="button" class="btn big quickbtn" data-act="quick">▶ ${L('Play now with bots', 'Zagraj teraz z botami')}</button>
+    <span class="quicknote"><b>${esc(GAMES[id].name)}</b>${m ? ` · ${m[0] === m[1] ? `~${m[0]}` : `${m[0]}–${m[1]}`} min` : ''} <button type="button" class="quickre" data-act="quickre" title="${L('Another game', 'Inna gra')}">🎲 ${L('another', 'inna')}</button></span></div>`;
+}
+// The first visit's welcome strip: what the site is, the random name, and the way to a look or an account.
+const helloOn = () => LS.get('ct_hi', '') === '0' && !st.me?.user;
+const helloHtml = () => helloOn() ? `<div class="hello1" id="hello1"><p><b>${L('Welcome to Zatoka Gier!', 'Witaj w Zatoce Gier!')}</b> ${L(`${cnt(hubGames().length, 'free game')} in your browser: nothing to install, no sign-up. You are playing as`, `${cnt(hubGames().length, '', '', 'darmowa gra', 'darmowe gry', 'darmowych gier')} w przeglądarce, bez instalowania i bez rejestracji. Grasz jako`)} <b>${esc(st.name)}</b>.</p>
+  <div class="hello1b"><button type="button" class="btn w sm" data-act="look">${L('Change my look', 'Zmień wygląd')}</button><button type="button" class="btn w sm" data-act="login1">${L('I have an account', 'Mam już konto')}</button><button type="button" class="round hello1x" data-act="hello1x" aria-label="${L('Close', 'Zamknij')}">✕</button></div></div>` : '';
 function showWanted() {
   if (!/^\w+$/.test(wantGame)) { wantGame = ''; return; }
   const el = document.querySelector(`.gcard [data-game="${wantGame}"]`)?.closest('.gcard') || document.querySelector(`.t-${wantGame}, [data-act="${wantGame}"]`);
@@ -2712,8 +2771,10 @@ function renderHub() {
   <main class="wrap hubgrid" data-tab="${st.htab}" data-scr="${st.scr || 'hub'}">
     <section class="hero">
       <div>
+        ${helloHtml()}
         <h1>${L('What are we playing today?', 'W co dziś gramy?')}</h1>
         <p class="hsub">${heroSub()}</p>
+        ${quickHtml()}
         <div class="row herorow">
           <form class="codeform" data-form="join">
             <label for="code">${L('Got a code?', 'Masz kod?')}</label>
@@ -3044,7 +3105,8 @@ $app.addEventListener('submit', e => {
 function statsHtml() {
   const s = st.stats; if (!s) return '';
   const on = `<i></i><b>${num(s.online)}</b> ${L(`${s.online === 1 ? 'person' : 'people'} here now`, `${word(s.online, '', '', 'osoba', 'osoby', 'osób')} teraz na stronie`)}`;
-  return `${st.me?.admin ? `<button type="button" class="on whobtn" data-act="who" title="${L('See who’s here', 'Zobacz, kto jest na stronie')}">${on}</button>` : `<span class="on">${on}</span>`}<span><b>${num(s.visitors)}</b> ${L(`${s.visitors === 1 ? 'visitor' : 'visitors'} so far`, `${word(s.visitors, '', '', 'odwiedzający', 'odwiedzających', 'odwiedzających')} do tej pory`)}</span>`;
+  // "1 person here now" is only you: it made the site look empty to a newcomer, so it shows from two people up (hosts always see it)
+  return `${st.me?.admin ? `<button type="button" class="on whobtn" data-act="who" title="${L('See who’s here', 'Zobacz, kto jest na stronie')}">${on}</button>` : s.online > 1 ? `<span class="on">${on}</span>` : ''}<span><b>${num(s.visitors)}</b> ${L(`${s.visitors === 1 ? 'visitor' : 'visitors'} so far`, `${word(s.visitors, '', '', 'odwiedzający', 'odwiedzających', 'odwiedzających')} do tej pory`)}</span>`;
 }
 // Hosts (accounts in the server's ADMINS setting) can tap the live count to see who is on the site.
 function paintStats() { const el = document.getElementById('live-stats'); if (el) el.innerHTML = statsHtml(); const lv = document.getElementById('hc-live'); if (lv) lv.innerHTML = hcLive(); }
@@ -4085,6 +4147,11 @@ $app.addEventListener('click', e => {
   else if (act === 'hcemo-shop') { hubEmoToggle(false); openWardrobe({ sec: 'fx', sub: 'sp' }); }
   else if (act === 'hubdel') send({ t: 'hubdel', id: b.dataset.id });
   else if (act === 'logout') { send({ t: 'logout' }); toast(L('Logged out. This browser is a guest again.', 'Wylogowano. Ta przeglądarka znów gra jako gość.')); }
+  else if (act === 'quick') { const id = quickPick(); if (!id) return; LS.set('ct_hi', '1'); sfx.click(); send({ t: 'create', game: id, priv: true, solo: true, opts: GAMES[id].solo }); }
+  else if (act === 'quickre') { quickPick(true); const q = document.getElementById('quickplay'); if (q) q.outerHTML = quickHtml(); sfx.pop(); }
+  else if (act === 'hello1x') { LS.set('ct_hi', '1'); document.getElementById('hello1')?.remove(); }
+  else if (act === 'look') openWardrobe();
+  else if (act === 'login1') openAccount('login');
   else if (act === 'host' || act === 'solo') {
     const game = b.dataset.game;
     if (!GAMES[game]) return;

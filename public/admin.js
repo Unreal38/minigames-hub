@@ -113,7 +113,7 @@ const st = { mute: null };
 export const muteNote = () => st.mute ? `🔇 ${st.mute.until ? L(`Muted until ${when(st.mute.until)}`, `Wyciszenie do ${when(st.mute.until)}`) : L('Muted for good', 'Wyciszenie na stałe')}` : '';
 
 // ---------- the hosts' Admin panel ----------
-export const TABS = [['reports', '🚩', L('Reports', 'Zgłoszenia')], ['players', '🧑‍⚖️', L('Players', 'Gracze')], ['who', '👀', L('Who’s here', 'Kto jest')], ['notices', '📣', L('Site notices', 'Komunikaty')], ['tours', '🏆', L('Tournaments', 'Turnieje')], ['hidden', '🙈', L('Hidden games', 'Ukryte gry')], ['looks', '🌦️', L('Previews', 'Podgląd')]];
+export const TABS = [['reports', '🚩', L('Reports', 'Zgłoszenia')], ['players', '🧑‍⚖️', L('Players', 'Gracze')], ['who', '👀', L('Who’s here', 'Kto jest')], ['notices', '📣', L('Site notices', 'Komunikaty')], ['tours', '🏆', L('Tournaments', 'Turnieje')], ['hidden', '🙈', L('Hidden games', 'Ukryte gry')], ['funnel', '🧭', L('First visits', 'Pierwsze wizyty')], ['looks', '🌦️', L('Previews', 'Podgląd')]];
 let panel = null, tab = 'reports', stopTab = null, data = null, showClosed = false, found = null, findQ = '', openCases = 0;
 export const openCount = () => openCases;
 export function openAdmin(start) {
@@ -162,6 +162,7 @@ function showTab(k) {
   else if (k === 'notices') stopTab = mountNotices(body);
   else if (k === 'tours') stopTab = mountTourAdmin(body);
   else if (k === 'hidden') { hid = null; paintHidden(body); d.send({ t: 'hide', op: 'list' }); }
+  else if (k === 'funnel') { fun = null; paintFunnel(body); d.send({ t: 'funnel' }); }
   else paintLooks(body);
 }
 function paintBadge() {
@@ -381,3 +382,17 @@ export function onMod(m) {
     if (panel) d.send({ t: 'mod', op: 'list' });
   }
 }
+
+// ---------- First visits: how far brand new browsers get on their first day (server/funnel.js, daily totals only) ----------
+let fun = null;
+const FUN_COLS = [['new', L('New', 'Nowi')], ['search', L('From search', 'Z wyszukiwarki')], ['page', L('Via a game page', 'Przez stronę gry')], ['played', L('Played', 'Zagrali')], ['finished', L('Finished a game', 'Skończyli grę')], ['acct', L('Made an account', 'Założyli konto')]];
+const pct = (n, of) => of ? ` <small>${Math.round(100 * n / of)}%</small>` : '';
+function paintFunnel(body) {
+  const rows = fun || [], sum = Object.fromEntries(FUN_COLS.map(([k]) => [k, rows.reduce((a, r) => a + (r[k] | 0), 0)]));
+  const line = (name, r) => `<tr><th scope="row">${name}</th>${FUN_COLS.map(([k]) => `<td>${r[k] | 0}${k !== 'new' ? pct(r[k] | 0, r.new | 0) : ''}</td>`).join('')}</tr>`;
+  body.innerHTML = `<p class="rknote">${L('Browsers that came for the first time, and how far they got that same day. Only daily totals are kept (30 days): no names, addresses or pages. Played = sat at a started game or opened a solo game or daily puzzle.', 'Przeglądarki, które przyszły pierwszy raz, i jak daleko doszły tego samego dnia. Zapisujemy tylko dzienne sumy (30 dni): bez imion, adresów i stron. Zagrali = usiedli przy rozpoczętej grze albo otworzyli grę solo lub dzienną zagadkę.')}</p>
+    ${fun === null ? `<p class="nthint">${L('Loading…', 'Wczytywanie…')}</p>` : !rows.length ? `<p class="nthint">${L('No new visitors counted yet.', 'Nie policzono jeszcze nowych odwiedzających.')}</p>`
+      : `<div class="funwrap"><table class="funtab"><thead><tr><th>${L('Day', 'Dzień')}</th>${FUN_COLS.map(([, n]) => `<th>${n}</th>`).join('')}</tr></thead><tbody>${line(L('All 30 days', 'Razem 30 dni'), sum)}${rows.map(r => line(esc(new Date(r.day + 'T12:00').toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' })), r)).join('')}</tbody></table></div>`}`;
+}
+/** A {t:'funnel'} answer for the hosts' First visits tab. */
+export function onFunnel(m) { fun = Array.isArray(m.days) ? m.days : []; if (panel && tab === 'funnel') paintFunnel(panel.el.querySelector('.admbody')); }
