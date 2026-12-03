@@ -43,7 +43,7 @@ function record(p, h, { pts, win, coins, xp }) {
 
 // a = { t: 'open' | 'flip' | 'next', i }. Returns { s: view } or { err }.
 export function handle(p, a) {
-  if (!p?.user) return { need: 'account' };
+  if (!p) return { need: 'account' }; // guests play too (their progress lives on this browser's guest profile and moves into an account when they sign up)
   const h = stateOf(p), f = h.f, t = a?.t;
   if (t === 'open') return { s: view(p) };
   if (t === 'next') {

@@ -20,8 +20,10 @@ export function readRegistry(src) {
     return cache.reg;
   }
   const info = {}; // id -> { name, mins }
-  for (const m of src.matchAll(/^ {2}(\w+): \{\n {4}name: (?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")[^\n]*\n {4}mins: \[(\d+), (\d+)\]/gm))
-    info[m[1]] = { name: unq([0, m[2], m[3]]), mins: [+m[4], +m[5]] };
+  for (const m of src.matchAll(/^ {2}(\w+): \{\n {4}name: (?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")([^\n]*)\n {4}mins: \[(\d+), (\d+)\]/gm)) {
+    const min = m[4].match(/\bmin: (\d+)/); // games without bots say how many people they need (GAMES[id].min)
+    info[m[1]] = { name: unq([0, m[2], m[3]]), mins: [+m[5], +m[6]], ...(min ? { min: +min[1] } : {}) };
+  }
   // The "how to win" line and full rules (template strings) of every GAMES / SOLO entry, for the game pages (gamepages.js).
   const heads = [...src.matchAll(/^ {2}(\w+): \{\n {4}name: /gm)];
   heads.forEach((h, i) => {

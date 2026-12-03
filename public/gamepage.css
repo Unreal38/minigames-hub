@@ -30,6 +30,9 @@ section h2 { margin-top: 0; }
 .cta span { color: var(--muted); font-size: 15px; flex: 1 1 240px; }
 .btn { display: inline-block; font: 800 19px 'Rubik', sans-serif; color: #fff; background: var(--btn); padding: 12px 26px; border-radius: 999px; text-decoration: none; box-shadow: 0 4px 0 #9c2f22; }
 .btn:hover { filter: brightness(1.06); }
+.btn.ghost { color: var(--tx); background: var(--soft); box-shadow: 0 4px 0 var(--edge); font-size: 16px; padding: 10px 20px; }
+.alt { background: var(--soft); border-radius: 14px; padding: 10px 14px; margin: -4px 0 18px; font-size: 16px; }
+.alt a { font-weight: 700; color: var(--link); }
 .rules ol, .rules ul { padding-left: 24px; margin: 6px 0; } .rules li { margin: 6px 0; }
 a { color: var(--link); text-underline-offset: 3px; }
 .cards { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }

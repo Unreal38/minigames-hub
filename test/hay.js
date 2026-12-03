@@ -1,4 +1,4 @@
-// Hay Hunch: the dealt fields and signs, then a real server: account gate, no peeking under bales, clearing,
+// Hay Hunch: the dealt fields and signs, then a real server: guests play too, no peeking under bales, clearing,
 // waking a pet, taking the harvest, the daily coin cap, the ranking, and the field surviving a restart.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -55,7 +55,7 @@ const secret = async () => { await wait(1700); const d = readSaved(DATA_DIR); re
 
 await boot();
 let a = player('Ana'); await a.ready;
-if ((await a.do({ t: 'open' })).need !== 'account') fail('guests must be asked for an account');
+if (!(await a.do({ t: 'open' })).s) fail('guests play too (no account needed)');
 a.send({ t: 'register', user: 'ana', pass: 'hunter22' }); await until(() => a.auth, 'register');
 let s = (await a.do({ t: 'open' })).s;
 if (!s || s.level !== 1 || s.cells.some(v => v !== -1) || s.harvest !== 0) fail('fresh field wrong ' + JSON.stringify(s));

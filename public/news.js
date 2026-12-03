@@ -14,6 +14,9 @@
 //
 // key: what the line is about (merge rule above). d: the day (Warsaw) of the latest change. ico: one emoji.
 export const NEWS = [
+  { key: 'quickplay', d: '2026-12-03', ico: '▶️',
+    pl: { t: 'Zagraj od razu', x: 'Nowy przycisk „Zagraj teraz z botami” na górze strony od razu zaczyna krótką grę. Goście mogą też grać w gry solo i dzienne zagadki bez zakładania konta.' },
+    en: { t: 'Play right away', x: 'A new “Play now with bots” button at the top starts a short game at once. Guests can also play the solo games and daily puzzles without making an account.' } },
   { key: 'pop', g: 'pop', d: '2026-12-01', ico: '🐾',
     pl: { t: 'Pet Pop', x: 'Bele siana stoją teraz w miejscu i są rozłożone po środku półki, zamiast osuwać się na dół. Poziomy z belami w ramach dają też trochę więcej ruchów.' },
     en: { t: 'Pet Pop', x: 'Hay bales now stay put and are spread over the middle of the shelf instead of sinking to the bottom. Levels with framed bales also give a few more moves.' } },

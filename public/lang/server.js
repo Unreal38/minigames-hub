@@ -140,6 +140,7 @@ const TEXT = {
   'That is a lot of chat for one hour. Take a little break.': 'To dużo pisania jak na jedną godzinę. Zrób sobie małą przerwę.',
   // Mystery Pet and Hay Hunch
   'Solve it first, then share.': 'Najpierw rozwiąż zagadkę, potem się nią podziel.',
+  'Sharing to the chat needs an account.': 'Udostępnianie na czacie wymaga konta.',
   'You already shared today’s result.': 'Dzisiejszy wynik jest już udostępniony.',
   'You already had today’s spin. Come back tomorrow.': 'Dzisiejszy obrót już za tobą. Wróć jutro.',
   'You already solved today’s Mystery Pet.': 'Dzisiejszy Zagadkowy zwierzak jest już odgadnięty.',

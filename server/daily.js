@@ -121,7 +121,7 @@ const gridOf = (s, secret) => s.g.map(sp => clues(sp, secret).map(c => c.s === '
 
 function view(p) {
   const day = dayOf(), no = dayNo(day), base = { t: 'daily', day, no, cols: COLS, hintsAt: HINTS, next: untilNext(), pets: pool().length, starters: STARTERS };
-  if (!p?.user) return { ...base, guest: true, board: board(day, null) };
+  if (!p) return { ...base, guest: true, board: board(day, null) };
   const s = stateOf(p, day), secret = secretOf(day), wrong = s.g.length - (s.done ? 1 : 0);
   return { ...base, guesses: s.g.map(sp => ({ sp, clues: clues(sp, secret) })), done: !!s.done, shared: !!s.shared,
     // The answer leaves the server only once a picture hint is due (the page draws it) or the puzzle is solved.
@@ -132,7 +132,7 @@ function view(p) {
 
 // Messages from the page: {} look, { guess: species }, { share: true }. chat(text, grid) posts to the hub chat.
 export function handle(p, m, reply, chat) {
-  if (!p?.user) return reply(view(p));
+  if (!p) return reply(view(p)); // guests play too; only sharing to the hub chat needs an account
   const day = dayOf(), s = stateOf(p, day);
   if (typeof m.guess === 'string') {
     const sp = m.guess, secret = secretOf(day);
@@ -151,6 +151,7 @@ export function handle(p, m, reply, chat) {
   }
   if (m.share) {
     if (!s.done) return reply({ ...view(p), err: 'Solve it first, then share.' });
+    if (!p.user) return reply({ ...view(p), err: 'Sharing to the chat needs an account.', needAcct: true });
     if (s.shared) return reply({ ...view(p), err: 'You already shared today’s result.' });
     const n = s.g.length, err = chat(`🐾 Mystery Pet #${dayNo(day)}: solved in ${n} ${n === 1 ? 'guess' : 'guesses'}${s.streak > 1 ? ` · 🔥 ${s.streak} days in a row` : ''}`, gridOf(s, secretOf(day)));
     if (err) return reply({ ...view(p), err });

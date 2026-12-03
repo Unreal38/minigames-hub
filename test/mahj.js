@@ -138,7 +138,7 @@ const lastPair = g => { const lay = layout(g.lay), m = findMove(lay, g.b); g.b =
 
 await boot();
 a = player('Ana'); await a.ready;
-if ((await a.do({ t: 'open' })).need !== 'account') fail('guests must be asked for an account');
+if (!(await a.do({ t: 'open' })).s) fail('guests play too (no account needed)');
 a.send({ t: 'register', user: 'ana', pass: 'hunter22' }); await until(() => a.auth, 'register');
 let s = (await a.do({ t: 'open' })).s, lay = layout(s.lay);
 if (!s || s.lv !== 1 || s.lay !== level(1).id || s.b.length !== lay.n || s.score !== 0 || s.over || s.stuck || s.ms !== 0) fail('fresh board wrong ' + JSON.stringify(s));

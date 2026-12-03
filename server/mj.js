@@ -44,7 +44,7 @@ function record(p, { lv, pts, win, coins, xp }) {
 
 // a = { t: 'open' | 'pair' | 'hint' | 'shuf' | 'next' | 'new', a, b }. Returns { s: view, ... } or { err } or { need }.
 export function handle(p, a, now = Date.now()) {
-  if (!p?.user) return { need: 'account' };
+  if (!p) return { need: 'account' }; // guests play too (their progress lives on this browser's guest profile and moves into an account when they sign up)
   const h = stateOf(p), g = h.g, t = a?.t, lay = layout(g.lay);
   if (t === 'open') return { s: view(p) };
   if (t === 'next') { // after a board is over: the next level, or the same one again

@@ -86,7 +86,12 @@ try {
   assert.match(chess.text, /hreflang="en" href="https:\/\/zatokagier\.com\/en\/games\/chess"/);
   assert.match(chess.text, /<h2>Zasady<\/h2>/); assert.match(chess.text, /Roszada/);
   assert.match(chess.text, /og:image" content="https:\/\/zatokagier\.com\/gamepics\/chess\.jpg"/);
-  assert.match(chess.text, /href="\/\?gra=chess"/);
+  assert.match(chess.text, /href="\/\?graj=chess">Zagraj teraz z botami/); // starts at once with bots
+  assert.match(chess.text, /href="\/\?gra=chess&amp;stol=1">Załóż stół dla znajomych/);
+  const kal = (await get('/gry/kalambury')).text; // no bots: says how many people it needs and offers games with bots
+  assert.match(kal, /href="\/\?gra=kal&amp;stol=1"/); assert.match(kal, /potrzeba co najmniej 2 osób/); assert.match(kal, /class="alt">[^<]*<a href="\/\?graj=/);
+  assert.match((await get('/gry/zwierzakowy-mahjong')).text, /href="\/\?graj=mj">Graj teraz<\/a> <span>[^<]*bez rejestracji/);
+  assert.match((await get('/en/games/texas-holdem')).text, /no real money/);
   assert.equal((chess.text.match(/property="og:image"/g) || []).length, 1);
   for (const m of chess.text.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) JSON.parse(m[1]);
   const enChess = await get('/en/games/chess');
