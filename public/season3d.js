@@ -93,8 +93,8 @@ export const SP = {
       put(g, G('gq' + w + h, () => new THREE.BoxGeometry(.05 * s, h * 1.05 * s, w * 1.04 * s)), r, x * s, h / 2 * s, z * s);
       for (const k of [-1, 1]) { const b = ico(g, w * .16 * s, r, (x + k * w * .14) * s, (h * 1.05 + w * .08) * s, z * s); b.scale.set(1.2, .7, .6); b.rotation.z = k * .5; } } }, // a bow on each
   // spring
-  blossom(g, s = 1) { const c = pickOf(s, 97, ['#ffc1dc', '#ffd9ea', '#ffb0cf']); leafTree(g, s, c, '#ffffff', '#ffe9f3');
-    for (const [x, z] of [[.34, .24], [-.3, .3], [.12, -.38], [-.38, -.1]]) { const p = ico(g, .04 * s, c, x * s, .012, z * s); p.scale.y = .25; } }, // petals fallen on the grass
+  blossom(g, s = 1) { const c = pickOf(s, 97, ['#ffc1dc', '#ffd9ea', '#ffb0cf']); cyl(g, .09 * s, .13 * s, .7 * s, TRUNK, 0, .35 * s);
+    ico(g, .45 * s, c, 0, .95 * s, 0); ico(g, .32 * s, '#ffffff', .22 * s, 1.18 * s, .08 * s); ico(g, .3 * s, c, -.24 * s, .82 * s, -.1 * s); ico(g, .2 * s, '#ffe9f3', .1 * s, .7 * s, .3 * s); },
   tulips(g, s = 1) { for (let i = 0; i < 5; i++) { const a = i * 1.26 + s, x = Math.cos(a) * .16 * s, z = Math.sin(a) * .16 * s, c = ['#ff5a6e', '#ffd65a', '#ff9fd0', '#c9a8ff', '#ff8a4a'][i];
       cyl(g, .014 * s, .014 * s, .26 * s, '#5fb04a', x, .13 * s, z, 4); const b = cyl(g, .065 * s, .04 * s, .11 * s, c, x, .29 * s, z, 6); b.scale.z = .8;
       const lf = cone(g, .035 * s, .2 * s, '#4a9a45', x + Math.cos(a + 1) * .04 * s, .1 * s, z + Math.sin(a + 1) * .04 * s, 4); lf.scale.z = .4; lf.rotation.set(Math.sin(a + 1) * .35, -a, -Math.cos(a + 1) * .35); } }, // a pointed leaf by each stalk
