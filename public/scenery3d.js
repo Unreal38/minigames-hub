@@ -219,10 +219,8 @@ export const PROPS = {
   pine(g, s = 1) { put(g, new THREE.CylinderGeometry(.07 * s, .1 * s, .4 * s, 6), flat('#8a5a3c'), 0, .2 * s); // four tiers, each turned a little, with a cone or two hanging
     for (let i = 0; i < 4; i++) put(g, new THREE.ConeGeometry((.5 - i * .1) * s, .5 * s, 7), flat(i % 2 ? '#4a9a45' : '#3f8c4a'), 0, (.55 + i * .26) * s).rotation.y = i * .45;
     for (const [a, r, y] of [[.5, .38, .38], [3.1, .3, .64]]) ico(g, .045 * s, '#8a5a3c', Math.sin(a) * r * s, y * s, Math.cos(a) * r * s).scale.y = 1.4; },
-  bush(g, s = 1) { const L = [[.3, '#5fb04a', 0, .22, 0], [.23, '#86cc5a', .24, .18, .08], [.2, '#4a9a45', -.23, .15, .08], [.18, '#5fb04a', .02, .16, -.22], [.15, '#86cc5a', -.05, .43, .05]];
-    L.forEach(([r, c, x, y, z], i) => put(g, new THREE.DodecahedronGeometry(r * s, 0), flat(c), x * s, y * s, z * s).rotation.set(i * 1.3, i * 2.1, i * .7));
-    for (const [i, a, e, c] of [[0, .4, .7, '#ff9fb8'], [0, -.9, .5, '#ffffff'], [1, .9, .5, '#ff9fb8'], [2, -.6, .6, '#ffffff'], [4, .3, .9, '#ff9fb8']]) { const [r, , x, y, z] = L[i], k = r * .86; // blossoms sitting on the lumps
-      ico(g, .05 * s, c, (x + Math.sin(a) * Math.cos(e) * k) * s, (y + Math.sin(e) * k) * s, (z + Math.cos(a) * Math.cos(e) * k) * s); } },
+  bush(g, s = 1) { ico(g, .3 * s, '#5fb04a', 0, .2 * s, 0); ico(g, .24 * s, '#86cc5a', .25 * s, .15 * s, .05 * s); ico(g, .2 * s, '#4a9a45', -.22 * s, .13 * s, .06 * s); // three big leafy shapes and two blossoms
+    ico(g, .06 * s, '#ff9fb8', .1 * s, .45 * s, .15 * s); ico(g, .06 * s, '#ffffff', -.12 * s, .36 * s, .2 * s); },
   rock(g, s = 1) { const r = put(g, new THREE.DodecahedronGeometry(.3 * s, 0), flat('#a9a6b0'), 0, .16 * s, 0); r.scale.set(1.15, .75, 1); // a boulder, two smaller stones and a cushion of moss
     put(g, new THREE.DodecahedronGeometry(.16 * s, 0), flat('#8a8794'), .28 * s, .09 * s, .12 * s).rotation.set(.4, 1, 0); put(g, new THREE.DodecahedronGeometry(.11 * s, 0), flat('#b9b6bf'), -.3 * s, .07 * s, .14 * s).rotation.set(1, .3, .5);
     const m = put(g, new THREE.SphereGeometry(.2 * s, 7, 3, 0, 6.2832, 0, 1.5708), flat('#6dbb4f'), -.04 * s, .3 * s, 0); m.scale.y = .45; },

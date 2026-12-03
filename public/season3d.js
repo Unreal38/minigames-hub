@@ -38,12 +38,10 @@ const pickOf = (s, k, list) => list[Math.floor(s * k) % list.length]; // a stead
 const SNOW = '#f6faff', SNOW2 = '#e3eef9', TRUNK = '#8a5a3c', BULBS = ['#ff5a6e', '#ffd65a', '#6ec6f5', '#86e06a', '#ffffff'];
 
 // Shapes the plain props (scenery3d.js PROPS) and the seasonal ones share.
-const dod = (p, r, c, x, y, z, i = 0) => { const o = put(p, new THREE.DodecahedronGeometry(r, 0), c, x, y, z); o.rotation.set(i * 1.3, i * 2.1, i * .7); return o; };
-// A leafy tree: a flared trunk with roots and a branch stub under a crown of six lumps. a, b, c: the crown's three shades.
+// A leafy tree: a flared trunk with roots under a crown of three big shapes (few and large: many small lumps read as spots). a, b, c: its shades.
 export function leafTree(g, s, a, b = a, c = b, trunk = TRUNK) {
   cyl(g, .085 * s, .13 * s, .7 * s, trunk, 0, .35 * s); cyl(g, .13 * s, .18 * s, .08 * s, trunk, 0, .04 * s);
-  cyl(g, .03 * s, .04 * s, .24 * s, trunk, .16 * s, .5 * s, .02 * s, 5).rotation.z = -.9;
-  [[.42, a, 0, .98, 0], [.3, c, -.27, .82, -.1], [.3, b, .27, .86, .12], [.27, a, .03, .8, .29], [.27, c, .07, .84, -.29], [.25, b, -.06, 1.3, .05]].forEach(([r, col, x, y, z], i) => dod(g, r * s, col, x * s, y * s, z * s, i));
+  ico(g, .46 * s, a, 0, .96 * s, 0); ico(g, .32 * s, b, .22 * s, 1.2 * s, .08 * s); ico(g, .3 * s, c, -.24 * s, .82 * s, -.1 * s);
 }
 // A pumpkin of six ribs round a core, with a stalk and a leaf. Sits on y = 0 at (x, z); r: its radius. Returns its height.
 export function pumpkinAt(g, x, z, r, c = '#ff9a2c', dark = '#f0851c') {
