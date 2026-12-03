@@ -146,8 +146,8 @@ export const flueTop = lv => [HEARTH.kitchen[0] + .2, .46 + FLUE[Math.min(3, Mat
 export const LIFT = { house: [0, 0, .9, .9, .9, .9, .9], lodge: [0, 0, .55], barn: [0, .4, .75], gate: [0, .55, .8] };
 const liftOf = (type, lv) => LIFT[type]?.[Math.min(LIFT[type].length, Math.max(1, lv | 0)) - 1] || 0;
 
-// Small parts the rebuilt decorations share: a tuft of grass, a half-sphere (open underneath), a pile of leafy lumps,
-// a stud on a lump's surface (a: round, e: up), a hay bale tied with twine, and a flat heart facing the front.
+// Small parts the rebuilt decorations share: a tuft of grass, a half-sphere (open underneath), a hay bale tied with twine,
+// and a flat heart facing the front.
 // A window set into a wall, for the sides and backs of buildings: a frame, glass that lights up after dark, glazing bars and
 // a sill. (x, y, z): the middle of its bottom edge on the wall's surface; ry: which way the wall faces (0 is the front).
 const win = (p, x, y, z, w, h, ry = 0, fr = C.white, sill = C.woodD) => { const o = grp(p, x, y, z); o.rotation.y = ry;
@@ -158,8 +158,6 @@ const porthole = (p, x, y, z, r, ry, tilt = 0, fr = C.woodD) => { const o = grp(
   put(k, G('Cylinder', r, r, .06, 10), M(C.glass)).rotation.x = Math.PI / 2; put(k, G('Torus', r + .01, .03, 4, 10), M(fr), 0, 0, .02); box(k, .03, r * 1.9, .03, fr, 0, -r * .95, .03); return o; };
 const tuft = (p, x, z, s = 1, c = '#6dbb4f') => { for (const [dx, dz, h, r] of [[0, 0, .12, 0], [.035, .02, .08, .5], [-.03, .025, .09, -.5]]) cone(p, .024 * s, h * s, 4, c, x + dx * s, 0, z + dz * s).rotation.z = -r * .4; };
 const dome = (p, r, c, x, y, z, sy = 1, seg = 7) => { const o = put(p, G('Sphere', r, seg, 3, 0, Math.PI * 2, 0, Math.PI / 2), M(c), x, y, z); o.scale.y = sy; return o; };
-const lumps = (p, list) => list.forEach(([r, c, x, y, z], i) => put(p, G('Dodecahedron', r, 0), M(c), x, y, z).rotation.set(i * 1.3, i * 2.1, i * .7));
-const stud = (p, x, y, z, R, a, e, r, c) => ico(p, r, c, x + Math.sin(a) * Math.cos(e) * R * .86, y + Math.sin(e) * R * .86, z + Math.cos(a) * Math.cos(e) * R * .86);
 const bale = (p, x, y, z, ry, w, h, d, c) => { const o = grp(p, x, y, z); o.rotation.y = ry; box(o, w, h, d, c); for (const s of [-1, 1]) { box(o, w * .07, h + .014, d + .014, '#b98a3a', s * w * .24, -.007);
   for (const [dy, dz] of [[.3, .2], [.6, -.25], [.75, .1]]) cone(o, .016, .07, 4, '#f6e08a', s * (w / 2 + .02), h * dy, d * dz).rotation.z = -s * 1.5; } return o; };
 const heart = (p, x, y, z, a, c, t = .06) => { const o = grp(p, x, y, z), k = a / 2.828; put(o, G('Box', a, a, t), M(c)).rotation.z = Math.PI / 4;
@@ -727,11 +725,10 @@ const BUILD = {
   plank(g, live, lv, link = 0) { pathTile(g, link, 'plank'); },
   dirt(g, live, lv, link = 0) { pathTile(g, link, 'dirt'); },
   moss(g, live, lv, link = 0) { pathTile(g, link, 'moss'); },
-  tree(g) { // a flared trunk with roots and a branch stub, under a crown of seven leafy lumps in three greens
+  tree(g) { // a flared trunk with roots under a crown of three big leafy shapes (few and large: a crowd of small lumps read as spots)
     cyl(g, .11, .17, .72, 6, C.wood); cyl(g, .17, .23, .1, 6, C.woodD);
     for (const [a, l] of [[.6, .2], [2.7, .17], [4.6, .19]]) box(g, .09, .07, l, C.woodD, Math.sin(a) * .2, 0, Math.cos(a) * .2).rotation.y = a;
-    cyl(g, .035, .05, .26, 5, C.wood, .16, .42, .02).rotation.z = -.9;
-    lumps(g, [[.46, C.leaf, 0, 1.06, 0], [.34, C.leafD, -.3, .88, -.12], [.33, C.leafL, .3, .92, .14], [.3, C.leaf, .04, .86, .32], [.3, C.leafD, .08, .9, -.32], [.27, C.leafL, -.08, 1.4, .06], [.2, C.leafL, -.3, 1.18, .22]]);
+    ico(g, .52, C.leaf, 0, 1.08, 0).rotation.set(.4, .3, 0); ico(g, .35, C.leafL, .27, .84, .16); ico(g, .31, C.leafD, -.25, .82, -.1);
     tuft(g, .22, .16); tuft(g, -.2, .14, .8);
   },
   pine(g) { // five tiers, each turned a little, with a few cones hanging off the branches
@@ -740,9 +737,9 @@ const BUILD = {
     for (const [a, r, y] of [[.5, .4, .36], [2.6, .33, .63], [4.4, .41, .35], [3.5, .26, .89]]) ico(g, .045, C.woodD, Math.sin(a) * r, y, Math.cos(a) * r).scale.y = 1.4;
     tuft(g, .2, .12, .8);
   },
-  bush(g) { // five lumps, red berries sitting on them and two small white flowers
-    const L = [[.33, C.leaf, 0, .27, 0], [.25, C.leafL, .24, .22, .12], [.22, C.leafD, -.25, .19, .08], [.2, C.leaf, .02, .2, -.24], [.17, C.leafL, -.06, .5, .06]]; lumps(g, L);
-    for (const [i, a, e, c] of [[0, .4, .7, C.red], [0, -.9, .5, C.red], [1, .9, .5, C.red], [2, -.6, .6, C.red], [4, .3, .9, C.red], [1, .1, 1.1, C.white], [2, -1.4, .9, C.white]]) { const [r, , x, y, z] = L[i]; stud(g, x, y, z, r, a, e, c === C.red ? .045 : .04, c); }
+  bush(g) { // three big leafy shapes and a couple of berries
+    ico(g, .34, C.leaf, 0, .28, 0); ico(g, .25, C.leafL, .23, .22, .14); ico(g, .21, C.leafD, -.25, .18, .1);
+    ico(g, .045, C.red, .1, .52, .2); ico(g, .04, C.red, .3, .36, .26);
     tuft(g, .34, .26, .8); tuft(g, -.36, .2, .7);
   },
   flowers(g) { // five flowers of different heights: a ring of petals round a yellow middle, each nodding its own way
@@ -961,10 +958,10 @@ const BUILD = {
     cyl(g, .2, .28, 1.3, 6, C.woodD); box(g, 1.2, .08, 1.2, C.wood, 0, 1.1); box(g, .8, .6, .8, '#f4e3c1', 0, 1.18); put(g, gable(1.0, .4, 1.0), M(C.red), 0, 1.78, 0);
     box(g, .2, .29, .04, C.woodD, 0, 1.19, .41); ico(g, .5, C.leaf, -.6, 1.7, -.4); ico(g, .45, C.leafD, .6, 1.9, -.3); ico(g, .4, C.leafL, 0, 2.3, -.2);
     for (let i = 0; i < 5; i++) box(g, .3, .04, .05, C.wood, 0, .15 + i * .2, .62); for (const x of [-.14, .14]) box(g, .04, 1.1, .04, C.woodD, x, 0, .62);
-    // the detail pass: windows, railings, a lantern by the door, a pennant, a rope swing and a fuller crown
+    // the detail pass: windows, railings, a lantern by the door, a pennant, and a rope swing
     win(g, .4, 1.4, 0, .24, .22, Math.PI / 2); win(g, 0, 1.4, -.4, .24, .22, Math.PI); ico(g, .018, C.yellow, .06, 1.33, .44); lantern(g, .26, 1.52, .43, .8);
     for (const x of [-.56, .56]) { for (const z of [-.56, .56]) box(g, .05, .3, .05, C.woodD, x, 1.18, z); box(g, .04, .04, 1.12, C.woodD, x, 1.42, 0); } box(g, 1.12, .04, .04, C.woodD, 0, 1.42, -.56);
-    lumps(g, [[.36, C.leafL, -.3, 2.1, .3], [.34, C.leaf, .5, 1.6, .4], [.3, C.leafD, -.72, 1.95, .1], [.28, C.leafL, .4, 2.25, -.1]]); pennant(g, .32, 2.0, 0, C.yellow, .4, .8);
+    pennant(g, .32, 2.0, 0, C.yellow, .4, .8);
     for (const x of [-.52, -.36]) box(g, .012, .62, .012, C.cream, x, .5, .5); box(g, .22, .03, .1, C.wood, -.44, .48, .5);
   },
   palbench(g) { // a slatted bench for two with armrests, a curved back with a heart in the middle, and a cushion each
