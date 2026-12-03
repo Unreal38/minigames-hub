@@ -857,11 +857,8 @@ const BUILD = {
     const roof = put(hut, G('Cone', .6, .36, 4), M(C.blue), 0, Hh + .18, 0); roof.rotation.y = Math.PI / 4; roof.scale.z = .9;
     box(hut, W + .08, .04, D + .08, C.blueD, 0, Hh - .02, 0); ico(hut, .05, C.gold, 0, Hh + .38, 0); pennant(hut, 0, Hh + .36, 0, C.pink, .3, .7);
   },
-  cherry(g) { // a forked trunk, blossom in three pinks and petals fallen on the grass
-    cyl(g, .07, .11, .42, 6, C.woodD); cyl(g, .11, .15, .06, 6, C.woodD);
-    cyl(g, .045, .06, .3, 5, C.woodD, .09, .36, .02).rotation.z = -.55; cyl(g, .04, .055, .28, 5, C.woodD, -.09, .36, -.02).rotation.z = .6;
-    lumps(g, [[.3, C.pink, 0, .84, 0], [.22, '#ffc2d4', .24, .68, .12], [.21, '#ffc2d4', -.24, .7, -.1], [.19, '#ffd9e4', .04, .68, .26], [.18, C.pink, .02, .7, -.26], [.17, '#ffd9e4', -.1, 1.06, .04], [.13, C.white, .2, .98, -.06]]);
-    for (const [x, z, c] of [[.3, .22, C.pink], [-.26, .3, '#ffd9e4'], [.1, -.34, C.pink], [-.34, -.08, '#ffc2d4'], [.36, -.1, '#ffd9e4']]) { const p = ico(g, .035, c, x, .012, z); p.scale.y = .25; p.userData.noInk = true; }
+  cherry(g) {
+    cyl(g, .07, .1, .5, 5, C.woodD); ico(g, .32, C.pink, 0, .78, 0); ico(g, .22, '#ffc2d4', .2, .62, .12); ico(g, .2, '#ffc2d4', -.2, .66, -.1);
   },
   well(g) {
     cyl(g, .42, .44, .08, 8, C.stoneD); cyl(g, .38, .4, .4, 8, C.stone); cyl(g, .41, .41, .06, 8, C.stoneD, 0, .36); cyl(g, .3, .3, .435, 8, C.water);
