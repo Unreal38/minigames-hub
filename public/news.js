@@ -14,6 +14,9 @@
 //
 // key: what the line is about (merge rule above). d: the day (Warsaw) of the latest change. ico: one emoji.
 export const NEWS = [
+  { key: 'tables-idle', d: '2026-12-05', ico: '🧹',
+    pl: { t: 'Porządek na liście stołów', x: 'Skończone stoły, przy których nikt nie zaczął nowej gry ani nie pisał, zamykają się po 10 minutach. Puste poczekalnie znikają po 30 minutach.' },
+    en: { t: 'A tidier table list', x: 'Finished tables where nobody started a new game or chatted now close after 10 minutes. Quiet waiting rooms close after 30 minutes.' } },
   { key: 'quickplay', d: '2026-12-03', ico: '▶️',
     pl: { t: 'Zagraj od razu', x: 'Nowy przycisk „Zagraj teraz z botami” na górze strony od razu zaczyna krótką grę. Goście mogą też grać w gry solo i dzienne zagadki bez zakładania konta.' },
     en: { t: 'Play right away', x: 'A new “Play now with bots” button at the top starts a short game at once. Guests can also play the solo games and daily puzzles without making an account.' } },
