@@ -67,6 +67,7 @@ const TEXT = {
   'No such change.': 'Nie ma takiej zmiany.',
   // tables
   'That table is full.': 'Ten stół jest pełny.',
+  'The table closed after a while with nothing going on.': 'Stół zamknął się po dłuższej chwili bez gry.',
   'This game needs at least two players. Invite a friend first.': 'Do tej gry potrzeba co najmniej dwóch graczy. Najpierw zaproś znajomego.',
   'That player is not around any more.': 'Tego gracza już tu nie ma.',
   'That pet is not on your farm.': 'Tego zwierzaka nie ma na twojej farmie.',

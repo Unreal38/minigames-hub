@@ -109,7 +109,8 @@ const tableGame = r => r.ranked ? ARENA : r.party?.game || r.game; // a party ta
 const HIDDEN_MSG = 'That game is not open yet.';
 const AWAY_MS = 30_000;       // a dropped player is botted after this
 const LOBBY_DROP_MS = 15_000; // a dropped player leaves a waiting lobby after this
-const END_IDLE_MS = 10 * 60_000;
+const END_IDLE_MS = +process.env.END_IDLE_MS || 10 * 60_000;   // a finished table with no new game, chat or vote for this long closes (open pages or not)
+const LOBBY_IDLE_MS = +process.env.LOBBY_IDLE_MS || 30 * 60_000; // a waiting room where nobody joined, chatted or changed anything for this long closes
 const RESTORE_GRACE_MS = 90_000; // after a restart, players get this long to reconnect before their seat is freed
 
 // ---------- static files ----------
@@ -667,7 +668,7 @@ function joinRoom(c, r) {
   const watchOnly = !!r.tour && !tour.isPlayer(r.tour.tid, r.tour.mid, store.profileOf(c.token)?.pid);
   if (seatedOf(r).length >= mod.meta.maxPlayers && !r.G && !watchOnly) return send(c, { t: 'err', msg: 'That table is full.' });
   if (r.players.length >= (r.tour ? 40 : 12)) return send(c, { t: 'err', msg: 'That table is full.' });
-  r.players.push(c.token); c.room = r.code;
+  r.players.push(c.token); c.room = r.code; r.act = Date.now();
   if (watchOnly) r.spect.add(c.id);
   else if (r.G && !reclaimSeat(r, c)) r.spect.add(c.id); // a game is on: watch it, and take a seat next round if you like
   if (!r.G) growSeats(r);
@@ -923,7 +924,10 @@ function tourReply(c, p, m, r) {
 
 // While a host's ban is on, a screen gets nothing but the ban notice (and may still pick a language).
 const BAN_OK = new Set(['lang', 'where', 'stats', 'notice']);
+// What counts as someone still being at a table: a forgotten tab sends none of these, so its table can close.
+const STIRS = new Set(['opts', 'start', 'lobby', 'again', 'sit', 'act', 'chat', 'react', 'tinvite', 'ready']);
 function handle(c, m) {
+  if (c.room && STIRS.has(m.t)) { const r = rooms.get(c.room); if (r) r.act = Date.now(); }
   if (!BAN_OK.has(m.t) && modr.banOf(store.profileOf(c.token), c.token, c)) { if (allow('banned:' + c.token, 1, 3000)) send(c, modr.mine(store.profileOf(c.token), c.token, c)); return; }
   switch (m.t) {
     case 'profile': {
@@ -1437,7 +1441,7 @@ for (const d of store.load()) {
   const players = (d.players || []).filter(t => store.sessions.has(t) && !clients.has(t));
   if (!players.length) continue;
   const r = { code: d.code, game: d.game, host: d.host, priv: !!d.priv, opts: d.opts || {}, chat: Array.isArray(d.chat) ? d.chat : [],
-    created: d.created || Date.now(), board: d.board || {}, played: d.played || 0, players, G: null,
+    created: d.created || Date.now(), act: Date.now(), board: d.board || {}, played: d.played || 0, players, G: null,
     spect: new Set(Array.isArray(d.spect) ? d.spect : []), sit: new Set(Array.isArray(d.sit) ? d.sit : []) };
   r.opts = cleanTableOpts(r.game, r.opts);
   for (const t of players) {
@@ -1522,6 +1526,15 @@ setInterval(() => {
 }, +process.env.HEALTH_EVERY || 60_000).unref();
 
 // ---------- game loop & housekeeping ----------
+function closeIdle(r) {
+  console.log(`closing quiet ${r.G ? 'finished' : 'waiting'} ${r.game} table ${r.code} (${r.players.length} still there)`);
+  for (const t of [...r.players]) {
+    const c = clients.get(t); if (!c) continue;
+    c.room = null;
+    if (c.sock) { send(c, { t: 'room', room: null }); send(c, { t: 'err', msg: 'The table closed after a while with nothing going on.' }); c.sock.send(roomsFor(c)); }
+  }
+  rooms.delete(r.code); broadcastRooms();
+}
 setInterval(() => {
   const now = Date.now();
   for (const r of rooms.values()) {
@@ -1537,7 +1550,17 @@ setInterval(() => {
         if (gone > 10 * 60_000) leaveRoom(c);
       } else if (gone > LOBBY_DROP_MS) leaveRoom(c);
     }
-    if (r.G?.ph === 'end' && now - r.G.endAt > END_IDLE_MS && r.players.every(t => !clients.get(t).sock)) {
+    // Kuba (2026-12-05): a finished Ludo table stayed listed for hours because its host's tab was still open on the
+    // results. Finished tables (and waiting rooms) now close after a quiet spell even with pages open: anyone still
+    // there goes back to the hub. Not every game sets G.endAt, so the time the end was first seen counts too.
+    if (r.G?.ph === 'end') r.endSeen ||= now; else r.endSeen = 0;
+    if (!r.tour && !r.party && !r.ranked && !r.hold) {
+      const quiet = now - Math.max(r.act || 0, r.created || 0);
+      const stale = r.G ? r.G.ph === 'end' && now - Math.max(r.endSeen, r.G.endAt || 0) > END_IDLE_MS && quiet > END_IDLE_MS
+        : quiet > LOBBY_IDLE_MS;
+      if (stale) { closeIdle(r); continue; }
+    }
+    if (r.G?.ph === 'end' && now - (r.G.endAt || r.endSeen) > END_IDLE_MS && r.players.every(t => !clients.get(t).sock)) {
       for (const t of r.players) clients.get(t).room = null;
       rooms.delete(r.code); broadcastRooms();
     }
